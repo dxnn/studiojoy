@@ -312,6 +312,11 @@ test('a game from before the column gets its type from its tree, once', async (t
   await app.client.json('POST', '/api/projects', {
     body: { name: 'Old Story', slug: 'old-story', template: 'visual-novel' },
   });
+  // Holds config/play.js — the arcade's heart — beside its own: a heart many
+  // templates hold is the last guess, not the first.
+  await app.client.json('POST', '/api/projects', {
+    body: { name: 'Old Race', slug: 'old-race', template: 'racing' },
+  });
   await app.client.json('POST', '/api/projects', { body: { name: 'Plain', slug: 'plain' } });
   // What the migration leaves on every game that predates the column.
   app.db.prepare("UPDATE projects SET type = ''").run();
@@ -319,6 +324,7 @@ test('a game from before the column gets its type from its tree, once', async (t
   const list = await app.client.json('GET', '/api/projects');
   const bySlug = Object.fromEntries(list.body.map((p) => [p.slug, p.type]));
   assert.equal(bySlug['old-story'], 'visual-novel');
+  assert.equal(bySlug['old-race'], 'racing');
   assert.equal(bySlug.plain, null);
   // Written back, so the tree is never read for it again.
   const stored = (slug) => app.db.prepare('SELECT type FROM projects WHERE slug = ?').get(slug).type;

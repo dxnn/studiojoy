@@ -34,10 +34,17 @@ export function listTemplates(publicDir) {
 // the type whose heart file it holds. Null when it holds none — a free-form
 // game. Asked once per game and the answer written back (routes/projects.js),
 // so a helper writing config/story.js into a free-form game later changes
-// nothing about which editors anybody sees.
+// nothing about which editors anybody sees. A heart that several templates
+// hold is the last guess: config/play.js is the arcade's, and every game that
+// tunes anything — a racing game, a visual novel with a VOLUME — holds one too.
 export function typeFromTree(dir, publicDir) {
-  for (const [type, t] of Object.entries(listTemplates(publicDir))) {
-    if (t.heart && fs.existsSync(path.join(dir, t.heart))) return type;
+  const templates = Object.entries(listTemplates(publicDir));
+  const holders = (heart) => templates.filter(([key]) => fs.existsSync(path.join(publicDir, 'game-templates', key, heart))).length;
+  const byRarity = templates.filter(([, t]) => t.heart)
+    .map(([type, t]) => ({ type, heart: t.heart, shared: holders(t.heart) }))
+    .sort((a, b) => a.shared - b.shared);
+  for (const { type, heart } of byRarity) {
+    if (fs.existsSync(path.join(dir, heart))) return type;
   }
   return null;
 }
