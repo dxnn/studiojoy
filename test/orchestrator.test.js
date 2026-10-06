@@ -168,6 +168,51 @@ test('a reply is the last thing said; the rest is its working, kept but never re
   assert.ok(!history.includes('Let me read the page first'));
 });
 
+// A tunable typed into js/ by hand — `420 * dt` beside a rule showing the
+// swap — gets one [studio] turn to move it, inside the fire and before its
+// commit. Its note before that stays the reply; what it says while moving is
+// working. Once a fire, and never for code that names its numbers.
+test('a fire that types a tunable into js/ gets one turn to move it', async (t) => {
+  const llm = createFakeLlm([
+    calls([{ name: 'write_file', input: { path: 'js/game.js', content: 'ship.y += 420 * dt;\n' } }]),
+    says('Done: the ship falls. Press play.'),
+    calls([
+      { name: 'write_file', input: { path: 'config/play.js', content: 'const PLAY = {\n  FALL: 420, // how fast it falls\n};\n' } },
+      { name: 'write_file', input: { path: 'js/game.js', content: 'ship.y += PLAY.FALL * dt;\nship.x += 9 * dt;\n' } },
+    ]),
+    says('Moved it.'),
+    // The next fire, whose code names its numbers.
+    calls([{ name: 'write_file', input: { path: 'js/game.js', content: 'ship.y += PLAY.FALL * dt;\n' } }]),
+    says('Tidied.'),
+  ]);
+  const { app, dir } = await studio(t, { llm });
+  const stream = await openStream(app.client);
+  t.after(() => stream.close());
+
+  await send(app, 'make the ship fall');
+  const reply = await stream.waitFor((e) => e.event === 'message.new' && e.data.agent_id !== null);
+  // The note came after the turn that meant to stop, and named the line. (The
+  // fake keeps the array the loop went on appending to, so it is found, not
+  // read off the end.)
+  const sent = llm.calls[2].messages;
+  const at = sent.findIndex((m) => m.role === 'user' && /^\[studio\] One thing before you finish/.test(m.content));
+  assert.ok(at > 0, 'the note was sent');
+  assert.equal(sent[at - 1].content, 'Done: the ship falls. Press play.', 'right after the turn that meant to stop');
+  assert.match(sent[at].content, /js\/game\.js: ship\.y \+= 420 \* dt;/);
+  assert.equal(llm.calls.length, 4, 'once a fire: the 9 * dt it left is not asked about again');
+  assert.equal(reply.data.body, 'Done: the ship falls. Press play.', 'the note before the move is the reply');
+  const working = await app.client.request('GET', `/api/messages/${reply.data.id}/working`);
+  assert.match(await working.text(), /Moved it\./);
+  // Moved and committed as one version.
+  assert.equal(fs.readFileSync(path.join(dir, 'config/play.js'), 'utf8').includes('FALL: 420'), true);
+  const receipt = await app.client.json('GET', `/api/messages/${reply.data.id}/receipt`);
+  assert.equal(receipt.body.breakdown.loop.tunables, 1);
+
+  await send(app, 'tidy it');
+  await stream.waitFor((e) => e.event === 'message.new' && e.data.body === 'Tidied.');
+  assert.equal(llm.calls.length, 6, 'nothing typed by hand: no extra turn');
+});
+
 test('write_file lands on disk, in a commit, and in the message', async (t) => {
   const llm = createFakeLlm([
     calls([{ name: 'write_file', input: { path: 'index.html', content: '<h1>Tank</h1>' } }],

@@ -6,6 +6,7 @@ import {
 } from '../files/tree.js';
 import { currentSha, treeAtCommit, showFile } from '../files/git.js';
 import { parseConfigFile, isConfigPath } from '../../public/config-file.js';
+import { strayTunables, isGameCode } from './tunables.js';
 
 // A config file is what a person tunes as a form, and the form opens only
 // while every value is a plain one (public/config-file.js). The preamble says
@@ -374,6 +375,23 @@ export function createToolset({
     // files.changed. read_file is absent by construction.
     changedPaths() {
       return [...changes.keys()];
+    },
+    // The tunables this fire typed into the game's code by hand
+    // (agents/tunables.js): the lines it added, against HEAD — which a fire
+    // does not move until it ends — each with its file.
+    async strayTunables() {
+      const sha = await currentSha(dir).catch(() => null);
+      const out = [];
+      for (const [rel, change] of changes) {
+        if (change.action === 'delete' || !isGameCode(rel)) continue;
+        const now = await readFileAt(resolveInside(dir, rel));
+        if (now === null) continue;
+        const was = sha ? await showFile(dir, sha, rel).catch(() => null) : null;
+        for (const line of strayTunables(was?.toString('utf8') ?? '', now.toString('utf8'))) {
+          out.push(`${rel}: ${line}`);
+        }
+      }
+      return out;
     },
     // Cancel (spec.md §8): every path this fire changed goes back to HEAD's
     // bytes, or away when HEAD has none. HEAD is the tree as it was before

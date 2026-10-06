@@ -921,6 +921,22 @@ turn, closing the chain and dropping the pile from billing. A floor
 (`SHED_FLOOR_TOKENS`, 8k) keeps short fires from ever shedding; the note is
 never persisted, and the receipt counts the sheds.
 
+A fire that types a **tunable** into the game's code by hand gets one more
+turn to move it (`agents/tunables.js`). When the loop would end — a turn
+with no call — the toolset compares each `js/` file the fire wrote with
+HEAD, which a fire does not move until it ends, and finds the lines it
+added that carry a rate times `dt`, a value put straight into State, a
+sound's volume or a timer's delay as a bare number (not `js/robot.js`, and
+never the shape of a drawing). If there are any, a `[studio]` note names
+them and asks for each to get its name in `config/`, and the loop goes
+round once more. Once a fire, only while a turn and a call are left, and
+inside the fire before its commit, so Cancel still puts back everything it
+wrote. The note the fire left before it is the **reply** — what it says
+while moving them is working — and the receipt counts the lines
+(`loop.tunables`). Words alone did not do it: the preamble shows that very
+swap, and a builder still wrote `420 * dt` beside it about one fire in four
+(§14).
+
 Every persisted reply also leaves a **receipt** (`message_receipts`, §3):
 the context half is captured in `buildContext` (bytes per system-prompt
 part, files sent whole and left out, transcript size and trim), and the

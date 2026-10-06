@@ -32,6 +32,7 @@ import { parseSizing } from '../server/agents/sizing.js';
 import { parseConfigFile } from '../public/config-file.js';
 import { achievementsModel } from '../public/achievements-editor.js';
 import { quizModel } from '../public/quiz-editor.js';
+import { strayTunables, isGameCode } from '../server/agents/tunables.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'tmp', 'prompt-eval');
@@ -276,37 +277,14 @@ function parses(src) {
   try { new vm.SourceTextModule(src); return true; } catch { return false; }
 }
 
-// The numbers a player would feel, typed into js/ by this run: a rate (a
-// number times dt), a value put into State, a sound's volume, a timer's delay.
-// Not every number — the shape of a drawing (an eye at w * 0.22, a line 3
-// wide) belongs to the code that draws it, and was most of what a count of
-// all numbers caught (spec/ §14). 0, 1, 2 and ½ are arithmetic. Only lines
-// the run added, and never js/robot.js, whose numbers stay in it.
-const ARITHMETIC = new Set(['0', '1', '2', '0.5', '-1']);
-const NUMBER = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
-const FEEL = [
-  new RegExp(String.raw`(?<![\w.$])(${NUMBER})\s*\*\s*dt\b|\bdt\s*\*\s*(${NUMBER})(?![\w.$])`),
-  new RegExp(String.raw`State\.[\w.[\]]+\s*[-+*/]?=\s*(${NUMBER})\s*[;,)]`),
-  new RegExp(String.raw`State\.reset\(.*?(?<![\w.$])(${NUMBER})(?![\w.$])`),
-  new RegExp(String.raw`Sound\.(?:play|loop)\([^,()]+,\s*(${NUMBER})`),
-  new RegExp(String.raw`set(?:Timeout|Interval)\(.*,\s*(${NUMBER})\s*\)`),
-];
+// The tunables this run typed into js/ by hand — the studio's own check
+// (server/agents/tunables.js), so what the probe scores is what a fire is
+// asked to fix: a rate times dt, a value put into State, a sound's volume, a
+// timer's delay. Not every number: the shape of a drawing belongs where it is
+// drawn, and was most of what a count of all numbers caught (spec/ §14).
 function feelLines(before, after) {
-  const out = [];
-  for (const f of walk(after, 'js').filter((p) => !p.endsWith('robot.js'))) {
-    const old = new Set((read(before, f) ?? '').split('\n').map((l) => l.trim()));
-    for (const raw of (read(after, f) ?? '').split('\n')) {
-      const line = raw.trim();
-      if (old.has(line)) continue;
-      const code = line.replace(/\/\/.*$/, '').replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
-      for (const re of FEEL) {
-        const m = re.exec(code);
-        const n = m && (m[1] ?? m[2]);
-        if (n && !ARITHMETIC.has(String(Number(n)))) { out.push(`${f}: ${line}`); break; }
-      }
-    }
-  }
-  return out;
+  return walk(after, 'js').filter(isGameCode)
+    .flatMap((f) => strayTunables(read(before, f) ?? '', read(after, f) ?? '').map((l) => `${f}: ${l}`));
 }
 const jsOf = (dir) => walk(dir, 'js').map((p) => read(dir, p) ?? '').join('\n');
 

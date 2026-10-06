@@ -18,6 +18,7 @@ import {
 import { messagePublic, agentAuthorFor, isArchived } from '../routes/helpers.js';
 import { parseMentions, agentEligible } from '../mentions.js';
 import { createToolset } from './tools.js';
+import { tunableNote } from './tunables.js';
 import { joyRefusal } from '../achievements.js';
 import {
   pausedPlan, draftPlan, queuedPlan, createPlan, planFor, setPiece, setPlanStatus, settlePieces,
@@ -1025,13 +1026,22 @@ export function createOrchestrator({
     // and reads nothing like it.
     let lastReasoning = 0;
     let lastOut = 0;
-    const outcome = (extra = {}) => ({
-      reply: said[said.length - 1] ?? '',
-      working: said.slice(0, -1).join('\n\n'),
-      charged, requests, turnsUsed, toolCallCount, grown, sheds, sentPrompt,
-      pendingCut, hitLength, hitLimit, streamFailed, lastReasoning, lastOut, cappedThinking,
-      capped: null, cancelled: false, ...extra,
-    });
+    // The tunables this fire typed in by hand (agents/tunables.js), looked
+    // for once, when it first means to stop. Its note at that moment is the
+    // reply: what it says while moving them is working, so "moved 420 into
+    // config" never stands where "here's your apple game" was.
+    let tunables = 0;
+    let replyAt = null;
+    const outcome = (extra = {}) => {
+      const at = replyAt ?? said.length - 1;
+      return {
+        reply: said[at] ?? '',
+        working: said.filter((_, i) => i !== at).join('\n\n'),
+        charged, requests, turnsUsed, toolCallCount, grown, sheds, sentPrompt, tunables,
+        pendingCut, hitLength, hitLimit, streamFailed, lastReasoning, lastOut, cappedThinking,
+        capped: null, cancelled: false, ...extra,
+      };
+    };
 
     for (let turn = 0; turn < limits.turns; turn += 1) {
       let text = '';
@@ -1149,7 +1159,22 @@ export function createOrchestrator({
       // Nothing to run and nothing cut off: a plain reply, so the turn is
       // done. A cut call is not "done" — it is a file that never landed,
       // and the loop keeps going so the model can write it again.
-      if (calls.length === 0 && cutCalls === 0) break;
+      //
+      // Unless it typed tunables into the game's code by hand: then one
+      // [studio] turn to move them, once a fire, while a turn and a call are
+      // left — inside the fire, before its commit, so Cancel still puts back
+      // everything it wrote (spec.md §8).
+      if (calls.length === 0 && cutCalls === 0) {
+        const room = turn < limits.turns - 1 && toolCallCount < limits.tools;
+        const stray = toolset && replyAt === null && tunables === 0 && room
+          ? await toolset.strayTunables() : [];
+        if (stray.length === 0) break;
+        tunables = stray.length;
+        replyAt = text ? said.length - 1 : null;
+        if (text) append({ role: 'assistant', content: text });
+        append({ role: 'user', content: tunableNote(stray) });
+        continue;
+      }
 
       if (calls.length > 0) {
         append({
@@ -1310,6 +1335,8 @@ export function createOrchestrator({
           tool_calls: outcome.toolCallCount,
           appended_bytes: outcome.grown,
           sheds: outcome.sheds,
+          // Tunables it typed into js/ by hand and was asked to move.
+          tunables: outcome.tunables ?? 0,
         },
         requests: outcome.requests,
       }), outcome.sentPrompt);

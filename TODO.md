@@ -10,11 +10,6 @@ deliberately deferred.
   the noise. It wants a bigger ask list and more reps before another go
   — `probes/probe-prompt-eval.mjs` is that list's start (the freeze ask
   sized as work 8 times in 9 on 2026-10-06)
-- about one code-writing run in four still types a rate into `js/` —
-  `c.vy += 420 * dt` — beside a rule that shows that very swap (spec/ §14).
-  Volumes went to `VOLUME` once the sound library read them there; a rate
-  has no library to read it. Next: a check after the fire with the probe's
-  detector, one `[studio]` turn to move the lines it names, inside the fire
 - watch what the builder does with `look_at` and `look_at_game` now it can see
   (spec/ §8). Two questions a browser cannot answer: whether a *shot* taken
   only on send is the right moment, and whether "nobody has the game open"

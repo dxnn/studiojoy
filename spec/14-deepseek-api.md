@@ -712,6 +712,15 @@ before it — because what is left is all one kind: a rate times `dt`
 (`c.vy += 420 * dt`, `1 - dt * 8`), six lines in three runs, written beside
 a rule that shows that exact swap. Rule score 94%, as before.
 
+**A check after the fire does what the rule could not.** `feel-2`, the same
+day, on the three asks that had leaked (frog, apples, split): a fire that
+types a tunable into `js/` by hand is told which lines, once, and goes round
+again (§8). Nine runs, nine clean — against 14 of 21 on the same asks
+before. It fired in three, once each, and each time the builder moved the
+lines in one short turn; the note it had left before stood as the reply.
+Rule score 95%; a run cost no more than the spread between earlier runs of
+the same prompt.
+
 ### Tools
 
 **Both** models support function calling — the original guess that

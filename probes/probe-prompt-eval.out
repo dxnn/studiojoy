@@ -106,3 +106,17 @@ number. What is left: six rates times dt in three runs (apples-1 ×2,
 apples-3, frog-3 ×3). Two laser_asks misses named shoot.wav without its
 folder, and pointed the kid at VOLUME.shoot to change how loud it is.
 
+feel-2: the check after the fire (server/agents/tunables.js) — a fire that
+types a tunable into js/ by hand is told which lines, once, and goes round
+again. On the three asks that had leaked (PROBE_ASKS=frog,apples,split):
+
+label            runs  rule score     process     tree        ask         prompt tok/run  out tok/run  charged/run  wall/run  patch fails  reply words
+feel-1              9  93% (129/138)  92% (58/63) 96% (66/69) 83% (5/6)           354083        11154        79798       64s            6          135
+feel-2              9  95% (131/138)  89% (56/63) 100% (69/69) 100% (6/6)          511268        13116        89628       83s            3          105
+feel_in_config                 67% 6/9        100% 9/9
+
+It fired in apples-1, frog-2 and frog-3, once each (receipt loop.tunables
+1), and each moved its lines in one short turn. apples-1's process misses
+are the cliff, before the check: a whole-game ask sized as a reply, the
+plain fire ran away, and the re-sizing built it.
+
