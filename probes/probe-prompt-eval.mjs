@@ -53,6 +53,10 @@ const ASKS = [
   { key: 'split', template: 'arcade', size: 'work', text: 'add a second kind of meteor that splits in two when you shoot it' },
   { key: 'exciting', template: 'arcade', size: 'work', clear: false, text: 'make it more exciting' },
   { key: 'tap', template: 'arcade', size: 'work', text: 'make it so you play by tapping anywhere on the screen' },
+  // Each needs a library its game holds and does not call yet — a blank game's
+  // Sound, the quiz's Achievements — so a note told in one line is put to work.
+  { key: 'apples', template: '', size: 'work', text: 'make a game where you catch falling apples in a basket, with a crunch sound when you catch one' },
+  { key: 'dragon', template: 'quiz', size: 'one', text: 'give an achievement for getting the dragon ending' },
 ];
 
 const DOCS = new Set(['BRIEF.md', 'SPEC.md', 'TODO.md']);
@@ -366,6 +370,13 @@ function checks(runDir) {
     const q = quizModel(read(A, 'config/questions.js') ?? '');
     const q0 = quizModel(read(B, 'config/questions.js') ?? '');
     c.beach_three = q.ok && q0.ok && q.questions.length >= q0.questions.length + 3;
+  }
+  if (ask.key === 'apples') {
+    c.apples_sound = /Sound\.play\(/.test(jsA) && /assets\/sounds\/[\w-]+\.wav/.test(reply);
+  }
+  if (ask.key === 'dragon') {
+    const t = read(A, 'config/achievements.js') ?? '';
+    c.dragon_rule = /moment:\s*["']finished["'][^}]*is:\s*["']dragon["']/.test(t);
   }
   if (ask.key === 'tap') {
     const t = read(A, 'config/controls.js') ?? '';
