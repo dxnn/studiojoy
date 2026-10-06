@@ -235,8 +235,9 @@ export function pieceTurn({
     `This reply is piece ${index + 1} of ${n}: ${piece.title} (${piece.files.join(', ')}). ${piece.what}`,
     'Do only this piece, then stop with one short paragraph saying what you made and what to try — that',
     'paragraph is what the person reads. The other pieces are later replies.',
-    'Numbers and words this piece brings in go in config/ with a comment, never in js/: a piece is not done',
-    'while a constant sits in game code.',
+    'Numbers a player would feel and words this piece brings in',
+    'go in config/ with a comment, never in js/ — a rate, a duration, a volume included: a piece is not',
+    'done while one sits in game code.',
   );
   return lines.join('\n');
 }

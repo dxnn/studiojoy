@@ -199,7 +199,7 @@ function fall() {
   State.falling = true;
   State.vy = 0;
   State.back = PLAY.RESPAWN;
-  Sound.play("fall", 0.6);
+  Sound.play("fall");
   Moments.say("fall");
 }
 
@@ -290,12 +290,12 @@ function step(dt) {
   b.coins.forEach((coin, i) => {
     if (coin.got) return;
     const mesh = coinMeshes[i];
-    mesh.rotation.y += dt * 3;
+    mesh.rotation.y += dt * PLAY.COIN_SPIN;
     if (Math.hypot(b.x - coin.x, b.z - coin.z) < PLAY.COIN_REACH) {
       coin.got = true;
       mesh.visible = false;
       b.got += 1;
-      Sound.play("coin", 0.5);
+      Sound.play("coin");
       Moments.say("coin", b.got);
     }
   });
@@ -307,7 +307,7 @@ function step(dt) {
 // The goal: on to the next level, or the end of the run after the last.
 function reachGoal() {
   if (State.at + 1 < LEVELS.length) {
-    Sound.play("goal", 0.6);
+    Sound.play("goal");
     Moments.say("level", State.at + 1);
     enterLevel(State.at + 1);
     updateHud();
@@ -373,7 +373,7 @@ function finish() {
   b.playing = false;
   const time = Math.round(b.time * 10) / 10;
   const score = b.got * PLAY.COIN_POINTS + Math.max(0, Math.round((PLAY.PAR - time) * PLAY.TIME_POINTS));
-  Sound.play("goal", 0.6);
+  Sound.play("goal");
   Moments.say("goal", time);
   Moments.say("score", score);
   Screens.chips({});

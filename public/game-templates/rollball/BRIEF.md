@@ -14,7 +14,7 @@ the Level tab beside the chats.
   editor out.
 - config/play.js — how it feels: the ball's size, push, top speed,
   friction, brake and bounce, how fast it falls, how close a coin has to
-  be, and what scores.
+  be, and what scores — and `VOLUME`, how loud each sound is.
 - config/words.js — every word the player sees.
 - config/look.js — the four colours the game and the studio both wear, the
   floor's, the walls' (and how tall they are), the ball's, a coin's and the

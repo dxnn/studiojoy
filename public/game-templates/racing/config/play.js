@@ -23,8 +23,22 @@ const PLAY = {
   PUDDLE: 2.2,         // how hard a puddle slows you
   PAD_PUSH: 1.4,       // a boost pad multiplies your speed by this
 
+  // The screen shake when you hit something
+  SHAKE_ROCK: 10,      // how hard the screen shakes when you hit a rock
+  SHAKE_RIVAL: 6,      // and when you bump a rival
+  SHAKE_FADE: 40,      // how fast the shake dies down — bigger is sooner
+
   // The race
   COUNTDOWN: 3,        // seconds before GO
   PAR: 60,             // a good time for the whole race, in seconds — under it scores
   PLACE_POINTS: 200,   // points for every rival you beat
+};
+
+// How loud each sound is, from 0 (silent) to 1 (as loud as it goes). The name
+// is the sound's file in assets/sounds/ without its ending.
+const VOLUME = {
+  engine: 0.25,        // your engine, all the time you drive — quiet, it never stops
+  lap: 0.5,            // GO, and every lap you finish
+  bash: 0.6,           // hitting a rock (bumping a rival is half this)
+  boost: 0.5,          // a boost pad
 };

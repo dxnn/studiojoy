@@ -8,7 +8,8 @@ config/bodies.js as the world editor, the World tab beside the chats.
   sits. ⚠️ Nobody types the places: they are dragged in the world editor.
   Tune the numbers in play.js; leave the places to the person.
 - config/play.js — how it feels: shots, gravity, bounce, grip, how hard the
-  sling throws, how hard a target has to be hit, what scores.
+  sling throws, how hard a target has to be hit, what scores — and `VOLUME`,
+  how loud each sound is.
 - config/words.js — every word the player sees.
 - config/look.js — the four colours the game and the studio both wear, the
   colours of each kind of thing, and the game's size, 960 by 600, which is

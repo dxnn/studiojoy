@@ -8,6 +8,7 @@ for the story one question at a time and writes the answers here.
   studio opens it as the story editor, the Story tab beside the chats.
 - config/words.js — the words on the title and ending screens.
 - config/look.js — the four colours the game and the studio both wear.
+- config/play.js — how loud each sound is, by name; `music` for every track.
 - js/story.js — the machinery: show a scene, say a line, take a choice.
 - css/style.css — how it looks: the text box, the portraits, the choices.
 - index.html — loads the studio libraries, the config files, then js/story.js.

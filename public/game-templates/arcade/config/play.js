@@ -34,3 +34,13 @@ const PLAY = {
   ROCK_POINTS: 10,      // for breaking one
   LEVEL_POINTS: 50,     // for reaching the next level
 };
+
+// How loud each sound is, from 0 (silent) to 1 (as loud as it goes). The name
+// is the sound's file in assets/sounds/ without its ending.
+const VOLUME = {
+  shoot: 0.4,           // a bolt leaving the ship — quiet, it happens a lot
+  break: 0.5,           // a meteor breaking
+  shield: 0.5,          // the shield taking a hit for you
+  "shield-gone": 0.5,   // the shield running out
+  hurt: 0.6,            // a meteor getting you
+};

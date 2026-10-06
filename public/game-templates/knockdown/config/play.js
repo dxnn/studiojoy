@@ -15,6 +15,7 @@ const PLAY = {
   PULL: 10,            // how fast a shot flies for every pixel you pull the sling back
   MAX_SPEED: 1100,     // the fastest a shot can go, in pixels a second
   REACH: 110,          // how far the sling pulls back, in pixels
+  AIM_TURN: 1.5,       // how fast up and down swing the aim round — bigger is quicker
   AIM_DOTS: 8,         // dots showing where a shot starts to go — 0 for none
 
   // Knocking things down
@@ -24,4 +25,12 @@ const PLAY = {
   // The score
   TARGET_POINTS: 100,  // points for every target knocked down
   SHOT_POINTS: 250,    // points for every shot left over when the last target goes
+};
+
+// How loud each sound is, from 0 (silent) to 1 (as loud as it goes). The name
+// is the sound's file in assets/sounds/ without its ending. A crash is as loud
+// as it was hard, so it is not here.
+const VOLUME = {
+  pop: 0.6,            // a target knocked out
+  fling: 0.5,          // the sling letting go
 };

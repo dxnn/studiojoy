@@ -3,7 +3,8 @@ second, and the studio's libraries doing everything around the game. You hold
 the bottom of the screen, meteors fall, and you break them before they land.
 
 - config/play.js — every number that changes how it feels: speed, gravity, how
-  often a meteor comes, how many lives. Start here.
+  often a meteor comes, how many lives — and `VOLUME`, how loud each sound
+  is. Start here.
 - config/look.js — the four colours the game and the studio both wear, the
   canvas's own 960 × 600, and a colour per thing on screen.
 - config/words.js — every word the player sees, HUD labels included.

@@ -87,3 +87,22 @@ Library source read with read_file: r2-now once (sprites.js, 3 KB), r2-gated
 13 times in 5 runs — screens.js 60 KB ×3, input.js 35 KB ×2, sound.js 10 KB
 ×6, achievements.js 16 KB ×1, sprites.js 3 KB ×1. Apples on the same 3-piece
 plan: 20 requests against 36. Not shipped.
+
+Numbers a player would feel, the same day. feel-1: sound 6 reads VOLUME from
+config/play.js, the templates' typed-in volumes and rates moved there, and
+the config rule says which numbers and shows the swap. Scored on the five
+asks it ran (PROBE_ASKS=frog,apples,split,laser,exciting) against the earlier
+runs of the prompt before it; feel_in_config is the narrow check (a rate
+times dt, a value put into State, a volume, a timer's delay).
+
+label            runs  rule score     process     tree        ask         prompt tok/run  out tok/run  charged/run  wall/run  patch fails  reply words
+cut-1              12  94% (147/157)  92% (72/78) 95% (69/73) 100% (6/6)          287634         6920        64202       43s            2          139
+r2-now              6  94% (90/96)    93% (39/42) 96% (46/48) 83% (5/6)           435513        13327        90795       81s            3          128
+feel-1             15  94% (193/205)  93% (92/99) 97% (94/97) 78% (7/9)           292495         8492        67381       50s            7          134
+feel_in_config                70% 7/10         83% 5/6       77% 10/13
+
+All 15 feel-1 runs hold their volumes in VOLUME and no sound call carries a
+number. What is left: six rates times dt in three runs (apples-1 ×2,
+apples-3, frog-3 ×3). Two laser_asks misses named shoot.wav without its
+folder, and pointed the kid at VOLUME.shoot to change how loud it is.
+

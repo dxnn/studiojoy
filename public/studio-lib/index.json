@@ -9,9 +9,9 @@
       "seeds": [],
       "scripts": ["studio/state.js"],
       "shape": [
-        "- Everything that changes while the game is played lives in State, from State.reset({...}) at the",
-        "  start of a run — never in a variable, a closure or a class of the game's own. That is what lets a",
-        "  person pin a moment in the preview and come back to it."
+        "- Everything that changes while the game is played lives in State, started from config's numbers —",
+        "  State.reset({ lives: PLAY.LIVES, … }) — never in a variable, a closure or a class of the game's",
+        "  own. That is what lets a person pin a moment in the preview and come back to it."
       ]
     },
     "input": {
@@ -29,11 +29,13 @@
       "scripts": ["config/controls.js", "studio/input.js"]
     },
     "sound": {
-      "version": 5,
+      "version": 6,
       "core": true,
       "what": "Plays the sounds in assets/sounds/ with one call — overlapping shots, loops, mute — and never breaks the game over a missing file.",
       "shape": [
-        "- Every noise and every track is Sound, by plain name or path — never an Audio of the game's own."
+        "- Every noise and every track is Sound, by plain name or path — never an Audio of the game's own —",
+        "  and how loud is VOLUME's in config/play.js, by name: a new sound gets its line there, never a",
+        "  number in the call."
       ],
       "files": ["sound.js"],
       "seeds": [],

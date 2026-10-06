@@ -8,7 +8,8 @@ the Track tab beside the chats.
   puddles). ⚠️ Nobody types the points: they are dragged in the track editor.
   Tune the numbers in play.js; leave the points to the person.
 - config/play.js — how it feels: turn, thrust, drag, top speed, boost, the
-  rivals' speed, laps to win, the countdown, what scores.
+  rivals' speed, laps to win, the countdown, the screen shake, what scores —
+  and `VOLUME`, how loud each sound is.
 - config/words.js — every word the player sees, and the names of the places.
 - config/look.js — the four colours the game and the studio both wear, the
   colours of the road and what is on it, and the game's size, 960 by 600,

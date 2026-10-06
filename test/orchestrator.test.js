@@ -728,7 +728,13 @@ test('the context carries the tree and the brief, and the pin rides the last mes
   assert.match(system, /`const NAME = value;`/);
   // The rule, not only the shape: told what a config file looks like and not
   // that every constant belongs in one, the builder left them in js/.
-  assert.match(system, /lives here and nowhere else/, 'every number and word is a config value');
+  assert.match(system, /Every value has a name and a home/, 'every number a player feels is a config value');
+  // A rule that says "every number" is one a builder cannot keep — the shape
+  // of a drawing is numbers too — and a rule broken on every eye it draws
+  // reads as a soft one. So the rule says which numbers, and shows the swap.
+  assert.match(system, /`fall \+= PLAY\.FALL_SPEED \* dt`, never\s+`fall \+= 90 \* dt`/);
+  assert.match(system, /Only the shape of a drawing/);
+  assert.match(system, /VOLUME: how loud each sound is/);
   assert.match(system, /BRIEF\.md — the file map/);
   assert.match(system, /SPEC\.md — what the game is/);
   assert.match(system, /TODO\.md — one task per line/);
@@ -1033,7 +1039,9 @@ test("each library's shape lines ride its own manifest entry and no other", asyn
     assert.ok(system.includes(index.libraries[name].shape.join('\n')), `${name}'s shape`);
     // A track is named by its path; a helper that thinks a plain name
     // resolves to assets/music/ writes one that never loads.
-    if (name === 'sound') assert.match(system, /Sound\.loop\("assets\/music\/theme\.mp3", 0\.4\)/);
+    if (name === 'sound') assert.match(system, /Sound\.loop\("assets\/music\/theme\.mp3"\)/);
+    // How loud is VOLUME's, so no call carries a number typed in by hand.
+    if (name === 'sound') assert.match(system, /How loud is VOLUME's, in config\/play\.js/);
     for (const other of names) {
       if (other === name) continue;
       assert.ok(!system.includes(index.libraries[other].shape[0]), `${name} alone: nothing of ${other}'s`);

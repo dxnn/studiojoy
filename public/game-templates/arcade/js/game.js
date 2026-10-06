@@ -108,7 +108,7 @@ function step(dt) {
   if (Input.held("fire") && State.cooldown <= 0) {
     State.cooldown = PLAY.BOLT_GAP;
     State.bolts.push({ x: ship.x, y: ship.y - 16 });
-    Sound.play("shoot", 0.4);
+    Sound.play("shoot");
   }
 
   for (const bolt of State.bolts) bolt.y -= PLAY.BOLT_SPEED * dt;
@@ -187,7 +187,7 @@ function breakRock(rock) {
   State.broken += 1;
   State.sinceLevel += 1;
   spark(rock.x, rock.y);
-  Sound.play("break", 0.5);
+  Sound.play("break");
   // ⚠️ On the line where it happens, not in a batch at the end.
   Moments.say("rock-broken");
 
@@ -196,7 +196,7 @@ function breakRock(rock) {
     if (State.charge >= PLAY.CHARGE_FULL) {
       State.charge = PLAY.CHARGE_FULL;
       State.shield = PLAY.SHIELD_SECONDS;
-      Sound.play("shield", 0.5);
+      Sound.play("shield");
     }
   }
 
@@ -214,12 +214,12 @@ function hurt() {
   if (State.shield > 0) {
     State.shield = 0;
     State.charge = 0;
-    Sound.play("shield-gone", 0.5);
+    Sound.play("shield-gone");
     Moments.say("shield-saved");
     return;
   }
   State.lives -= 1;
-  Sound.play("hurt", 0.6);
+  Sound.play("hurt");
   if (State.lives <= 0) endRun();
 }
 

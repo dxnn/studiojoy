@@ -177,7 +177,7 @@ function step(dt) {
   const r = State;
   if (r.countdown > 0) {
     r.countdown -= dt;
-    if (r.countdown <= 0) Sound.play("lap", 0.5);
+    if (r.countdown <= 0) Sound.play("lap");
     updateHud();
     return;
   }
@@ -195,7 +195,7 @@ function step(dt) {
   car.speed = Math.max(0, Math.min(boosting ? PLAY.BOOST_TOP : Math.max(car.speed - PLAY.THRUST * dt, PLAY.TOP), car.speed));
   if (going !== engineOn) {
     engineOn = going;
-    if (going) Sound.loop("engine", 0.25);
+    if (going) Sound.loop("engine");
     else Sound.stop("engine");
   }
 
@@ -211,7 +211,7 @@ function step(dt) {
   const quarter = Road.total / 4;
   if (r.progress > 3 * quarter && progress < quarter) {
     r.lap += 1;
-    Sound.play("lap", 0.5);
+    Sound.play("lap");
     Moments.say("lap", r.lap);
     if (r.lap >= PLAY.LAPS) { finish(); return; }
   } else if (r.progress < quarter && progress > 3 * quarter && r.lap > 0) {
@@ -233,8 +233,8 @@ function step(dt) {
         car.x = thing.at[0] + dx / d * reach;
         car.y = thing.at[1] + dy / d * reach;
         car.speed *= PLAY.BUMP;
-        r.shake = 10;
-        Sound.play("bash", 0.6);
+        r.shake = PLAY.SHAKE_ROCK;
+        Sound.play("bash");
         Moments.say("bash");
       }
     } else if (thing.kind === "boost") {
@@ -242,7 +242,7 @@ function step(dt) {
       if (d < thing.size && r.pads[i] <= 0) {
         r.pads[i] = 1;
         car.speed = Math.min(PLAY.BOOST_TOP, Math.max(car.speed, PLAY.TOP * 0.6) * PLAY.PAD_PUSH);
-        Sound.play("boost", 0.5);
+        Sound.play("boost");
         Moments.say("boost");
       }
     } else if (thing.kind === "puddle") {
@@ -266,12 +266,12 @@ function step(dt) {
     if (Math.hypot(car.x - p.x, car.y - p.y) < 22) {
       car.speed *= 0.5;
       rival.slow = 0.6;
-      r.shake = 6;
-      Sound.play("bash", 0.3);
+      r.shake = PLAY.SHAKE_RIVAL;
+      Sound.play("bash", VOLUME.bash / 2);
     }
   }
 
-  if (r.shake > 0) r.shake = Math.max(0, r.shake - 40 * dt);
+  if (r.shake > 0) r.shake = Math.max(0, r.shake - PLAY.SHAKE_FADE * dt);
   updateHud();
 }
 

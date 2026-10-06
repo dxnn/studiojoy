@@ -699,6 +699,19 @@ shipped from it: the scoreboard's raw routes are said only where a game
 could need them — when it does not hold screens.js, which posts and shows
 the board itself, or when its own files already fetch `/_scores`.
 
+**A volume moves to config when the library reads it there; a rate does
+not move for being asked.** Same day, `feel-1`: sound 6 reads `VOLUME` by
+name, the templates lost their typed-in volumes and rates, and the rule
+became one rule with three homes, with the swap shown — `PLAY.FALL_SPEED *
+dt`, never `90 * dt`. On five code-heavy asks, three runs each, every one of
+the fifteen kept its volumes in `VOLUME` — the six games written from
+nothing made one — and no sound call carried a number, where volumes had
+been 14 of the 33 numbers caught in js/ before. The runs passing the
+feel-number check barely moved — 10 of 13 against 12 of 16 on the prompt
+before it — because what is left is all one kind: a rate times `dt`
+(`c.vy += 420 * dt`, `1 - dt * 8`), six lines in three runs, written beside
+a rule that shows that exact swap. Rule score 94%, as before.
+
 ### Tools
 
 **Both** models support function calling — the original guess that

@@ -76,7 +76,7 @@ function knockDown(target) {
   Physics.remove(target);
   State.down += 1;
   State.score += PLAY.TARGET_POINTS;
-  Sound.play("pop", 0.6);
+  Sound.play("pop");
   Moments.say("pop", State.down);
 }
 
@@ -133,7 +133,7 @@ function aimWithKeys(dt) {
   const L = State;
   let angle = Math.atan2(L.pull[1], L.pull[0]);
   let reach = Math.hypot(L.pull[0], L.pull[1]);
-  angle += Input.axis("up", "down") * 1.5 * dt;
+  angle += Input.axis("up", "down") * PLAY.AIM_TURN * dt;
   reach += Input.axis("left", "right") * PLAY.REACH * dt;
   reach = Math.max(10, Math.min(PLAY.REACH, reach));
   L.pull = [Math.cos(angle) * reach, Math.sin(angle) * reach];
@@ -161,7 +161,7 @@ function fire() {
   L.flying = true;
   L.shotsLeft -= 1;
   L.waited = 0;
-  Sound.play("fling", 0.5);
+  Sound.play("fling");
   Moments.say("shot", PLAY.SHOTS - L.shotsLeft);
 }
 

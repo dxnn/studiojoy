@@ -12,7 +12,8 @@ const SOUND = fs.readFileSync(
   new URL('../public/studio-lib/sound/sound.js', import.meta.url), 'utf8',
 );
 
-function boot() {
+// `config` runs first in the same page, as config/play.js does in a game.
+function boot(config = '') {
   const made = [];
   const warnings = [];
   class FakeAudio {
@@ -52,9 +53,29 @@ function boot() {
 
   const sandbox = { Audio: FakeAudio, console: { warn: (msg) => warnings.push(msg) } };
   sandbox.window = sandbox;
-  vm.runInContext(SOUND, vm.createContext(sandbox));
+  const context = vm.createContext(sandbox);
+  if (config) vm.runInContext(config, context);
+  vm.runInContext(SOUND, context);
   return { Sound: sandbox.Sound, made, warnings };
 }
+
+// How loud is VOLUME's, in config/play.js, so no call carries a number typed in
+// by hand and a person turns a sound down in a form. A sound's own name beats
+// its folder's; a number in the call beats both; neither, or no VOLUME, is 1 —
+// which is every game from before VOLUME, unchanged.
+test('a call with no volume takes VOLUME by name, then by folder', () => {
+  const { Sound, made } = boot('const VOLUME = { laser: 0.4, music: 0.3, theme: 0.2 };');
+  Sound.play('laser');
+  Sound.play('boom');
+  Sound.loop('assets/music/rain.mp3');
+  Sound.loop('assets/music/theme.mp3');
+  Sound.play('laser', 0.9);
+  assert.deepEqual(made.map((a) => a.volume), [0.4, 1, 0.3, 0.2, 0.9]);
+
+  const before = boot();
+  before.Sound.play('laser');
+  assert.equal(before.made[0].volume, 1, 'no VOLUME at all: as loud as ever');
+});
 
 test('a plain name is a wav in assets/sounds/, a path is itself', () => {
   const { Sound, made } = boot();

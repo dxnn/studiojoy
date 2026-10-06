@@ -1,12 +1,15 @@
 // Plays the game's sounds by name, and never breaks the game over one.
 //
-//   Sound.play("laser");        // assets/sounds/laser.wav
-//   Sound.play("laser", 0.5);   // volume 0 to 1
+//   Sound.play("laser");        // assets/sounds/laser.wav, as loud as VOLUME says
 //   Sound.loop("engine");       // until stopped; calling it every frame is fine
-//   Sound.loop("assets/music/theme.mp3", 0.4);  // a track, quieter, under it all
+//   Sound.loop("assets/music/theme.mp3");  // a track, under it all
+//   Sound.play("hit", force);   // a volume the game works out as it runs, 0 to 1
 //   Sound.stop("engine");       // that sound, loop and overlaps alike
 //   Sound.mute();               // everything; again to unmute
 //
+// How loud is VOLUME's, in config/play.js — { laser: 0.4, music: 0.3 } — by
+// the sound's own name, then its folder's; in neither, 1. So a person turns a
+// sound down in a form, and a call never carries a number typed in by hand.
 // A name with a dot or a slash is a path. A sound played twice overlaps. A
 // missing file, or a sound asked for before the player's first click or key —
 // browsers keep a page silent until then — is a quiet console warning, so
@@ -45,6 +48,23 @@ const Sound = (function () {
       : "assets/sounds/" + name + ".wav";
 
   const clamp = (volume) => (volume > 1 ? 1 : volume < 0 ? 0 : volume);
+
+  // A volume the call did not give comes from VOLUME in config/play.js: the
+  // sound's own name first ("laser", or "theme" for assets/music/theme.mp3),
+  // then its folder's ("sounds", "music"), so a person turns one sound down,
+  // or all the music, in a form and no call carries a number. Read on every
+  // play, so a tweak is heard at once. Neither, or no VOLUME at all: 1.
+  function volumeFor(name, volume) {
+    if (volume !== undefined) return volume;
+    const table = typeof VOLUME === "object" && VOLUME ? VOLUME : null;
+    if (!table) return 1;
+    const parts = srcFor(name).split("/");
+    const own = parts[parts.length - 1].replace(/\.[^.]*$/, "");
+    const folder = parts.length > 1 ? parts[parts.length - 2] : "";
+    if (typeof table[own] === "number") return table[own];
+    if (typeof table[folder] === "number") return table[folder];
+    return 1;
+  }
 
   // One warning per name, ever: a missing file fired every frame would bury
   // the console the game's own problems are reported in.
@@ -215,7 +235,7 @@ const Sound = (function () {
     // plays when it does, so a sound asked for once is never lost.
     play(name, volume) {
       const bank = bankFor(name);
-      const v = volume === undefined ? 1 : volume;
+      const v = volumeFor(name, volume);
       if (!audio()) {
         playElement(name, bank, v);
         return;
@@ -235,7 +255,7 @@ const Sound = (function () {
       const bank = bankFor(name);
       if (!bank.loop) bank.loop = makeAudio(name, bank);
       if (!bank.loop.paused && !bank.loop.ended) return;
-      start(bank.loop, bank, name, volume === undefined ? 1 : volume, true);
+      start(bank.loop, bank, name, volumeFor(name, volume), true);
     },
 
     // Stops everything with that name: the loop and any overlapping shots.

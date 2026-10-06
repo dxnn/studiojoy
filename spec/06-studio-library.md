@@ -13,6 +13,16 @@ overlaps instead of cutting itself, plus `loop`/`stop`/`mute`. A missing file
 or blocked autoplay is one console warning, never an error — a game must not
 break over a sound.
 
+Since sound 6 a call with no volume of its own takes it from **`VOLUME`** in
+the game's `config/play.js` — `{ laser: 0.4, music: 0.3 }` — by the sound's
+name (its file, without folder or ending), then by its folder's (`sounds`,
+`music`); in neither, 1. So how loud a sound is sits in a form a person
+tunes, and no call carries a number typed in by hand: a volume was the
+commonest number the builder typed into `js/` (§14), and five templates did
+it themselves. Read on every play, so a tweak is heard at once. A number in
+the call still wins — a crash as loud as it was hard — and a game with no
+`VOLUME` plays everything at 1, as before.
+
 ⚠️ Since sound 4 a shot is a **Web Audio buffer**, fetched and decoded once
 per name, and a loop is still one streamed `<audio>` element. A shot used to
 be a pooled element each — a new one loading its file again, every `play()` a

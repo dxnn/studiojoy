@@ -85,7 +85,7 @@
     if (want === playing) return;
     if (playing && window.Sound) Sound.stop(playing);
     playing = want;
-    if (want && window.Sound) Sound.loop(want, 0.4);
+    if (want && window.Sound) Sound.loop(want);
   }
 
   // A line that is only { sound: "page" } is a noise rather than something to

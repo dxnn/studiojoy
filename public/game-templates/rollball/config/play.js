@@ -13,10 +13,19 @@ const PLAY = {
 
   // The level
   COIN_REACH: 0.45,    // how close the ball has to get to a coin to pick it up
+  COIN_SPIN: 3,        // how fast a coin spins round — bigger is faster
   RESPAWN: 1.2,        // seconds after falling before the ball is back at the start
 
   // The score
   COIN_POINTS: 100,    // points for every coin
   PAR: 60,             // a good time for all the levels, in seconds — under it scores
   TIME_POINTS: 10,     // points for every second under PAR
+};
+
+// How loud each sound is, from 0 (silent) to 1 (as loud as it goes). The name
+// is the sound's file in assets/sounds/ without its ending.
+const VOLUME = {
+  fall: 0.6,           // the ball falling off the edge
+  coin: 0.5,           // picking up a coin
+  goal: 0.6,           // reaching the goal
 };
