@@ -423,11 +423,15 @@ const FAMILIES = {
 };
 
 function score(labels) {
+  // PROBE_ASKS narrows the score as it narrows a run, so labels that ran
+  // different asks compare on the ones they share.
+  const only = process.env.PROBE_ASKS ? new Set(process.env.PROBE_ASKS.split(',')) : null;
   const rows = {};
   for (const label of labels) {
     const base = path.join(OUT, label);
     rows[label] = fs.readdirSync(base).sort()
       .filter((d) => fs.existsSync(path.join(base, d, 'record.json')))
+      .filter((d) => !only || only.has(d.replace(/-\d+$/, '')))
       .map((d) => checks(path.join(base, d)));
   }
   const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '—');
