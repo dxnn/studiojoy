@@ -673,10 +673,14 @@ plan three times in one run and as a reply three times in the next — so the
 reps are not independent, and a single check moving by two runs in thirty is
 noise; only the whole score and a gap that repeats can be read. The judge
 rewarded a call that does not exist once, so it reads plausibility, not
-truth; the mechanical checks are what catch that. And on both prompts a
-third of the runs that wrote code left a tuning number in `js/` (15 of 23
-passing each time) — the rule the preamble already calls the one most often
-missed.
+truth; the mechanical checks are what catch that. And on both prompts about
+one run in five that wrote code typed a number a player would feel into
+`js/` — a rate times `dt`, a value put into State, a sound's volume — the
+rule the preamble already calls the one most often missed. (A first count
+of every number said a third, but most of what it caught was the shape of
+a drawing — an eye at `w * 0.22` — which belongs where it is drawn. Five of
+the seven templates hard-code a volume or a rate themselves, and the
+builder writes in the style in front of it.)
 
 **⚠️ A library the game does not use yet is still told whole.** Round two,
 the same day: a held library was told as one line — its `what`, and to

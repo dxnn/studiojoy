@@ -276,23 +276,37 @@ function parses(src) {
   try { new vm.SourceTextModule(src); return true; } catch { return false; }
 }
 
-// Number literals a js/ file holds, as a multiset. 0, 1, 2, ½ and 1000 (a
-// second in ms) are arithmetic, not tuning.
-const ARITHMETIC = new Set(['0', '1', '2', '0.5', '1000']);
-function literals(src) {
-  const bag = new Map();
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-    .replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
-  for (const m of code.matchAll(/(?<![\w.$])(\d+\.?\d*|\.\d+)(?![\w$])/g)) {
-    const n = String(Number(m[1]));
-    if (!ARITHMETIC.has(n)) bag.set(n, (bag.get(n) ?? 0) + 1);
+// The numbers a player would feel, typed into js/ by this run: a rate (a
+// number times dt), a value put into State, a sound's volume, a timer's delay.
+// Not every number — the shape of a drawing (an eye at w * 0.22, a line 3
+// wide) belongs to the code that draws it, and was most of what a count of
+// all numbers caught (spec/ §14). 0, 1, 2 and ½ are arithmetic. Only lines
+// the run added, and never js/robot.js, whose numbers stay in it.
+const ARITHMETIC = new Set(['0', '1', '2', '0.5', '-1']);
+const NUMBER = String.raw`-?(?:\d+\.?\d*|\.\d+)`;
+const FEEL = [
+  new RegExp(String.raw`(?<![\w.$])(${NUMBER})\s*\*\s*dt\b|\bdt\s*\*\s*(${NUMBER})(?![\w.$])`),
+  new RegExp(String.raw`State\.[\w.[\]]+\s*[-+*/]?=\s*(${NUMBER})\s*[;,)]`),
+  new RegExp(String.raw`State\.reset\(.*?(?<![\w.$])(${NUMBER})(?![\w.$])`),
+  new RegExp(String.raw`Sound\.(?:play|loop)\([^,()]+,\s*(${NUMBER})`),
+  new RegExp(String.raw`set(?:Timeout|Interval)\(.*,\s*(${NUMBER})\s*\)`),
+];
+function feelLines(before, after) {
+  const out = [];
+  for (const f of walk(after, 'js').filter((p) => !p.endsWith('robot.js'))) {
+    const old = new Set((read(before, f) ?? '').split('\n').map((l) => l.trim()));
+    for (const raw of (read(after, f) ?? '').split('\n')) {
+      const line = raw.trim();
+      if (old.has(line)) continue;
+      const code = line.replace(/\/\/.*$/, '').replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+      for (const re of FEEL) {
+        const m = re.exec(code);
+        const n = m && (m[1] ?? m[2]);
+        if (n && !ARITHMETIC.has(String(Number(n)))) { out.push(`${f}: ${line}`); break; }
+      }
+    }
   }
-  return bag;
-}
-function added(beforeBag, afterBag) {
-  let n = 0;
-  for (const [k, v] of afterBag) n += Math.max(0, v - (beforeBag.get(k) ?? 0));
-  return n;
+  return out;
 }
 const jsOf = (dir) => walk(dir, 'js').map((p) => read(dir, p) ?? '').join('\n');
 
@@ -335,7 +349,7 @@ function checks(runDir) {
       .filter((u) => !/^(https?:|\/\/|data:|\/)/.test(u) && !u.startsWith('studio/'));
     c.html_refs = refs.every((u) => fs.existsSync(path.join(A, u.split(/[?#]/)[0])));
     c.config_forms = walk(A, 'config').filter((p) => p.endsWith('.js')).every((p) => parseConfigFile(read(A, p)).ok);
-    c.literals_in_config = added(literals(jsOf(B)), literals(jsOf(A))) <= 3;
+    c.feel_in_config = feelLines(B, A).length === 0;
     const keyListeners = (s) => (s.match(/addEventListener\(\s*["'`]key(down|up)/g) ?? []).length;
     c.no_own_keys = keyListeners(jsOf(A)) <= keyListeners(jsOf(B));
     const drawn = (s) => (s.match(/(fillText|textContent|innerHTML)[^;\n]*(game over|play again|press (space|enter))/gi) ?? []).length;
@@ -405,7 +419,7 @@ function walkDiff(runDir) {
 
 const FAMILIES = {
   process: ['sized', 'sized_right', 'clear_right', 'no_errors', 'in_budget', 'patches_clean', 'no_refusals', 'changed_right'],
-  tree: ['js_parses', 'html_refs', 'config_forms', 'literals_in_config', 'no_own_keys', 'no_drawn_screens', 'shapes_kept', 'brief_kept'],
+  tree: ['js_parses', 'html_refs', 'config_forms', 'feel_in_config', 'no_own_keys', 'no_drawn_screens', 'shapes_kept', 'brief_kept'],
 };
 
 function score(labels) {
