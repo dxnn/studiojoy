@@ -1042,6 +1042,35 @@ test("each library's shape lines ride its own manifest entry and no other", asyn
   }
 });
 
+// screens.js posts the score and shows the board itself, so a game holding it
+// hears the raw routes only once its own code uses them — an older game that
+// fetches /_scores by hand still has its reference.
+test('the scoreboard routes ride only where the game could need them', async (t) => {
+  const index = JSON.parse(fs.readFileSync(path.join('public', 'studio-lib', 'index.json'), 'utf8'));
+  const llm = createFakeLlm([says('ok'), says('ok')]);
+  const { app } = await studio(t, { llm });
+  const stream = await openStream(app.client);
+  t.after(() => stream.close());
+  await app.client.json('PUT', '/api/projects/tank/files/studio/studio.json', {
+    rawBody: JSON.stringify({ screens: index.libraries.screens.version }),
+  });
+  await app.client.json('PUT', '/api/projects/tank/files/studio/screens.js', {
+    rawBody: fs.readFileSync(path.join('public', 'studio-lib', 'screens', 'screens.js')),
+  });
+  const replies = () => stream.events.filter((e) => e.event === 'message.new' && e.data.agent_id !== null).length;
+
+  await send(app, 'put the score on the board');
+  await stream.waitFor(() => replies() >= 1);
+  assert.ok(!llm.lastCall().system.includes('POST /_scores/<slug>'), 'screens.js held: its own calls do it');
+
+  await app.client.json('PUT', '/api/projects/tank/files/js/board.js', {
+    rawBody: 'fetch("/_scores/" + slug).then((r) => r.json());\n',
+  });
+  await send(app, 'and the board?');
+  await stream.waitFor(() => replies() >= 2);
+  assert.match(llm.lastCall().system, /POST \/_scores\/<slug>/, 'its code fetches them: the routes are back');
+});
+
 // DeepSeek re-bills the chain's accumulated reasoning on every continuation
 // (spec.md §14); a user-role note sheds it once carrying costs more than the
 // note does.

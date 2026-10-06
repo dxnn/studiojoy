@@ -678,6 +678,23 @@ third of the runs that wrote code left a tuning number in `js/` (15 of 23
 passing each time) — the rule the preamble already calls the one most often
 missed.
 
+**⚠️ A library the game does not use yet is still told whole.** Round two,
+the same day: a held library was told as one line — its `what`, and to
+read_file it first — until the game's own code called it or changed its
+seed, the arc's stamps having been ruled out as the key because a template
+calls later stamps' libraries from its first one. That took a blank game to
+23.7 K and the quiz to 29.7 K, and on the four asks it touched (a frog game
+and an apple game from nothing, three quiz questions, a quiz achievement)
+it cost more than it saved: 321 K prompt tokens a run against 239 K, 55 s
+against 44, a rule score of 92% against 95%. The reason is mechanical, not
+noise — read_file hands back the whole library, so a builder told "read it
+first" read 60 KB of screens.js, 35 KB of input.js and 10 KB of sound.js
+(13 reads across 5 of the 12 runs, against one read in the twelve with the
+notes whole) to find what a 1–3 KB note would have said. Not shipped. What
+shipped from it: the scoreboard's raw routes are said only where a game
+could need them — when it does not hold screens.js, which posts and shows
+the board itself, or when its own files already fetch `/_scores`.
+
 ### Tools
 
 **Both** models support function calling — the original guess that

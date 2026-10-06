@@ -73,3 +73,17 @@ The cut as shipped, against base-2, taking cut-2's beach and cut-3's
 drawship and tap: 12 wins, 10 losses, 8 ties — 53%, against base-2's 52%
 over base-1. Neutral. One of cut-3's tap losses went to a base-2 run that
 steered with an Input.pointer() that does not exist.
+
+Round two, the same day: r2-now is the prompt as shipped above (60365c5);
+r2-gated tells a held library in one line until the game's code calls it or
+changes its seed. Only the asks that changes: frog, apples, beach, dragon.
+No judge — the gap is mechanical.
+
+label            runs  rule score     process     tree        ask         prompt tok/run  out tok/run  charged/run  wall/run  patch fails  reply words
+r2-now             12  95% (176/186)  96% (81/84) 93% (84/90) 92% (11/12)         238603         6987        54722       44s            3          108
+r2-gated           12  92% (172/186)  92% (77/84) 92% (83/90) 100% (12/12)         321093         9047        72656       55s            1           98
+
+Library source read with read_file: r2-now once (sprites.js, 3 KB), r2-gated
+13 times in 5 runs — screens.js 60 KB ×3, input.js 35 KB ×2, sound.js 10 KB
+×6, achievements.js 16 KB ×1, sprites.js 3 KB ×1. Apples on the same 3-piece
+plan: 20 requests against 36. Not shipped.

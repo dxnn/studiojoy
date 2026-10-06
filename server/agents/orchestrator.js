@@ -158,6 +158,7 @@ const shapeOf = (name) => LIBRARY_INDEX.libraries?.[name]?.shape ?? [];
 // description says it is, with nothing from the studio layered on top.
 function studioPreamble({
   project, maxAssistantTurns, maxToolCalls, libraryNotes = [], sizing = false,
+  scoresInCode = false,
 }) {
   // Every helper that reads this can edit: a game's rooms are all the
   // builder's (spec.md §3), and a chat project's helper gets no preamble.
@@ -236,6 +237,11 @@ function studioPreamble({
   // copy so it matches the version this game actually holds, and its shape
   // stands ahead of it. Adding a library to the studio teaches every helper
   // about it with no edit here.
+  //
+  // ⚠️ Every held library in full, used or not (§14, *The length of the
+  // preamble*): told in one line until a game called it, the builder read the
+  // whole library to find a call — 60 KB of screens.js where the note is 3 —
+  // and a run cost a third more than the note it saved.
   for (const { file, note } of libraryNotes) {
     lines.push('', `${file}:`, ...shapeOf(file.slice(LIBRARY_DIR.length + 1, -3)), note);
   }
@@ -245,8 +251,11 @@ function studioPreamble({
     '"size", "mime"}, …]}, read from disk each time — for finding names without a hand-kept list.',
   );
   // Only while the switch is on: a helper told about routes that answer 404
-  // would happily build a broken board (spec.md §6).
-  if (project.scores_on !== 0) lines.push(
+  // would happily build a broken board (spec.md §6). And only where the game
+  // could need them: screens.js posts and shows the board itself, so a game
+  // holding it hears the routes only once its own files use them.
+  const screensHeld = libraryNotes.some((n) => n.file === `${LIBRARY_DIR}/screens.js`);
+  if (project.scores_on !== 0 && (!screensHeld || scoresInCode)) lines.push(
     '',
     'The studio keeps a scoreboard for signed-in players. From the game\'s page, underneath any library',
     'that posts to it: GET /_me answers {"user": {"name"}} or',
@@ -707,6 +716,9 @@ async function buildContext({
     maxAssistantTurns,
     maxToolCalls,
     libraryNotes: await buildLibraryNotes(dir),
+    // The game's own files fetching the board by hand, which is when a game
+    // holding screens.js still needs the routes spelled out.
+    scoresInCode: fileBlock.block.includes('/_scores'),
     sizing,
   });
   const briefPart = brief ? `Project brief (${BRIEF_FILE}):\n${briefText(brief)}` : null;
