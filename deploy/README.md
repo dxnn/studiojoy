@@ -193,6 +193,15 @@ running. A game tree's history is in its own `.git`, so any copy of the games
 directory is a full one — `sync-games.sh pull`, above, is one way to keep a
 copy off the server.
 
+The hook backs up before every deploy, because the reload is the new code's
+first boot and that is where a migration runs. ⚠️ A backup that fails stops
+the deploy with the old code still running, but the push has already landed
+in the bare repository, so pushing again finds nothing new: fix the cause
+(a full disk, `node` missing from the hook's `PATH`) and run
+`~/apps/studio.git/hooks/post-receive` by hand. The hook never deletes a
+backup. It prints the size of `~/backups` on every push and warns past
+50 MB, and the pruning is a person's.
+
 ## Environment
 
 `deploy/ecosystem.config.cjs` reads `~/apps/studio.env` and hands the values to

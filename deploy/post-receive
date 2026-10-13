@@ -11,6 +11,20 @@ set -e
 
 APP="$HOME/apps/studio"
 REPO="$HOME/apps/studio.git"
+BACKUPS="$HOME/backups"
+
+# The database as it was, before anything changes: the reload below is the
+# first boot of the new code, which is where a migration runs. A deploy that
+# cannot make the copy stops here, with the old code still checked out and
+# running — the push has landed in $REPO all the same, so once the cause is
+# fixed, run this hook again by hand. Nothing here ever deletes a backup: the
+# folder's size is reported on every push, and pruning it is a person's call.
+mkdir -p "$BACKUPS"
+(cd "$APP" && node bin/backup.js "$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).db")
+echo "backups: $(du -sh "$BACKUPS" | cut -f1) in $BACKUPS"
+if [ "$(du -sk "$BACKUPS" | cut -f1)" -gt $((50 * 1024)) ]; then
+  echo "⚠️  backups are over 50 MB — prune $BACKUPS by hand when you are ready"
+fi
 
 # checkout -f only overwrites tracked files, so the env file and anything under
 # studio-data/ are untouched — but neither lives in here anyway, deliberately.

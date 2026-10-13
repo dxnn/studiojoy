@@ -81,7 +81,9 @@ ignored as a second lock.
   archived.
 - `npm run backup -- [dest]` — one consistent copy of the database
   (`VACUUM INTO`), safe while the studio runs. The game trees recover
-  themselves from git; the chats and accounts only live here.
+  themselves from git; the chats and accounts only live here. Every deploy
+  makes one first (`deploy/post-receive`), stops if it cannot, and reports
+  the size of `~/backups` — ⚠️ and never deletes one: the operator prunes.
 - `npm run pushkeys -- mailto:you@example.com` — the VAPID pair for **web
   push**, printed as the three lines `studio.env` wants. ⚠️ Run it **once**
   for a studio: the public half is what every browser subscribed with, so a

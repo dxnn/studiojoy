@@ -151,7 +151,9 @@ chmod +x ~/apps/studio.git/hooks/post-receive
 
 ⚠️ A hook runs with almost nothing on its `PATH`. Run `which node` and
 `which pm2`, and put those directories on the `PATH` line in the hook, or
-every push checks out the new code and never restarts the studio onto it.
+every push stops at its first step, the backup (see Backups), and never
+reaches the new code. Copying a newer hook over it later puts that line
+back to the default, so carry your edit across.
 
 **3. The settings.** One file, outside the code, readable by you alone.
 
@@ -214,6 +216,11 @@ which is safe while the studio is running — copying the file by hand is not:
 cd ~/apps/studio
 npm run backup -- ~/backups/studio-$(date +%F).db
 ```
+
+Every push makes one too: the hook writes `~/backups/deploy-<date>-<time>.db`
+before it checks anything out, and a push it cannot back up goes no further —
+the old code stays running. It then says how big `~/backups` is, with a
+warning once it passes 50 MB. It never deletes a backup; pruning is yours.
 
 Back up `~/apps/studio-data/games` too, as ordinary files. Each game in it is
 a git repository holding its whole history, but only on that disk.
