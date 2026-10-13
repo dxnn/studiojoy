@@ -39,7 +39,10 @@ figure 32 pixels wide, and **hair** (since 2026-10-13) behind them all — each
 the bare shape (`public/gear-shapes.js`) where nothing is worn, and nothing
 for hair. Hair is the figure's whole box, 48×92, with the rest 8 pixels in
 from its left and top, so a hairdo has 8 to spare beside and over the head
-and can hang to the feet; it has no shape, so nothing stops a tool. Each
+and can hang to the feet; it has no shape, so nothing stops a tool, and
+gear mode draws the head, body and legs over it as a faint **outline** — the
+edge of each shape in its place, display only (`outlineFor`) — so a face has
+a place before it has a picture. Each
 piece is placed in that box by its own style attribute, in percentages
 (`placeStyle`), so a page only says how wide a figure is. A worn piece is
 drawn alone, over whatever is behind it, and its gaps are gaps (since
@@ -436,7 +439,8 @@ Twelve choices worth naming:
   white pixel never passes for an empty one. Its title says what a press
   does — *Switch to light paper*, *Switch to dark paper* — and it is
   remembered per browser (`draw-paper`); gear mode's shade outside the shape
-  follows it, near-black on dark and mid grey on light (since 2026-10-05).
+  follows it, near-black on dark and mid grey on light (since 2026-10-05),
+  and so does hair's faint outline, pale on dark and dark on light.
   The canvas's floor against the tools' is
   `clamp(min(150px, 25vh), calc(100vh - 470px), 320px)` — too small a floor
   and the canvas goes to nothing, which is no canvas at all since a pointer

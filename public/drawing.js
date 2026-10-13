@@ -14,7 +14,7 @@ import {
   rgbaOf, hexOf, isColour,
 } from './pixel-editor.js';
 import { parseConfigFile, literalFor, spliceValue } from './config-file.js';
-import { SIZES, maskFor } from './gear-shapes.js';
+import { SIZES, maskFor, outlineFor } from './gear-shapes.js';
 import {
   writeFiles, assetPath, IMAGE_DIR, SPRITE_DIR,
 } from './upload.js';
@@ -67,6 +67,9 @@ const GRID_FROM = 8;
 // shade outside the shape follows it (decided 2026-10-05).
 export const lightPaper = () => prefs.get('draw-paper', 'dark') === 'light';
 const SHADE = { dark: [14, 10, 26, 200], light: [128, 124, 146, 200] };
+// Hair's outline of the figure in front of it: faint, and the paper's
+// opposite, so it shows over what is drawn without hiding it.
+const OUTLINE = { dark: [236, 234, 244, 90], light: [14, 10, 26, 90] };
 
 // Black and white whichever way it is set: the button's light says which.
 function paperIcon() {
@@ -169,13 +172,15 @@ export async function startDrawing() {
 }
 
 // Gear mode (public/wardrobe.js): a blank piece of gear, its slot's shape as
-// the mask every tool stays inside, in the studio's own colours — there is no
+// the mask every tool stays inside — or, for hair, the figure in front of it
+// as an outline — in the studio's own colours: there is no
 // game, so no file to save into and no config/look.js to read. The wardrobe
 // makes the piece when its owner says so; nothing here saves it.
 export function startGearDrawing(slot) {
   const { width, height } = SIZES[slot];
   const picture = blankPicture(width, height);
   picture.mask = maskFor(slot);
+  picture.outline = outlineFor(slot);
   S.draw = { picture, undo: [], redo: [], dirty: false, gear: { slot } };
   S.palette = { colours: [...PALETTE], text: null, from: null };
   if (S.drawPrefs.slot >= PALETTE.length) S.drawPrefs.slot = 0;
@@ -536,19 +541,22 @@ export function renderDrawing({ bar = null } = {}) {
   // than the pane and scrolls it once it is bigger, which is the whole of
   // panning.
   // Gear's shape, shown as everything outside it in shade: where the mask
-  // says nothing may go. Painted once — the mask never changes — and display
-  // only, like the edge.
-  let shade = null;
-  if (picture.mask) {
-    shade = h('canvas', { class: 'pixels preview shade', width: viewW, height: picture.height });
-    const tint = SHADE[lightPaper() ? 'light' : 'dark'];
+  // says nothing may go. Hair has no shape, and gets the figure in front of
+  // it as a faint outline instead. Each painted once — neither changes — and
+  // display only, like the edge.
+  const overlay = (on, tint) => {
+    const c = h('canvas', { class: 'pixels preview', width: viewW, height: picture.height });
     const dim = new Uint8ClampedArray(viewW * picture.height * 4);
     for (let i = 0; i < viewW * picture.height; i += 1) {
-      if (!picture.mask[i]) dim.set(tint, i * 4);
+      if (on(i)) dim.set(tint, i * 4);
     }
-    shade.getContext('2d').putImageData(new ImageData(dim, viewW, picture.height), 0, 0);
-  }
-  const pictureBox = h('div', { class: 'picture-box' }, canvas, shade, preview, grid, edge, lines);
+    c.getContext('2d').putImageData(new ImageData(dim, viewW, picture.height), 0, 0);
+    return c;
+  };
+  const paper = lightPaper() ? 'light' : 'dark';
+  const shade = picture.mask ? overlay((i) => !picture.mask[i], SHADE[paper]) : null;
+  const outline = picture.outline ? overlay((i) => picture.outline[i], OUTLINE[paper]) : null;
+  const pictureBox = h('div', { class: 'picture-box' }, canvas, shade, outline, preview, grid, edge, lines);
   const media = h('div', { class: `media grow${lightPaper() ? ' paper-light' : ''}` }, pictureBox);
 
   // Screen pixels per picture pixel. `fit` is as big as the pane allows —

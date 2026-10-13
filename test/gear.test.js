@@ -16,7 +16,7 @@ import {
 import { openDb } from '../server/db.js';
 import { createUser } from '../server/auth.js';
 import {
-  SIZES, SLOTS, hasShape, insideShape, maskFor, placeStyle, shapeSvg,
+  SIZES, SLOTS, hasShape, insideShape, maskFor, outlineFor, placeStyle, shapeSvg,
 } from '../public/gear-shapes.js';
 import { GEAR_PRICE, MAKES_A_WEEK } from '../server/gear.js';
 import { joyOf } from '../server/joy.js';
@@ -67,6 +67,18 @@ test('three shapes, stacked into one figure 32 wide, with hair behind them all',
     'the head alone is the square at the top of the figure',
   );
   assert.match(placeStyle('legs'), /top:73\.913%;.*height:26\.087%$/, 'the legs end where the figure does');
+
+  // Drawing hair, the figure in front of it is a faint outline: the edge of
+  // each piece, in its place, and nothing inside or around it.
+  assert.equal(outlineFor('head'), null, 'a shaped piece has its shade instead');
+  const outline = outlineFor('hair');
+  const at = (x, y) => outline[y * SIZES.hair.width + x];
+  assert.equal(outline.length, SIZES.hair.width * SIZES.hair.height);
+  assert.equal(at(23, 8), 1, 'the top of the head');
+  assert.equal(at(24, 24), 0, 'the middle of the face');
+  assert.equal(at(14, 67), 1, 'the hem of the body');
+  assert.equal(at(13, 91), 1, 'the sole of a foot');
+  assert.equal(at(0, 0), 0, 'the room for hair');
 });
 
 async function studio(t) {

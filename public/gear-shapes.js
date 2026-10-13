@@ -57,14 +57,30 @@ export function placeStyle(slot, box = FIGURE) {
     + `width:${pct(width, box.width)};height:${pct(height, box.height)}`;
 }
 
-// The shape as one byte a pixel, 1 inside: what the pixel editor's mask is.
-export function maskFor(slot) {
+// A picture of a slot's size, one byte a pixel, 1 where `on` says.
+function bytesFor(slot, on) {
   const { width, height } = SIZES[slot];
-  const mask = new Uint8Array(width * height);
+  const bytes = new Uint8Array(width * height);
   for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) mask[y * width + x] = SHAPES[slot](x, y) ? 1 : 0;
+    for (let x = 0; x < width; x += 1) bytes[y * width + x] = on(x, y) ? 1 : 0;
   }
-  return mask;
+  return bytes;
+}
+
+// The shape, 1 inside: what the pixel editor's mask is.
+export const maskFor = (slot) => bytesFor(slot, SHAPES[slot]);
+
+// The head, body and legs in front of hair, each as the edge of its shape —
+// what gear mode draws faintly over hair being drawn, so a face has a place
+// before it has a picture (2026-10-13). Display only: nothing stops a tool
+// there. Every other slot has its shade instead, and gets null.
+export function outlineFor(slot) {
+  if (hasShape(slot)) return null;
+  const inside = (s, x, y) => x >= 0 && y >= 0 && x < SIZES[s].width && y < SIZES[s].height && SHAPES[s](x, y);
+  const edge = (s, x, y) => inside(s, x, y)
+    && !(inside(s, x - 1, y) && inside(s, x + 1, y) && inside(s, x, y - 1) && inside(s, x, y + 1));
+  const inFront = SLOTS.filter((s) => s !== slot);
+  return bytesFor(slot, (x, y) => inFront.some((s) => edge(s, x - AT[s][0], y - AT[s][1])));
 }
 
 // The bare shape, filled with one colour, as an SVG data address: what an
