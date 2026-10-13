@@ -1,19 +1,22 @@
 /* The wardrobe and avatars --------------------------------------------------- */
 
-/* An avatar is pixel art: a head over a body over legs, every picture 32
-   wide, drawn at whole multiples so a pixel stays a square (avatar.js). */
-.avatar-figure { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
-.avatar-figure img, .avatar-head, .gear { display: block; image-rendering: pixelated; }
-.avatar-figure.big img { width: 128px; height: auto; }
+/* An avatar is pixel art: hair behind a head over a body over legs, each
+   piece put in its place in the figure's box by its own style attribute
+   (gear-shapes.js), so all a page says is how wide the figure is — 48
+   pixels of picture, drawn at whole multiples so a pixel stays a square. */
+.avatar-figure { flex-shrink: 0; }
+.avatar-figure img, .avatar-figure canvas, .avatar-head img, .gear { display: block; image-rendering: pixelated; }
+.avatar-figure.big { width: 192px; }
 
-/* The head alone, where there is only room for a face: beside your name, a
-   crew row and every person's message. */
-.avatar-head { width: 24px; height: 24px; flex-shrink: 0; }
-.who .avatar-head { width: 27px; height: 27px; }
+/* The head alone, where there is only room for a face: the square at the
+   top of the figure, its hair around it, beside your name, a crew row and
+   every person's message. Each box is half as big again as the face in it. */
+.avatar-head { display: block; position: relative; overflow: hidden; width: 36px; height: 36px; flex-shrink: 0; }
+.who .avatar-head { width: 40.5px; height: 40.5px; }
 .srow .hname { display: flex; align-items: center; gap: 8px; }
-.srow .hname .avatar-head { width: 20px; height: 20px; }
+.srow .hname .avatar-head { width: 30px; height: 30px; }
 .msg .from { display: flex; align-items: center; gap: 7px; }
-.msg .from .avatar-head { width: 22px; height: 22px; }
+.msg .from .avatar-head { width: 33px; height: 33px; }
 
 /* The wardrobe fills the centre pane while it is open. */
 .wardrobe .bar .title { flex: 1; }
@@ -46,9 +49,11 @@
 .wardrobe .gear-name-field { flex: 1 1 10rem; min-width: 6rem; }
 
 /* Beside the drawing, the piece in its place on a figure (wardrobe.js). The
-   other two are buttons with nothing of a button's own — no padding, no
-   border — so the three still meet as one figure; under the pointer the one
-   to press is ringed. On the drawing's paper when it is light. */
+   others are buttons with nothing of a button's own — no padding, no
+   border — so they still meet as one figure; under the pointer the one to
+   press is ringed. On the drawing's paper when it is light, which reaches
+   under a clear border, because a piece's place is measured from inside
+   any padding. */
 .gear-drawing { display: flex; flex: 1; min-height: 0; }
 .gear-drawing > .drawing { min-width: 0; }
 .gear-context {
@@ -56,12 +61,12 @@
   padding: 14px 16px; border-left: 1px solid var(--border-soft);
 }
 .gear-context .hint { max-width: 7rem; text-align: center; }
-.avatar-figure.context { padding: 8px; border-radius: var(--radius); }
-.avatar-figure.context.paper-light { background: #ececf0; }
-.avatar-figure.context img, .avatar-figure.context canvas {
-  display: block; width: 96px; height: auto; image-rendering: pixelated;
+.avatar-figure.context {
+  box-sizing: content-box; width: 144px; border: 8px solid transparent; border-radius: var(--radius);
 }
+.avatar-figure.context.paper-light { background: #ececf0; }
 .gear-try { display: block; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.gear-try img { width: 100%; height: 100%; }
 .gear-try:hover:not(:disabled) { background: none; outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 860px) {
   /* Above the drawing on a phone, small and on its side, so the canvas keeps
@@ -69,8 +74,7 @@
   .gear-drawing { flex-direction: column; }
   .gear-context { order: -1; flex-direction: row; padding: 6px 16px; border-left: 0; border-bottom: 1px solid var(--border-soft); }
   .gear-context .hint { max-width: none; text-align: left; }
-  .avatar-figure.context { padding: 4px; }
-  .avatar-figure.context img, .avatar-figure.context canvas { width: 40px; }
+  .avatar-figure.context { width: 60px; border-width: 4px; }
 }
 
 /* Somebody's whole avatar, in their dialog. */

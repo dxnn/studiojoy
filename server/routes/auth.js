@@ -76,7 +76,7 @@ export function authRoutes(r) {
     requireAuth(ctx);
     const rows = ctx.db
       .prepare(
-        `SELECT id, display_name, wear_head, wear_body, wear_legs FROM users
+        `SELECT id, display_name, wear_hair, wear_head, wear_body, wear_legs FROM users
           WHERE deleted = 0 AND studio_access = 1
           ORDER BY display_name COLLATE NOCASE`,
       )
@@ -84,7 +84,9 @@ export function authRoutes(r) {
     json(ctx.res, 200, rows.map((u) => ({
       id: u.id,
       display_name: u.display_name,
-      avatar: { head: u.wear_head, body: u.wear_body, legs: u.wear_legs },
+      avatar: {
+        hair: u.wear_hair, head: u.wear_head, body: u.wear_body, legs: u.wear_legs,
+      },
     })));
   });
 

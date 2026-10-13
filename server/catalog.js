@@ -1,5 +1,7 @@
 import { escapeHtml } from './util/html.js';
-import { SLOTS, shapeSvg } from '../public/gear-shapes.js';
+import {
+  SLOTS, FIGURE_STYLE, hasShape, placeStyle, shapeSvg,
+} from '../public/gear-shapes.js';
 
 // The games origin's two studio-authored pages: the catalog at `/` — the
 // front door, and the one page there that is the studio's own rather than a
@@ -148,15 +150,17 @@ const has = (n) => n !== null && n !== undefined;
 // the game defines (ideas/front-page-players.md, rung 1) — and, in gold too,
 // the joy still there to earn in it (server/joy.js). Under the card, the link
 // to everybody's: its own control, because the whole card opens the game.
-// Whoever made a game, as their avatar (server/gear.js): a head, a body and
-// legs, each a piece of gear's picture, or the bare shape where nothing is
-// worn, with their alias on hover — the games origin says no name.
+// Whoever made a game, as their avatar (server/gear.js): hair, a head, a body
+// and legs, each a piece of gear's picture in its place, or the bare shape
+// where nothing is worn — nothing, for hair — with their alias on hover: the
+// games origin says no name.
 const BARE = '#5b5486';
-const part = (m, slot) => (m[slot]
-  ? `<img class="${slot}" src="/_gear/${Number(m[slot])}" alt="">`
-  : `<img class="${slot}" src="${shapeSvg(slot, BARE)}" alt="">`);
+const part = (m, slot) => {
+  const src = m[slot] ? `/_gear/${Number(m[slot])}` : hasShape(slot) && shapeSvg(slot, BARE);
+  return src ? `<img class="${slot}" src="${src}" style="${placeStyle(slot)}" alt="">` : '';
+};
 const figure = (m) => (m
-  ? `<span class="maker" title="made by ${escapeHtml(m.alias ?? '')}">${SLOTS.map((slot) => part(m, slot)).join('')}</span>`
+  ? `<span class="maker" title="made by ${escapeHtml(m.alias ?? '')}" style="${FIGURE_STYLE}">${SLOTS.map((slot) => part(m, slot)).join('')}</span>`
   : '');
 
 const card = (g) => {
@@ -267,9 +271,10 @@ export function catalogPage({ games, player = null }) {
   /* The game's icon before its name, the size the sidebar wears it plus a
      little, since a card is bigger than a row. */
   .badge { width: 28px; height: 28px; border-radius: 7px; vertical-align: -8px; margin-right: 10px; }
-  /* Whoever made it, a head over a body over legs, pixels kept square. */
-  .maker { flex: 0 0 auto; display: flex; flex-direction: column; margin-right: 12px; }
-  .maker img { display: block; width: 20px; height: auto; image-rendering: pixelated; }
+  /* Whoever made it, hair behind a head over a body over legs, each piece
+     placed by its own style attribute (gear-shapes.js), pixels kept square. */
+  .maker { flex: 0 0 auto; width: 30px; margin-right: 12px; }
+  .maker img { display: block; image-rendering: pixelated; }
   /* The numbers, stacked at the card's foot: scores in gold, the trophy count
      in the page's own ink, because a count is a number but not a score. */
   .nums { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; }

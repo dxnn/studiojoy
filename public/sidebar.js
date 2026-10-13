@@ -129,8 +129,8 @@ export function renderSidebar() {
           render();
         },
       },
-      // Your avatar's head once it wears one; until then, your initial.
-      S.me.avatar?.head
+      // Your avatar's head once it wears one, or hair; until then, your initial.
+      S.me.avatar?.head || S.me.avatar?.hair
         ? avatarHead(S.me.avatar)
         : h('span', { class: 'avatar', text: (S.me.display_name ?? '?').trim().charAt(0).toUpperCase() }),
       h('span', { class: 'name-text', text: S.me.display_name })),

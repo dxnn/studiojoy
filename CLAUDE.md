@@ -510,7 +510,11 @@ specified:
   The **wardrobe** is the centre pane at `/wardrobe`, from the Crew tab; a
   crew row opens a person's whole avatar; heads in chat and the sidebar; the
   catalog card shows each game's maker. Driven in the MCP browser end to end
-  at 1280 and 390, never on a finger.
+  at 1280 and 390, never on a finger. **Hair** (2026-10-13) is a fourth
+  piece: the figure's whole 48×92 box, no mask, behind everything, so every
+  figure is now laid out by percentages (`placeStyle`). ⚠️ Never seen in a
+  browser — the MCP's Chromium was not installed — and its first boot on a
+  real database rebuilds the `gear` table (spec/ §3).
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere

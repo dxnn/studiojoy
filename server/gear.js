@@ -1,7 +1,7 @@
 // Gear: the pieces an avatar is made of (ideas/dreams.md §6, spec.md §3).
 //
-// An avatar is a head, a body and legs, one piece of gear each — or the bare
-// shape where nothing is worn. Everybody with studio access draws gear: up to
+// An avatar is hair, a head, a body and legs, one piece of gear each — or the
+// bare shape where nothing is worn, and nothing for hair. Everybody with studio access draws gear: up to
 // MAKES_A_WEEK new pieces a week, each inside its slot's shape
 // (public/gear-shapes.js), and owns what they make for nothing. Everything
 // anybody has made is in the wardrobe for everybody else at one price, paid in
@@ -25,7 +25,9 @@ export const NAME_CHARS = 40;
 // A 32-pixel picture is a few hundred bytes; anything near this is not one.
 export const MAX_GEAR_BYTES = 64 * 1024;
 
-const WEAR = { head: 'wear_head', body: 'wear_body', legs: 'wear_legs' };
+const WEAR = {
+  hair: 'wear_hair', head: 'wear_head', body: 'wear_body', legs: 'wear_legs',
+};
 
 const studioPerson = (db, userId) => {
   const user = db.prepare('SELECT studio_access, deleted FROM users WHERE id = ?').get(userId);
@@ -41,8 +43,9 @@ export function madeThisWeek(db, userId, now = new Date()) {
 
 // What one person is wearing: a gear id a slot, or null.
 export function avatarOf(db, userId) {
-  const row = db.prepare('SELECT wear_head, wear_body, wear_legs FROM users WHERE id = ?').get(userId);
+  const row = db.prepare('SELECT wear_hair, wear_head, wear_body, wear_legs FROM users WHERE id = ?').get(userId);
   return {
+    hair: row?.wear_hair ?? null,
     head: row?.wear_head ?? null,
     body: row?.wear_body ?? null,
     legs: row?.wear_legs ?? null,

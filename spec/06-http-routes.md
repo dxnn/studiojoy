@@ -16,13 +16,13 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 |---|---|---|---|
 | POST | `/api/login` | `{email, password}` | set cookie, return user |
 | POST | `/api/logout` | — | delete session, clear cookie |
-| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash` and `avatar` (`{head, body, legs}`, a gear id or null each) |
+| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash` and `avatar` (`{hair, head, body, legs}`, a gear id or null each) |
 | PATCH | `/api/me` | `{alias}` | your own settings — only the alias so far, through `setAlias` (§3); a refusal is a 400 saying why. Opened from your own face and name in the sidebar's bottom row, one button (*Your settings*). ⚠️ No twin on the games origin (§7) |
-| PUT | `/api/me/avatar` | `{head?, body?, legs?}` | what your avatar wears: each a piece of gear you own, of that slot, or null for the bare shape; a slot left out stays as it is. 404 for a piece you do not own, 400 for one of another slot. Answers the avatar |
+| PUT | `/api/me/avatar` | `{hair?, head?, body?, legs?}` | what your avatar wears: each a piece of gear you own, of that slot, or null for the bare shape; a slot left out stays as it is. 404 for a piece you do not own, 400 for one of another slot. Answers the avatar |
 | GET | `/api/users` | — | everyone in the studio: `{id, display_name, avatar}` only |
 | GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, owned, mine}], wearing, joy, price, made_this_week, makes_a_week}` |
 | GET | `/api/gear/:id/picture` | — | a piece's PNG, cached `immutable`: a piece never changes once made |
-| POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past three this week (since Monday, UTC) |
+| POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past three this week (since Monday, UTC) |
 | POST | `/api/gear/:id/buy` | — | 20 joy for a piece somebody else made, spent to nobody: 201 `{joy}` left; 409 when it is yours already or the joy is short |
 
 There is no signup route **on this origin**: studio accounts come from
@@ -34,19 +34,25 @@ studio* for the sidebar's Crew tab — players excluded — and carries no
 address: a list of names needn't be a list of emails to do its job.
 
 **Avatars and the wardrobe** (ideas/dreams.md §6, since 2026-10-04). An
-avatar is three pieces of **gear** — a head, a body, legs — stacked into one
-figure 32 pixels wide, each the bare shape (`public/gear-shapes.js`) where
-nothing is worn. A worn piece is drawn alone, over whatever is behind the
-figure, and its gaps are gaps (since 2026-10-05; the bare shape used to show
-through them). Everybody in the
+avatar is four pieces of **gear** — a head, a body, legs stacked into one
+figure 32 pixels wide, and **hair** (since 2026-10-13) behind them all — each
+the bare shape (`public/gear-shapes.js`) where nothing is worn, and nothing
+for hair. Hair is the figure's whole box, 48×92, with the rest 8 pixels in
+from its left and top, so a hairdo has 8 to spare beside and over the head
+and can hang to the feet; it has no shape, so nothing stops a tool. Each
+piece is placed in that box by its own style attribute, in percentages
+(`placeStyle`), so a page only says how wide a figure is. A worn piece is
+drawn alone, over whatever is behind it, and its gaps are gaps (since
+2026-10-05; the bare shape used to show through them) — a head's show its
+hair. Everybody in the
 studio draws gear, three pieces a week, in the pixel editor's **gear mode**:
 a blank picture of the slot's size, the slot's shape as a mask every tool
 stays inside (the editor's one bounds check) and everything outside it
 shaded, the studio's own colours, nothing autosaved — the wardrobe makes the
 piece when its maker names it. Beside the drawing (above it, small, on a
-phone) the piece stands in its place on a figure with the other two, live as
+phone) the piece stands in its place on a figure with the others, live as
 it is drawn, so where a neck or a waist meets shows while it is made: those
-two are what you wear, else somebody's piece for that place at random, else
+are what you wear, else somebody's piece for that place at random, else
 the bare shape, and pressing one tries the next piece for that place,
 everybody's in turn and the bare shape last (since 2026-10-05). A piece is its maker's for nothing and
 everybody else's for 20 joy, which is spent to nobody; no approval. The
@@ -55,7 +61,9 @@ wear and take off what you own, draw a piece, buy one. A crew row is the
 person's head and name, and opens their whole avatar with *Say something to
 them*, which is what pressing the row used to do. Every person's message in
 a chat has their head beside the name; your own head replaces your initial
-once you wear one. On the games origin each catalog card shows whoever made
+once you wear a head or hair. A head shown alone is the square at the top of
+the figure, 48×48, its hair around it, in a box half as big again as the face
+in it. On the games origin each catalog card shows whoever made
 the game as their avatar, with their alias on hover — never a name (§7).
 
 #### Projects

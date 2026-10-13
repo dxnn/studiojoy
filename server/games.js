@@ -129,7 +129,7 @@ export function createGamesApp({
       .prepare(
         `SELECT p.id, p.slug, p.name, p.play_count,
                 (SELECT MAX(score) FROM scores s WHERE s.project_id = p.id) AS top,
-                u.alias AS maker, u.wear_head, u.wear_body, u.wear_legs
+                u.alias AS maker, u.wear_hair, u.wear_head, u.wear_body, u.wear_legs
            FROM projects p JOIN users u ON u.id = p.created_by
           WHERE p.published = 1 AND p.kind = 'game' AND p.archived = 0
           ORDER BY p.name`,
@@ -179,7 +179,9 @@ export function createGamesApp({
             : null,
           joy: toEarn || null,
           // Whoever made it, as their avatar and alias — never a name here.
-          maker: { alias: g.maker, head: g.wear_head, body: g.wear_body, legs: g.wear_legs },
+          maker: {
+            alias: g.maker, hair: g.wear_hair, head: g.wear_head, body: g.wear_body, legs: g.wear_legs,
+          },
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,

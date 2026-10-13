@@ -9,6 +9,23 @@ export const PROJECT_KINDS = ['game', 'chat'];
 // uses. Columns added after the initial release go through
 // addColumnIfMissing rather than being edited into a CREATE TABLE string, so
 // an existing database upgrades cleanly.
+
+// Gear: the pieces an avatar is made of — hair, a head, a body, legs — drawn
+// by the people here inside each slot's shape (public/gear-shapes.js) and
+// bought for joy (server/gear.js). Like the studio collection, the PNG's
+// bytes are in the row, so `npm run backup` covers them. A piece never
+// changes once made: its picture is cached for good. ⚠️ A new slot means a
+// new CHECK, which SQLite cannot change in place — gearTakesHair, below, is
+// how hair got in.
+const GEAR_TABLE = `CREATE TABLE IF NOT EXISTS gear (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slot TEXT NOT NULL CHECK (slot IN ('hair', 'head', 'body', 'legs')),
+    name TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    made_by INTEGER NOT NULL REFERENCES users,
+    created_at TEXT NOT NULL
+  )`;
+
 const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -389,19 +406,7 @@ const MIGRATIONS = [
   `CREATE INDEX IF NOT EXISTS idx_ledger_user ON ledger (user_id, currency)`,
   `CREATE INDEX IF NOT EXISTS idx_ledger_achievement ON ledger (project_id, achievement)`,
 
-  // Gear: the pieces an avatar is made of — a head, a body, legs — drawn by
-  // the people here inside each slot's shape (public/gear-shapes.js) and
-  // bought for joy (server/gear.js). Like the studio collection, the PNG's
-  // bytes are in the row, so `npm run backup` covers them. A piece never
-  // changes once made: its picture is cached for good.
-  `CREATE TABLE IF NOT EXISTS gear (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slot TEXT NOT NULL CHECK (slot IN ('head', 'body', 'legs')),
-    name TEXT NOT NULL,
-    bytes BLOB NOT NULL,
-    made_by INTEGER NOT NULL REFERENCES users,
-    created_at TEXT NOT NULL
-  )`,
+  GEAR_TABLE,
   `CREATE INDEX IF NOT EXISTS idx_gear_maker ON gear (made_by, created_at)`,
   // Who owns which: the maker from the moment it is made, a buyer from the
   // moment they pay. Owned is for good.
@@ -418,6 +423,7 @@ export function openDb(dbPath) {
   // WAL only makes sense for a file-backed database.
   if (dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
+  gearTakesHair(db);
   for (const sql of MIGRATIONS) db.exec(sql);
   // A chat is a project with no working tree: same thread, same agents, no
   // files and nothing on disk (spec.md §3).
@@ -530,6 +536,7 @@ export function openDb(dbPath) {
   addColumnIfMissing(db, 'users', 'wear_head', 'INTEGER REFERENCES gear');
   addColumnIfMissing(db, 'users', 'wear_body', 'INTEGER REFERENCES gear');
   addColumnIfMissing(db, 'users', 'wear_legs', 'INTEGER REFERENCES gear');
+  addColumnIfMissing(db, 'users', 'wear_hair', 'INTEGER REFERENCES gear');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
   // On, any account in the studio may change this project; off, only its
@@ -822,6 +829,37 @@ export function addColumnIfMissing(db, table, column, spec, onAdded) {
   if (cols.some((c) => c.name === column)) return;
   db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${spec}`);
   onAdded?.(db);
+}
+
+// Hair (2026-10-13) is a fourth slot, and a `gear` table from before it has
+// a CHECK naming three, which SQLite cannot change in place. So it is rebuilt,
+// once, the way sqlite.org/lang_altertable.html says: a new table, every row
+// copied, the old one dropped, the new one renamed. ⚠️ Ids are kept exactly,
+// and so is the counter that hands them out — a piece's picture is cached
+// forever by its id, so an id handed out twice would show somebody the old
+// picture. Foreign keys are off around it, because gear_owned, the ledger and
+// users.wear_* point at gear and the drop would refuse. Runs ahead of
+// MIGRATIONS, whose CREATE INDEX puts the index back.
+function gearTakesHair(db) {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'gear'").get();
+  if (!table || table.sql.includes("'hair'")) return;
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    tx(db, () => {
+      const count = () => db.prepare('SELECT COUNT(*) AS n FROM gear').get().n;
+      const before = count();
+      const seq = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'gear'").get()?.seq ?? 0;
+      db.exec(GEAR_TABLE.replace('IF NOT EXISTS gear', 'gear_next'));
+      db.exec(`INSERT INTO gear_next (id, slot, name, bytes, made_by, created_at)
+               SELECT id, slot, name, bytes, made_by, created_at FROM gear`);
+      db.exec('DROP TABLE gear');
+      db.exec('ALTER TABLE gear_next RENAME TO gear');
+      db.prepare("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'gear'").run(seq);
+      if (count() !== before) throw new Error('rebuilding gear for hair lost a piece');
+    });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
 }
 
 // The other direction, for a column whose replacement has settled. Only safe

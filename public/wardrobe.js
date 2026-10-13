@@ -1,23 +1,32 @@
-// The wardrobe (ideas/dreams.md §6, server/gear.js): your avatar — a head, a
-// body and legs — and the gear to dress it in. Wear what you own; buy what
-// other people made, for joy; and draw new pieces, three a week, in the pixel
-// editor's gear mode, where every tool stays inside the slot's shape. Opened
-// from the Crew tab, and at /wardrobe, so it is a place you can go back to.
+// The wardrobe (ideas/dreams.md §6, server/gear.js): your avatar — hair, a
+// head, a body and legs — and the gear to dress it in. Wear what you own; buy
+// what other people made, for joy; and draw new pieces, three a week, in the
+// pixel editor's gear mode, where every tool stays inside the slot's shape.
+// Opened from the Crew tab, and at /wardrobe, so it is a place you can go
+// back to.
 
 import { h } from './dom.js';
 import {
   S, render, api, send, say, openProject, prefs, urlAs,
 } from './main.js';
-import { SLOTS } from './gear-shapes.js';
+import {
+  SLOTS, FIGURE_STYLE, hasShape, placeStyle,
+} from './gear-shapes.js';
 import { avatarFigure, gearSrc, bareOf } from './avatar.js';
 import {
   renderDrawing, startGearDrawing, pictureBlob, lightPaper, mirrorPicture,
 } from './drawing.js';
 import { loadPeople } from './people.js';
 
-const SLOT_WORDS = { head: 'Head', body: 'Body', legs: 'Legs' };
-const ANOTHER = { head: 'another head', body: 'another body', legs: 'other legs' };
-const DRAW_WORDS = { head: 'Draw a head', body: 'Draw a body', legs: 'Draw some legs' };
+const SLOT_WORDS = {
+  hair: 'Hair', head: 'Head', body: 'Body', legs: 'Legs',
+};
+const ANOTHER = {
+  hair: 'other hair', head: 'another head', body: 'another body', legs: 'other legs',
+};
+const DRAW_WORDS = {
+  hair: 'Draw some hair', head: 'Draw a head', body: 'Draw a body', legs: 'Draw some legs',
+};
 
 // Leaving whatever game was open, the usual way, and arriving here.
 // ⚠️ Returned all the way up: it opens a place (spec/ §17).
@@ -68,8 +77,8 @@ function startDrawing(slot) {
   render();
 }
 
-// The other two pieces the one being drawn is seen with: what you wear in
-// each place, else somebody's piece for it at random, else the bare shape.
+// The other pieces the one being drawn is seen with: what you wear in each
+// place, else somebody's piece for it at random, else the bare shape.
 function companions(slot) {
   const { gear, wearing } = S.wardrobe.data;
   const out = {};
@@ -88,27 +97,31 @@ function tryNext(slot) {
   render();
 }
 
-// The piece being drawn in its place on a figure, with the other two around
+// The piece being drawn in its place on a figure, with the others around
 // it, so where a neck or a waist meets the next piece shows while it is
 // drawn. The live one is a canvas the editor copies the picture into as it
-// paints (drawing.js, mirrorPicture). The other two are pressed to try the
-// next piece in that place. On the paper the canvas has.
+// paints (drawing.js, mirrorPicture). The others are pressed to try the
+// next piece in that place — hair with nothing in it too, wherever the
+// figure leaves it showing. On the paper the canvas has.
 function inContext(st) {
   const { slot } = st.drawing;
   const { width, height } = S.draw.picture;
-  const live = h('canvas', { class: slot, width, height });
+  const live = h('canvas', {
+    class: slot, width, height, style: placeStyle(slot),
+  });
   mirrorPicture(live);
   const other = (s) => {
     const id = st.drawing.with[s];
     const g = S.wardrobe.data.gear.find((x) => x.id === id);
     return h('button', {
       class: 'gear-try',
+      style: placeStyle(s),
       title: `${g ? `“${g.name}”` : 'Nothing'} — press to try ${ANOTHER[s]}`,
       onclick: () => tryNext(s),
-    }, h('img', { class: s, src: id ? gearSrc(id) : bareOf(s), alt: '' }));
+    }, id || hasShape(s) ? h('img', { class: s, src: id ? gearSrc(id) : bareOf(s), alt: '' }) : null);
   };
   return h('div', { class: 'gear-context' },
-    h('div', { class: `avatar-figure context${lightPaper() ? ' paper-light' : ''}` },
+    h('div', { class: `avatar-figure context${lightPaper() ? ' paper-light' : ''}`, style: FIGURE_STYLE },
       SLOTS.map((s) => (s === slot ? live : other(s)))),
     h('span', { class: 'hint muted', text: 'Press the others to try them' }));
 }
@@ -165,7 +178,12 @@ export function renderWardrobe() {
     });
     name.value = st.drawing.name;
     return pane(
-      h('p', { class: 'hint pad', text: `${SLOT_WORDS[slot]}: draw inside the shape — outside it, nothing sticks.` }),
+      h('p', {
+        class: 'hint pad',
+        text: hasShape(slot)
+          ? `${SLOT_WORDS[slot]}: draw inside the shape — outside it, nothing sticks.`
+          : `${SLOT_WORDS[slot]}: draw anywhere — it goes behind everything else.`,
+      }),
       h('div', { class: 'gear-drawing' },
         renderDrawing({
           bar: [
