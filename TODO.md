@@ -142,5 +142,15 @@ deliberately deferred.
   game's own `{ flash: true }` or `{ video: … }` line, carried through a save
   untouched — so a game like qiby-fam-days gets its editor and *Try this
   scene* back (decided 2026-10-04)
+- build the media store and back it up: `MEDIA_DIR`, files by sha256, a
+  `media` row each, `npm run backup` copying new ones (ideas/galleries.md, 2)
+- build galleries: a `gallery` project kind, the Galleries tab, uploads,
+  items, design, authors and chat (ideas/galleries.md, 3)
+- share a gallery behind a link on the games origin (ideas/galleries.md, 4)
+- ⚠️ move `collection_art` into *The studio's collection* gallery and make the
+  shelf read galleries — only once the media store's backup has run
+  (ideas/galleries.md, 5)
+- link galleries to games, `Duplicate…` to a gallery, and stored assets over
+  `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
 - let a maker change a piece of gear they made — ideas/gear-editing.md, three
   questions waiting, the first being what a buyer of it gets
