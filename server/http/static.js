@@ -33,6 +33,11 @@ const MIME = {
   '.opus': 'audio/ogg',
   '.flac': 'audio/flac',
   '.webm': 'video/webm',
+  // What a phone films. A .mov from an iPhone is usually HEVC, which Safari
+  // plays and Chrome often will not; the type is still the true one.
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.mov': 'video/quicktime',
   // A 3D model, for a game holding a renderer (ideas/modularity.md). A
   // loader's fetch reads any type; these are so a visit shows it rather than
   // downloading it, and so the studio can tell what it is.
@@ -59,6 +64,27 @@ export function isTextPath(p) {
   return TEXT_EXTS.has(path.extname(p).toLowerCase());
 }
 
+// One range, the only kind a <video> or <audio> asks for — and iOS Safari
+// plays no <video> at all from a server that will not answer one. Several in
+// one request get the whole file, which the RFC allows. Null is "send it
+// all"; false is "none of it lies inside the file", a 416.
+export function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  let start, end;
+  if (m[1] === '') {
+    // A suffix: the last n bytes.
+    if (Number(m[2]) === 0) return false;
+    start = Math.max(0, size - Number(m[2]));
+    end = size - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  }
+  if (start >= size || start > end) return false;
+  return { start, end };
+}
+
 export async function serveFile(req, res, absPath, extraHeaders = {}) {
   let st;
   try {
@@ -71,22 +97,31 @@ export async function serveFile(req, res, absPath, extraHeaders = {}) {
   }
   if (!st.isFile()) throw new HttpError(404, 'not found');
 
+  // No validators are sent, so an If-Range can never match: the whole file.
+  const range = req.headers['if-range'] ? null : parseRange(req.headers.range, st.size);
+  if (range === false) {
+    res.writeHead(416, { 'Content-Range': `bytes */${st.size}`, ...extraHeaders });
+    return res.end();
+  }
+
   const mime = mimeForPath(absPath);
   const headers = {
     'Content-Type': mime ?? OCTET_STREAM,
-    'Content-Length': String(st.size),
+    'Content-Length': String(range ? range.end - range.start + 1 : st.size),
+    'Accept-Ranges': 'bytes',
     ...extraHeaders,
   };
+  if (range) headers['Content-Range'] = `bytes ${range.start}-${range.end}/${st.size}`;
   if (!mime) {
     const safeName = path.basename(absPath).replace(/["\\\r\n]/g, '');
     headers['Content-Disposition'] = `attachment; filename="${safeName}"`;
   }
 
-  res.writeHead(200, headers);
+  res.writeHead(range ? 206 : 200, headers);
   if (req.method === 'HEAD') return res.end();
 
   await new Promise((resolve) => {
-    const stream = fs.createReadStream(absPath);
+    const stream = fs.createReadStream(absPath, range ?? {});
     // Headers are already out, so a mid-stream read failure can only be
     // signalled by hanging up. Nothing useful to say at this point.
     stream.on('error', () => {

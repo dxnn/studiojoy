@@ -45,7 +45,13 @@ followed for serving (`lstat` check).
 Chosen from the extension, not from any client claim:
 
 `.html .css .js .mjs .json .txt .md .csv .svg .png .jpg .jpeg .gif .webp .ico
-.mp3 .ogg .wav .m4a .aac .opus .flac .webm .glb .gltf .woff .woff2 .ttf`
+.mp3 .ogg .wav .m4a .aac .opus .flac .webm .mp4 .m4v .mov .glb .gltf .woff
+.woff2 .ttf`
+
+Every file answers one byte range with a 206 (`parseRange`), and a range
+outside the file with a 416. iOS Safari plays no `<video>` from a server that
+will not; several ranges in one request, or any `If-Range`, get the whole
+file.
 
 `.glb` and `.gltf` are 3D models, ahead of any renderer the studio carries
 (ideas/modularity.md): a loader's `fetch` reads any type, so they are for a
