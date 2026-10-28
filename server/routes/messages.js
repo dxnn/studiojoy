@@ -3,7 +3,9 @@ import { readJson } from '../http/body.js';
 import { requireAuth } from '../auth.js';
 import { tx } from '../db.js';
 import { checkProjectPath } from '../files/paths.js';
-import { requireProject, messagePublic, requireString } from './helpers.js';
+import {
+  requireProject, messagePublic, requireString, hasTree,
+} from './helpers.js';
 import { requireChat, homeChat, takesHelpers } from '../chats.js';
 import { canEdit } from '../authors.js';
 import { isAnnouncements } from '../announcements.js';
@@ -66,7 +68,7 @@ export function messageRoutes(r) {
       throw new HttpError(400, `body must be at most ${MAX_MESSAGE_BYTES} bytes`);
     }
     const contextPaths = normalizeContextPaths(body.context_paths);
-    if (contextPaths.length > 0 && project.kind === 'chat') {
+    if (contextPaths.length > 0 && !hasTree(project)) {
       throw new HttpError(400, 'a chat has no files to point at');
     }
 

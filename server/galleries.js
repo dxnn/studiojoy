@@ -1,0 +1,192 @@
+// A gallery (ideas/galleries.md, spec/ §3): a project of kind 'gallery'. Its
+// authors, open flag, archiving and one humans-only room are a project's;
+// what it has instead of a tree is a list of media from the media store, in
+// the order it shows them, and its own words and colours to wear.
+
+import { HttpError } from './http/respond.js';
+import { HOME_CHAT } from './db.js';
+import { createChat } from './chats.js';
+import { kindOf } from './media.js';
+import { forbiddenCharKind } from './util/text.js';
+
+export const MAX_ITEMS = 500;
+export const MAX_ITEM_NAME = 60;
+export const MAX_CAPTION = 500;
+export const MAX_BLURB = 2000;
+// What one person may have put into galleries, counted on the items they
+// added: the same bytes added twice count twice, because that is what a
+// person can see. Stored assets will count here too (ideas/galleries.md).
+export const QUOTA_BYTES = 1024 ** 3;
+// The four colours a game's config/look.js names, so one picker serves both.
+export const LOOK_KEYS = ['primary', 'accent', 'highlight', 'deep'];
+const COLOUR = /^#[0-9a-f]{6}$/i;
+
+// Called once, when a gallery is made: its row, and the one room it has, for
+// the people making it — a helper is never let in (ideas/galleries.md).
+export function startGallery(db, projectId, now = new Date().toISOString()) {
+  db.prepare('INSERT INTO galleries (project_id) VALUES (?)').run(projectId);
+  return createChat(db, projectId, { name: HOME_CHAT, bots: 0, now });
+}
+
+const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name
+  FROM gallery_items i
+  JOIN media m ON m.hash = i.hash
+  JOIN users u ON u.id = i.added_by
+  WHERE i.project_id = ?`;
+
+const itemPublic = (slug, row) => ({
+  id: row.id,
+  hash: row.hash,
+  mime: row.mime,
+  kind: kindOf(row.mime),
+  size: row.size,
+  name: row.name,
+  caption: row.caption,
+  added_by: row.added_by,
+  // Resolved rather than copied, as a message's author is: the item says who
+  // put it here, not who made it, so it follows what they are called today.
+  by: row.by_name,
+  created_at: row.created_at,
+  src: `/api/projects/${slug}/media/${row.hash}`,
+});
+
+export function galleryPublic(db, project) {
+  const g = db.prepare('SELECT * FROM galleries WHERE project_id = ?').get(project.id);
+  return {
+    blurb: g.blurb,
+    look: JSON.parse(g.look),
+    hero_item: g.hero_item,
+    items: db.prepare(`${ITEMS} ORDER BY i.position, i.id`).all(project.id)
+      .map((row) => itemPublic(project.slug, row)),
+  };
+}
+
+const oneItem = (db, project, id) => {
+  const row = db.prepare(`${ITEMS} AND i.id = ?`).get(project.id, id);
+  return row ? itemPublic(project.slug, row) : null;
+};
+
+export function requireItem(db, project, raw) {
+  const id = Number(raw);
+  const item = Number.isInteger(id) && id > 0 ? oneItem(db, project, id) : null;
+  if (!item) throw new HttpError(404, 'no such thing in this gallery');
+  return item;
+}
+
+export const usedBy = (db, userId) => db.prepare(
+  `SELECT COALESCE(SUM(m.size), 0) AS n
+     FROM gallery_items i JOIN media m ON m.hash = i.hash
+    WHERE i.added_by = ?`,
+).get(userId).n;
+
+// Asked before an upload is read and again once its size is known: the first
+// so a full gallery costs nobody a 200 MB wait, the second because only the
+// bytes say how big it was.
+export function assertRoom(db, project, user, adding = 0) {
+  const n = db.prepare('SELECT COUNT(*) AS n FROM gallery_items WHERE project_id = ?').get(project.id).n;
+  if (n >= MAX_ITEMS) throw new HttpError(409, `a gallery holds at most ${MAX_ITEMS} things`);
+  if (usedBy(db, user.id) + adding > QUOTA_BYTES) {
+    throw new HttpError(409, 'you have put 1 GB into galleries already — take something out first');
+  }
+}
+
+// What a file was called, as the thing's name: no extension, and something
+// to call it when the name was nothing but one.
+export function nameFrom(fileName, mime) {
+  const name = String(fileName ?? '').replace(/\.[^.]*$/, '').trim().slice(0, MAX_ITEM_NAME).trim();
+  if (name && !forbiddenCharKind(name)) return name;
+  return { image: 'A picture', audio: 'A sound', video: 'A movie' }[kindOf(mime)];
+}
+
+export function addItem(db, project, user, media, name, now = new Date().toISOString()) {
+  const { next } = db.prepare(
+    'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM gallery_items WHERE project_id = ?',
+  ).get(project.id);
+  const info = db.prepare(
+    `INSERT INTO gallery_items (project_id, hash, name, position, added_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(project.id, media.hash, name, next, user.id, now);
+  return oneItem(db, project, Number(info.lastInsertRowid));
+}
+
+// A line of text a person typed: trimmed, capped, and free of the characters
+// that make words read as something else. Newlines only where `lines` says.
+function words(value, field, max, { lines = false, empty = true } = {}) {
+  if (typeof value !== 'string') throw new HttpError(400, `${field} must be a string`);
+  const text = value.trim();
+  if (!empty && !text) throw new HttpError(400, `${field} must not be empty`);
+  if (text.length > max) throw new HttpError(400, `${field} must be at most ${max} characters`);
+  const bad = forbiddenCharKind(lines ? text.replace(/\r?\n/g, ' ') : text);
+  if (bad) throw new HttpError(400, `${field} has ${bad} in it`);
+  return text;
+}
+
+export function changeItem(db, project, item, body) {
+  const name = body.name === undefined ? item.name : words(body.name, 'name', MAX_ITEM_NAME, { empty: false });
+  const caption = body.caption === undefined
+    ? item.caption
+    : words(body.caption, 'caption', MAX_CAPTION, { lines: true });
+  db.prepare('UPDATE gallery_items SET name = ?, caption = ? WHERE id = ?').run(name, caption, item.id);
+  return oneItem(db, project, item.id);
+}
+
+// ⚠️ A real delete — a gallery has no Versions — so the client confirms
+// first. The media stays in the store: another gallery may show it, and the
+// store never deletes (server/media.js).
+export function removeItem(db, project, item) {
+  db.prepare('DELETE FROM gallery_items WHERE id = ?').run(item.id);
+  db.prepare('UPDATE galleries SET hero_item = NULL WHERE project_id = ? AND hero_item = ?')
+    .run(project.id, item.id);
+}
+
+// The whole gallery's order at once, as the ids in it: a permutation or
+// nothing, so two people moving things at once cannot lose one between them.
+function setOrder(db, project, order) {
+  const ids = db.prepare('SELECT id FROM gallery_items WHERE project_id = ?').all(project.id)
+    .map((r) => r.id);
+  const same = Array.isArray(order) && order.length === ids.length
+    && new Set(order).size === order.length && order.every((id) => ids.includes(id));
+  if (!same) throw new HttpError(409, 'the gallery changed while you were moving things — try again');
+  const move = db.prepare('UPDATE gallery_items SET position = ? WHERE id = ?');
+  order.forEach((id, position) => move.run(position, id));
+}
+
+function readLook(look) {
+  if (look === null || typeof look !== 'object' || Array.isArray(look)) {
+    throw new HttpError(400, 'look must be an object');
+  }
+  const out = {};
+  for (const [key, value] of Object.entries(look)) {
+    if (!LOOK_KEYS.includes(key)) throw new HttpError(400, `look has no colour called ${key}`);
+    if (typeof value !== 'string' || !COLOUR.test(value)) {
+      throw new HttpError(400, `${key} must be a colour like #33ccff`);
+    }
+    out[key] = value.toLowerCase();
+  }
+  return out;
+}
+
+// What the gallery wears and the order it shows things in. Each field is
+// changed only when sent; `look` is replaced whole, so a colour left out goes
+// back to the studio's.
+export function changeGallery(db, project, body) {
+  const g = db.prepare('SELECT * FROM galleries WHERE project_id = ?').get(project.id);
+  const blurb = body.blurb === undefined ? g.blurb : words(body.blurb, 'blurb', MAX_BLURB, { lines: true });
+  const look = body.look === undefined ? g.look : JSON.stringify(readLook(body.look));
+  let hero = g.hero_item;
+  if (body.hero_item !== undefined) {
+    hero = body.hero_item === null ? null : requireItem(db, project, body.hero_item);
+    if (hero && hero.kind !== 'image') throw new HttpError(400, 'the picture at the top has to be a picture');
+    hero = hero?.id ?? null;
+  }
+  if (body.order !== undefined) setOrder(db, project, body.order);
+  db.prepare('UPDATE galleries SET blurb = ?, look = ?, hero_item = ? WHERE project_id = ?')
+    .run(blurb, look, hero, project.id);
+}
+
+// The media row behind one of this gallery's items, or null: a hash reaches
+// a file only through a gallery that shows it.
+export const mediaIn = (db, project, hash) => db.prepare(
+  `SELECT m.* FROM media m
+    WHERE m.hash = ? AND EXISTS (SELECT 1 FROM gallery_items i WHERE i.project_id = ? AND i.hash = m.hash)`,
+).get(hash, project.id) ?? null;

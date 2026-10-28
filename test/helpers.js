@@ -132,6 +132,7 @@ export async function setup({
 } = {}) {
   const db = openDb(':memory:');
   const gamesDir = scratchDir('games');
+  const mediaDir = scratchDir('media');
   // A public directory with no libraries in it, so the games tests make are
   // born empty: what creation scaffolds is its own test (against the real
   // public/), and the rest of the suite should not churn every time the
@@ -167,7 +168,7 @@ export async function setup({
     });
   }
   const handler = createApp({
-    db, broker, mutex, pending, gamesDir, llm, orchestrator, gamesUrl, publicDir, push,
+    db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, gamesUrl, publicDir, push,
   });
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -176,6 +177,7 @@ export async function setup({
   return {
     db,
     gamesDir,
+    mediaDir,
     broker,
     mutex,
     pending,

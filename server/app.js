@@ -24,6 +24,7 @@ import { collectionRoutes } from './routes/collection.js';
 import { gearRoutes } from './routes/gear.js';
 import { pushRoutes } from './routes/push.js';
 import { planRoutes } from './routes/plans.js';
+import { galleryRoutes } from './routes/galleries.js';
 import { tell } from './notify.js';
 import { ensureAnnouncements } from './announcements.js';
 import { settleAllJoy } from './joy.js';
@@ -38,6 +39,8 @@ export function createApp({
   broker = createBroker(),
   mutex = createMutex(),
   gamesDir = 'games',
+  // The media store (server/media.js): what galleries hold.
+  mediaDir = 'media',
   llm = null,
   orchestrator = null,
   gamesUrl = null,
@@ -103,6 +106,7 @@ export function createApp({
   gearRoutes(r);
   pushRoutes(r);
   planRoutes(r);
+  galleryRoutes(r);
 
   // Unknown /api paths are 404 for every method. Without this the static
   // catch-all below would claim them, and a POST to a nonexistent endpoint
@@ -134,7 +138,7 @@ export function createApp({
   });
 
   const base = {
-    db, broker, mutex, pending, gamesDir, llm, orchestrator, publicDir,
+    db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, publicDir,
     secureCookies, trustProxy, emailLockout, ipLockout, push,
   };
 

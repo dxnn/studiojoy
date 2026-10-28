@@ -15,7 +15,9 @@ import {
   hasBudget, consumeBudget, DEFAULT_DAILY_TOKEN_BUDGET,
   studioLimit, userHasBudget, chargeUser,
 } from '../budget.js';
-import { messagePublic, agentAuthorFor, isArchived } from '../routes/helpers.js';
+import {
+  messagePublic, agentAuthorFor, isArchived, hasTree,
+} from '../routes/helpers.js';
 import { parseMentions, agentEligible } from '../mentions.js';
 import { createToolset } from './tools.js';
 import { tunableNote } from './tunables.js';
@@ -708,8 +710,9 @@ async function buildContext({
 
   // In a chat there is no directory, so no brief and no files — and no
   // preamble either. The system prompt is the agent's description and
-  // nothing else; empty is allowed, and sends no system message at all.
-  const isChat = project.kind === 'chat';
+  // nothing else; empty is allowed, and sends no system message at all. A
+  // gallery has no tree either, and no room a helper may be in.
+  const isChat = !hasTree(project);
   const brief = isChat ? null : await readFileAt(path.join(dir, BRIEF_FILE));
   // Ahead of the transcript, most stable part first: the preamble never
   // changes, the brief and the description rarely do, the files often. Putting
@@ -2097,7 +2100,7 @@ export function createOrchestrator({
 
       // null for a chat: there is no such directory, and nothing may go
       // looking for one.
-      const dir = row.kind === 'chat' ? null : path.join(path.resolve(gamesDir), row.slug);
+      const dir = hasTree(row) ? path.join(path.resolve(gamesDir), row.slug) : null;
       const agent = {
         id: row.agent_id,
         name: row.agent_name,

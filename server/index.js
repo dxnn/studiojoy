@@ -29,6 +29,9 @@ const gamesPort = Number(process.env.GAMES_PORT ?? 8101);
 const gamesUrl = process.env.GAMES_URL ?? null;
 const dbPath = process.env.DB_PATH ?? 'gamestudio.db';
 const gamesDir = path.resolve(process.env.GAMES_DIR ?? 'games');
+// Galleries' pictures, movies and music (server/media.js). ⚠️ Outside the
+// deployed work tree, like the database: nothing else holds them.
+const mediaDir = path.resolve(process.env.MEDIA_DIR ?? 'media');
 const dailyTokenBudget = Number(
   process.env.DAILY_TOKEN_BUDGET ?? DEFAULT_DAILY_TOKEN_BUDGET,
 );
@@ -58,6 +61,7 @@ const studio = http.createServer(createApp({
   mutex,
   pending,
   gamesDir,
+  mediaDir,
   llm,
   orchestrator,
   gamesUrl,

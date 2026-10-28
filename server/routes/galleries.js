@@ -1,0 +1,98 @@
+// A gallery's own routes (server/galleries.js, ideas/galleries.md). Reading
+// one is a project's GET; these put things in, change them, take them out,
+// and hand the studio a thing's bytes to show.
+import { json, noContent, HttpError } from '../http/respond.js';
+import { readJson } from '../http/body.js';
+import { requireAuth } from '../auth.js';
+import { serveFile } from '../http/static.js';
+import { putMedia, mediaPath } from '../media.js';
+import {
+  assertRoom, addItem, nameFrom, requireItem, changeItem, removeItem, changeGallery, mediaIn,
+} from '../galleries.js';
+import { requireProject } from './helpers.js';
+
+function requireGallery(ctx, opts) {
+  const project = requireProject(ctx, opts);
+  if (project.kind !== 'gallery') throw new HttpError(409, `${project.name} is not a gallery`);
+  return project;
+}
+
+// Every change to a gallery is one event: a tab with it open fetches it again.
+// The broker stamps `updated_at` on it, as on a game's write.
+const changed = (ctx, project) => ctx.broker.broadcast('gallery.changed', { project_slug: project.slug });
+
+export function galleryRoutes(r) {
+  // The file's bytes as the body, its name in `?name=`. ⚠️ The content type
+  // must be application/octet-stream, for readJson's reason: a game on the
+  // games origin is same-site, and a POST it could make without a preflight
+  // — multipart, a form, plain text — would arrive here with the operator's
+  // cookie. This one needs a preflight, and the studio never grants one.
+  r.post('/api/projects/:slug/items', async (ctx) => {
+    const user = requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    const declared = (ctx.req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+    if (declared !== 'application/octet-stream') {
+      throw new HttpError(415, 'expected content-type: application/octet-stream');
+    }
+    assertRoom(ctx.db, project, user);
+
+    let media;
+    try {
+      // Not destroyed when putMedia stops reading: that would tear down the
+      // socket before a 413 or a 415 could be written, and the person would
+      // be told the connection dropped instead of why (server/http/body.js).
+      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }));
+    } catch (err) {
+      ctx.req.pause();
+      throw err;
+    }
+    // The bytes are stored either way; refused here, they are a media nothing
+    // shows, which is the operator's to prune (spec/ §4).
+    assertRoom(ctx.db, project, user, media.size);
+    const item = addItem(ctx.db, project, user, media, nameFrom(ctx.query.get('name'), media.mime));
+    changed(ctx, project);
+    json(ctx.res, 201, item);
+  });
+
+  r.patch('/api/projects/:slug/items/:id', async (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    const item = requireItem(ctx.db, project, ctx.params.id);
+    const updated = changeItem(ctx.db, project, item, await readJson(ctx.req));
+    changed(ctx, project);
+    json(ctx.res, 200, updated);
+  });
+
+  r.delete('/api/projects/:slug/items/:id', (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    removeItem(ctx.db, project, requireItem(ctx.db, project, ctx.params.id));
+    changed(ctx, project);
+    noContent(ctx.res);
+  });
+
+  // The words, the colours, the picture at the top and the order.
+  r.patch('/api/projects/:slug/gallery', async (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    changeGallery(ctx.db, project, await readJson(ctx.req));
+    changed(ctx, project);
+    noContent(ctx.res);
+  });
+
+  // A thing's bytes, for the studio to show — to anybody in it, as every
+  // project is. ⚠️ Only a hash this gallery shows, so knowing a hash reaches
+  // nothing. The kind was sniffed going in and nothing a browser runs got in
+  // (server/media.js); `sandbox` is the second lock, in case one ever does.
+  // The name is the bytes, so it never changes and may be kept for good.
+  r.get('/api/projects/:slug/media/:hash', async (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx);
+    const media = mediaIn(ctx.db, project, ctx.params.hash);
+    if (!media) throw new HttpError(404, 'not found');
+    await serveFile(ctx.req, ctx.res, mediaPath(ctx.mediaDir, media), {
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'Content-Security-Policy': 'sandbox',
+    });
+  });
+}

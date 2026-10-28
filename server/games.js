@@ -19,7 +19,7 @@ import {
 // What this listener borrows from the studio's modules is pure and narrow: a
 // function over headers, the password verifiers and lockouts, and the player
 // half of accounts. Nothing here can resolve a *studio* session.
-import { clientIp } from './routes/helpers.js';
+import { clientIp, hasTree } from './routes/helpers.js';
 import {
   normalizeEmail, verifyPassword, verifyAgainstDummy, parseCookies,
   createLockout, DEFAULT_EMAIL_LOCKOUT, DEFAULT_IP_LOCKOUT, MAX_EMAIL_CHARS,
@@ -98,7 +98,7 @@ export function createGamesApp({
     const project = db
       .prepare('SELECT id, slug, name, kind, scores_on, published FROM projects WHERE slug = ?')
       .get(slug.slug);
-    if (!project || project.kind === 'chat') throw new HttpError(404, 'not found');
+    if (!project || !hasTree(project)) throw new HttpError(404, 'not found');
     return project;
   };
 

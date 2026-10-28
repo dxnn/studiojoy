@@ -3,7 +3,7 @@ import { nextUtcMidnight } from './util/time.js';
 import { intoBuilderRooms } from './builder.js';
 import { pauseRunningPlans } from './plans.js';
 
-export const PROJECT_KINDS = ['game', 'chat'];
+export const PROJECT_KINDS = ['game', 'chat', 'gallery'];
 
 // Schema as an ordered list of idempotent statements, the same pattern new-y
 // uses. Columns added after the initial release go through
@@ -354,6 +354,32 @@ const MIGRATIONS = [
     size INTEGER NOT NULL,
     created_at TEXT NOT NULL
   )`,
+
+  // A gallery is a project of kind 'gallery' (server/galleries.js): its
+  // authors, open flag, archiving and room are a project's, and this row is
+  // what it has instead of a tree — the words and colours it wears. `look` is
+  // the four colours a game's config/look.js names, as JSON; empty wears the
+  // studio's own.
+  `CREATE TABLE IF NOT EXISTS galleries (
+    project_id INTEGER PRIMARY KEY REFERENCES projects,
+    blurb TEXT NOT NULL DEFAULT '',
+    look TEXT NOT NULL DEFAULT '{}',
+    hero_item INTEGER
+  )`,
+  // A gallery's use of one media, in the order it shows them. Taking one out
+  // deletes the row and leaves the media (server/media.js never deletes).
+  `CREATE TABLE IF NOT EXISTS gallery_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects,
+    hash TEXT NOT NULL REFERENCES media,
+    name TEXT NOT NULL,
+    caption TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL,
+    added_by INTEGER NOT NULL REFERENCES users,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_gallery_items ON gallery_items (project_id, position)`,
+  `CREATE INDEX IF NOT EXISTS idx_gallery_items_by ON gallery_items (added_by)`,
 
   // What the builder's sizing call split a big request into, and how far it
   // has got: one row per plan card, the `messages` row of kind 'plan' the chat

@@ -10,7 +10,9 @@ import {
 import { commitPaths, movePath } from '../files/git.js';
 import { versionNew } from '../files/pending.js';
 import { addLibrary, listExtras } from '../files/library.js';
-import { requireProject, projectDirFor, authorFor } from './helpers.js';
+import {
+  requireProject, projectDirFor, authorFor, hasTree,
+} from './helpers.js';
 import { joyRefusal } from '../achievements.js';
 
 // An achievement with joy on it stays (achievements.js, joyRefusal): a write
@@ -114,7 +116,7 @@ export function fileRoutes(r) {
 
     const fromSlug = requireSlug(String(body.from_slug ?? ''));
     const source = ctx.db.prepare('SELECT * FROM projects WHERE slug = ?').get(fromSlug);
-    if (!source || source.kind === 'chat') throw new HttpError(404, 'no such game to copy from');
+    if (!source || !hasTree(source)) throw new HttpError(404, 'no such game to copy from');
     if (source.id === project.id) throw new HttpError(400, 'that is the same game — use Duplicate');
 
     const from = resolveProjectPath(projectDirFor(ctx, source), body.from_path);

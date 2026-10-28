@@ -19,8 +19,9 @@ import { listTree } from '../files/tree.js';
 import { listErrors, errorPublic } from '../runtime.js';
 import {
   requireProject, projectDirFor, authorFor, requireString, optionalBool,
-  messagePublic, isArchived,
+  messagePublic, isArchived, hasTree,
 } from './helpers.js';
+import { startGallery, galleryPublic } from '../galleries.js';
 import { PROJECT_KINDS, tx } from '../db.js';
 import {
   startChats, startDesign, startRoom, listChats, requireChat, chatPublic,
@@ -226,7 +227,9 @@ export function projectRoutes(r) {
     // by rule (authors.js), so nothing reads this of one and it keeps the
     // column's default. Set here rather than as the column's default: an
     // existing database already has the column, and SQLite cannot change a
-    // default after the fact.
+    // default after the fact. A gallery starts as its maker's — somebody's
+    // pictures are theirs until they say otherwise — and invites people in
+    // the way a game does.
     const openEdit = kind === 'game' ? 1 : 0;
     // The template's key is the game's type from here on: what decides the
     // editors the centre offers and how helpers are briefed. Null for a game
@@ -241,11 +244,12 @@ export function projectRoutes(r) {
     // A game gets two conversations from the start: the human-only one, and
     // Building with the builder already in it — a game with nowhere to ask for
     // anything would need a second click before it could be used at all. A
-    // chat project gets the one room it is, and a game in Game Design the
-    // human-only one until Make it.
+    // chat project gets the one room it is, a gallery one for its people, and
+    // a game in Game Design the human-only one until Make it.
     const work = kind === 'chat' ? startRoom(ctx.db, row.id, name, now)
-      : design ? startDesign(ctx.db, row.id, now)
-        : startChats(ctx.db, row.id, user.id, now);
+      : kind === 'gallery' ? startGallery(ctx.db, row.id, now)
+        : design ? startDesign(ctx.db, row.id, now)
+          : startChats(ctx.db, row.id, user.id, now);
     // The person who made it is its first author: everything else about
     // authorship starts from somebody being able to say who else is in.
     addAuthor(ctx.db, row.id, user.id, user.id, now);
@@ -288,13 +292,13 @@ export function projectRoutes(r) {
           ORDER BY a.name`,
       )
       .all(chat.id);
-    // A chat has no working tree to list and nothing to play.
-    const isChat = project.kind === 'chat';
-    const dir = isChat ? null : projectDirFor(ctx, project);
-    const files = isChat ? [] : (await listTree(dir)).files;
+    // A chat or a gallery has no working tree to list and nothing to play.
+    const treeless = !hasTree(project);
+    const dir = treeless ? null : projectDirFor(ctx, project);
+    const files = treeless ? [] : (await listTree(dir)).files;
     // Problems the game reported on the version that is on disk now. Older
     // ones are about code that no longer exists, so they are not sent.
-    const errors = isChat
+    const errors = treeless
       ? []
       // The version the preview is running, saves waiting for their commit
       // included (files/pending.js), or a reload mid-edit would show no problems.
@@ -314,7 +318,9 @@ export function projectRoutes(r) {
       chat: chatPublic(chat),
       // No games origin means the request carried no usable hostname to build
       // one from, which is a null play url rather than a URL around a guess.
-      play_url: isChat || !ctx.gamesUrl ? null : `${ctx.gamesUrl}/${project.slug}/`,
+      play_url: treeless || !ctx.gamesUrl ? null : `${ctx.gamesUrl}/${project.slug}/`,
+      // What a gallery has instead of files (server/galleries.js).
+      ...(project.kind === 'gallery' ? { gallery: galleryPublic(ctx.db, project) } : {}),
       agents: agents.map((a) => ({
         agent_id: a.agent_id,
         name: a.name,

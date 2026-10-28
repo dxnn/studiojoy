@@ -10,6 +10,17 @@ import { planFor, planPublic } from '../plans.js';
 // read of it goes through here. The row keeps it; nothing migrates.
 export const isArchived = (project) => project.archived === 1 && project.kind !== 'chat';
 
+// ⚠️ Whether a project has a working tree: a game does, and a chat and a
+// gallery do not — no directory, no repo, nothing for the games origin to
+// serve. Ask this rather than `kind !== 'chat'`, which read a gallery as a
+// game the day galleries came (ideas/galleries.md).
+export const hasTree = (project) => project.kind === 'game';
+
+const NO_TREE = {
+  chat: 'that is a chat, not a game: it has no files',
+  gallery: 'that is a gallery, not a game: its pictures are not files',
+};
+
 // Load the project named by :slug. Reads 404 on an unknown slug; writes also
 // 409 on an archived one (spec.md §6). Archiving stops edits, not reads, and
 // never stops the public game being served.
@@ -21,9 +32,10 @@ export const isArchived = (project) => project.archived === 1 && project.kind !=
 // exception says `anyone: true` and takes the check itself — the human-only
 // chat is the only one today.
 //
-// `files: true` marks a route that reaches the working tree. A chat has no
-// working tree — no directory, no repo — so this is the one place that keeps
-// such a route from being handed a path that does not exist (spec.md §12).
+// `files: true` marks a route that reaches the working tree. A chat or a
+// gallery has no working tree — no directory, no repo — so this is the one
+// place that keeps such a route from being handed a path that does not exist
+// (spec.md §12).
 export function requireProject(ctx, { write = false, files = false, anyone = false } = {}) {
   const slug = requireSlug(ctx.params.slug);
   const project = ctx.db
@@ -39,9 +51,7 @@ export function requireProject(ctx, { write = false, files = false, anyone = fal
       throw new HttpError(403, `${project.name} is not yours to change — ask one of its editors`);
     }
   }
-  if (files && project.kind === 'chat') {
-    throw new HttpError(409, 'that is a chat, not a game: it has no files');
-  }
+  if (files && !hasTree(project)) throw new HttpError(409, NO_TREE[project.kind]);
   return project;
 }
 

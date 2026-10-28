@@ -56,9 +56,11 @@ export function createBroker() {
       // ⚠️ After the connected tabs, and never awaited: a push service being
       // slow must not hold up a reply landing in the thread.
       if (event === 'message.new' && onMessage) onMessage(data);
-      // The two events that mean the game itself changed. A `version.new` is
-      // the write's commit landing, already counted; a message is talk.
-      if ((event === 'files.changed' || event === 'project.updated') && onChange) {
+      // The events that mean the game or gallery itself changed. A
+      // `version.new` is the write's commit landing, already counted; a
+      // message is talk.
+      if ((event === 'files.changed' || event === 'project.updated' || event === 'gallery.changed')
+        && onChange) {
         onChange(data.project_slug ?? data.slug);
       }
     },

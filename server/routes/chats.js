@@ -32,10 +32,10 @@ export function chatRoutes(r) {
     const body = await readJson(ctx.req);
     const name = requireString(body.name, 'name', { max: MAX_CHAT_NAME });
 
-    // Games only. A chat project is one room — see server/chats.js — and the
-    // studio offers no button for this there, so anything reaching here is
-    // asking for a shape the client cannot show.
-    if (project.kind === 'chat') {
+    // Games only. A chat project is one room — see server/chats.js — and so is
+    // a gallery; the studio offers no button for this there, so anything
+    // reaching here is asking for a shape the client cannot show.
+    if (project.kind !== 'game') {
       throw new HttpError(409, `${project.name} is one chat — start another chat of its own instead`);
     }
 
