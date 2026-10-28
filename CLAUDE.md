@@ -79,11 +79,14 @@ ignored as a second lock.
   not archived (spec/ §11). The script is for the game the studio cannot
   reach — one whose originator has been removed. With no slug it lists what is
   archived.
-- `npm run backup -- [dest]` — one consistent copy of the database
-  (`VACUUM INTO`), safe while the studio runs. The game trees recover
-  themselves from git; the chats and accounts only live here. Every deploy
-  makes one first (`deploy/post-receive`), stops if it cannot, and reports
-  the size of `~/backups` — ⚠️ and never deletes one: the operator prunes.
+- `npm run backup -- [dest] [mediaDest]` — one consistent copy of the
+  database (`VACUUM INTO`), safe while the studio runs, then every file of
+  the **media store** (`MEDIA_DIR`) that `mediaDest` lacks. The game trees
+  recover themselves from git; the chats and accounts only live in the
+  database, uploads only in the store. Every deploy makes one first
+  (`deploy/post-receive`), stops if it cannot, and reports the size of
+  `~/backups` — ⚠️ and never deletes one: the operator prunes, but never
+  `~/backups/media`, which is the store's one backup, only ever added to.
 - `npm run pushkeys -- mailto:you@example.com` — the VAPID pair for **web
   push**, printed as the three lines `studio.env` wants. ⚠️ Run it **once**
   for a studio: the public half is what every browser subscribed with, so a

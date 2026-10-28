@@ -17,20 +17,23 @@ function envFile(text) {
 
 test('the env file gives a server its paths, and says it did', () => {
   const file = envFile(
-    '# the key, the ports, the paths\n\nDB_PATH=/srv/data/db\nGAMES_DIR = /srv/data/games\nDEEPSEEK_API_KEY=sk-x\n',
+    '# the key, the ports, the paths\n\nDB_PATH=/srv/data/db\nGAMES_DIR = /srv/data/games\nMEDIA_DIR=/srv/data/media\nDEEPSEEK_API_KEY=sk-x\n',
   );
-  assert.deepEqual(studioPaths({}, file), { dbPath: '/srv/data/db', gamesDir: '/srv/data/games', from: file });
+  assert.deepEqual(
+    studioPaths({}, file),
+    { dbPath: '/srv/data/db', gamesDir: '/srv/data/games', mediaDir: '/srv/data/media', from: file },
+  );
 });
 
 test('an explicit path outranks the file, one name at a time', () => {
   const file = envFile('DB_PATH=/srv/data/db\nGAMES_DIR=/srv/data/games\n');
   assert.deepEqual(
     studioPaths({ DB_PATH: 'here.db', GAMES_DIR: 'here' }, file),
-    { dbPath: 'here.db', gamesDir: 'here', from: null },
+    { dbPath: 'here.db', gamesDir: 'here', mediaDir: 'media', from: null },
   );
   assert.deepEqual(
     studioPaths({ DB_PATH: 'here.db' }, file),
-    { dbPath: 'here.db', gamesDir: '/srv/data/games', from: file },
+    { dbPath: 'here.db', gamesDir: '/srv/data/games', mediaDir: 'media', from: file },
   );
 });
 
@@ -41,7 +44,10 @@ test('STUDIO_ENV names the file, the same as it does for pm2', () => {
 
 test('no file is a laptop: the defaults beside the code', () => {
   const missing = path.join(scratchDir('env'), 'studio.env');
-  assert.deepEqual(studioPaths({}, missing), { dbPath: 'gamestudio.db', gamesDir: 'games', from: null });
+  assert.deepEqual(
+    studioPaths({}, missing),
+    { dbPath: 'gamestudio.db', gamesDir: 'games', mediaDir: 'media', from: null },
+  );
 });
 
 // The first line of every script: both paths, whole, and where they came

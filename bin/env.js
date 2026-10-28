@@ -3,7 +3,7 @@
 // on (deploy/env-file.cjs); then the defaults a laptop uses, beside the code.
 // Without the middle step, a script run on a server made an empty
 // gamestudio.db in the work tree and acted on that — an `adduser` into a
-// database the studio never reads. Only the two paths come from the file,
+// database the studio never reads. Only the paths come from the file,
 // never the key.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const { envFilePath, readEnv } = createRequire(import.meta.url)('../deploy/env-f
 
 export { envFilePath };
 
-const DEFAULTS = { DB_PATH: 'gamestudio.db', GAMES_DIR: 'games' };
+const DEFAULTS = { DB_PATH: 'gamestudio.db', GAMES_DIR: 'games', MEDIA_DIR: 'media' };
 
 // `from` is the env file when it supplied either path, so a script can say
 // which studio it is about to touch.
@@ -21,7 +21,10 @@ export function studioPaths(env = process.env, file = envFilePath(env)) {
   const inFile = fs.existsSync(file) ? readEnv(file) : {};
   const pick = (name) => env[name] ?? inFile[name] ?? DEFAULTS[name];
   const fromFile = Object.keys(DEFAULTS).some((name) => env[name] === undefined && inFile[name] !== undefined);
-  return { dbPath: pick('DB_PATH'), gamesDir: pick('GAMES_DIR'), from: fromFile ? file : null };
+  return {
+    dbPath: pick('DB_PATH'), gamesDir: pick('GAMES_DIR'), mediaDir: pick('MEDIA_DIR'),
+    from: fromFile ? file : null,
+  };
 }
 
 // What a script is about to touch, said before it touches anything, whichever

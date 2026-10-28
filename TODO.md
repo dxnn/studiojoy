@@ -142,8 +142,6 @@ deliberately deferred.
   game's own `{ flash: true }` or `{ video: … }` line, carried through a save
   untouched — so a game like qiby-fam-days gets its editor and *Try this
   scene* back (decided 2026-10-04)
-- build the media store and back it up: `MEDIA_DIR`, files by sha256, a
-  `media` row each, `npm run backup` copying new ones (ideas/galleries.md, 2)
 - build galleries: a `gallery` project kind, the Galleries tab, uploads,
   items, design, authors and chat (ideas/galleries.md, 3)
 - share a gallery behind a link on the games origin (ideas/galleries.md, 4)

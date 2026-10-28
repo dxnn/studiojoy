@@ -9,17 +9,18 @@
 | `GAMES_URL` | unset | overrides play/preview links; unset derives them from each request's `Host` on `GAMES_PORT` |
 | `DB_PATH` | `gamestudio.db` | |
 | `GAMES_DIR` | `games` | |
+| `MEDIA_DIR` | `media` | the **media store** (§4). Read by `npm run backup` so far; galleries will be the studio's first reader |
 | `DAILY_TOKEN_BUDGET` | `5000000` | |
 | `TRUST_PROXY` | unset | set to `1` behind a reverse proxy so the login lockouts and the sign-up limiter see real client addresses instead of the proxy's |
 | `VAPID_PUBLIC_KEY` | unset | web push (§6). All three or none: with any missing, the push routes are 404 and only a live tab is told anything |
 | `VAPID_PRIVATE_KEY` | unset | ⚠️ a signing key. `npm run pushkeys -- mailto:you@example.com` makes the pair, **once** — a new pair silently stops every browser already subscribed from hearing anything |
 | `VAPID_SUBJECT` | unset | `mailto:` or `https:`, who a push service contacts if this studio misbehaves |
 
-The scripts in `bin/` take `DB_PATH` and `GAMES_DIR` from the environment,
-then from the studio's env file (`$STUDIO_ENV`, or `~/apps/studio.env`, the
-one pm2 hands the studio), then the defaults above, and name the file when it
-was the one that answered (`bin/env.js`). Only those two names are read from
-it. All but `adduser` refuse a database that does not exist rather than make
+The scripts in `bin/` take `DB_PATH`, `GAMES_DIR` and `MEDIA_DIR` from the
+environment, then from the studio's env file (`$STUDIO_ENV`, or
+`~/apps/studio.env`, the one pm2 hands the studio), then the defaults above,
+and name the file when it was the one that answered (`bin/env.js`). Only those
+three names are read from it. All but `adduser` refuse a database that does not exist rather than make
 an empty one.
 
 `node:sqlite` is experimental in Node 25, so the start script passes

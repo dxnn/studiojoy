@@ -19,10 +19,14 @@ BACKUPS="$HOME/backups"
 # running — the push has landed in $REPO all the same, so once the cause is
 # fixed, run this hook again by hand. Nothing here ever deletes a backup: the
 # folder's size is reported on every push, and pruning it is a person's call.
+#
+# ⚠️ $BACKUPS/media is not one of the copies to prune: it is the media store's
+# one backup, every file in it named by its hash and only ever added to, so a
+# push copies just what is new. It is left out of the 50 MB warning for that.
 mkdir -p "$BACKUPS"
-(cd "$APP" && node bin/backup.js "$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).db")
-echo "backups: $(du -sh "$BACKUPS" | cut -f1) in $BACKUPS"
-if [ "$(du -sk "$BACKUPS" | cut -f1)" -gt $((50 * 1024)) ]; then
+(cd "$APP" && node bin/backup.js "$BACKUPS/deploy-$(date +%Y%m%d-%H%M%S).db" "$BACKUPS/media")
+echo "backups: $(du -sh --exclude=media "$BACKUPS" | cut -f1) in $BACKUPS, media $(du -sh "$BACKUPS/media" 2>/dev/null | cut -f1)"
+if [ "$(du -sk --exclude=media "$BACKUPS" | cut -f1)" -gt $((50 * 1024)) ]; then
   echo "⚠️  backups are over 50 MB — prune $BACKUPS by hand when you are ready"
 fi
 

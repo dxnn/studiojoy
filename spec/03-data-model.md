@@ -876,6 +876,20 @@ and there is no Versions to come back from. It is safe to offer only because
 picking copies the bytes into the game: a game that used a picture keeps its
 own, and taking the row out reaches back into nothing.
 
+### `media`
+
+| column | type | note |
+|---|---|---|
+| `hash` | TEXT PK | sha256 of the bytes, lowercase hex |
+| `mime` | TEXT NOT NULL | sniffed from the first bytes (§4), never taken from a name or a header |
+| `size` | INTEGER NOT NULL | bytes |
+| `created_at` | TEXT NOT NULL | when it was first stored |
+
+One row per file in the **media store** (§4, `server/media.js`): the bytes are
+on disk, the row says which kind they are without opening them. Putting the
+same bytes in again changes nothing. Nothing refers to a row yet — galleries
+will (ideas/galleries.md).
+
 ### `studio_state`
 
 Single row, `id = 1`.

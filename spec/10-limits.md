@@ -67,6 +67,9 @@ everybody else.
   ≤ 40 each and dropped unless they tidy to an identifier; 100 per person and
   500 in all. The shelf is one sideways row, so it runs out of room long
   before those do (§6).
+- Media store: a picture ≤ 10 MB, a song or a sound ≤ 30 MB, a movie
+  ≤ 200 MB, by the sniffed kind, refused mid-stream (`CAPS`, §4). The 1 GB
+  per person waits for galleries, which are what says whose a media is.
 - Sign-up: 5 / 10 min / IP; name ≤ 100 chars and control-free, password
   6–200 chars, email ≤ 254; body 1 KB, as is `/_login`'s.
 - Player sessions: 90 days, cookie `Max-Age` and row age both.

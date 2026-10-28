@@ -64,3 +64,28 @@ as. Without them an uploaded track is served as an opaque download and an
 
 Any other extension is stored normally but served as
 `application/octet-stream` with `Content-Disposition: attachment`.
+
+### The media store
+
+`<MEDIA_DIR>/ab/<hash>.<ext>` (`server/media.js`, ideas/galleries.md): pictures,
+movies and music outside any game's git, each kept once under its sha256, with
+a `media` row (§3). Nothing serves it or writes it from a route yet;
+galleries are its first user.
+
+- ⚠️ **The kind is sniffed from the first 12 bytes** — PNG, JPEG, GIF, WebP;
+  MP4 (named ISO brands only), QuickTime, WebM; MP3, M4A, Ogg, WAV — and
+  anything else is a 415. That is what keeps an SVG or a page, which a
+  browser would run, out of it, and an iPhone's HEIC (an `ftyp` whose brand
+  is not a movie's) from being kept as a movie nothing plays. The extension
+  is the sniffed kind's, so serving it is `serveFile` as for any file.
+- Caps by kind, found out mid-stream: a picture 10 MB, a song or a sound
+  30 MB, a movie 200 MB (§10).
+- The bytes stream to `tmp/` while hashed and counted, and only a whole,
+  recognised file is renamed to its name — a refusal or a dropped upload
+  leaves nothing. A name already there is the same bytes, so nothing is
+  replaced.
+- ⚠️ **Never changed and never deleted by the studio.** A name is enough to
+  know a file has been backed up: `npm run backup -- <db> <mediaDest>` copies,
+  after the database's snapshot, every file `mediaDest` lacks, through a
+  `.part` so an interrupted copy is not taken for a made one. Every deploy
+  keeps one such folder, `~/backups/media`, only ever added to.

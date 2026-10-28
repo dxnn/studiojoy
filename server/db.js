@@ -345,6 +345,16 @@ const MIGRATIONS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_collection_kind ON collection_art (kind, id)`,
 
+  // One row per file in the media store (server/media.js): its bytes are on
+  // disk under MEDIA_DIR, named by `hash`, and never change. The row is what
+  // says which kind it is without opening it.
+  `CREATE TABLE IF NOT EXISTS media (
+    hash TEXT PRIMARY KEY,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+
   // What the builder's sizing call split a big request into, and how far it
   // has got: one row per plan card, the `messages` row of kind 'plan' the chat
   // shows as a checklist (server/plans.js, spec.md §8). The pieces are JSON

@@ -36,6 +36,27 @@ test('backup writes a working copy of the database', async () => {
   assert.equal(row.email, 'kid@example.com');
 });
 
+test('backup brings the media store\'s copy up to date after the database', async () => {
+  const dir = scratchDir('backup');
+  const dbPath = seededDb(dir);
+  const mediaDir = path.join(dir, 'media');
+  fs.mkdirSync(path.join(mediaDir, 'ab'), { recursive: true });
+  fs.writeFileSync(path.join(mediaDir, 'ab', `ab${'0'.repeat(62)}.png`), 'picture');
+  const env = { ...process.env, DB_PATH: dbPath, MEDIA_DIR: mediaDir };
+
+  const mediaDest = path.join(dir, 'backups', 'media');
+  const { stdout } = await run('node', [script, path.join(dir, 'one.db'), mediaDest], { env });
+  assert.match(stdout, /copied 1 new media/);
+  assert.equal(fs.readFileSync(path.join(mediaDest, 'ab', `ab${'0'.repeat(62)}.png`), 'utf8'), 'picture');
+
+  const again = await run('node', [script, path.join(dir, 'two.db'), mediaDest], { env });
+  assert.match(again.stdout, /copied 0 new media/);
+
+  // Without a folder for it, the store is named as not backed up.
+  const bare = await run('node', [script, path.join(dir, 'three.db')], { env });
+  assert.match(bare.stdout, /not backed up/);
+});
+
 test('backup refuses to overwrite and to invent a source', async () => {
   const dir = scratchDir('backup');
   const dbPath = seededDb(dir);

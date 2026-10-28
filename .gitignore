@@ -4,6 +4,8 @@ extra/
 # Each project's working tree is its own git repository (spec.md §5),
 # so games/ must never be tracked by this repo.
 games/
+# The media store's default home on a laptop (MEDIA_DIR).
+/media/
 gamestudio.db
 gamestudio.db-wal
 gamestudio.db-shm
