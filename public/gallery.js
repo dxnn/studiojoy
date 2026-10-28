@@ -1,0 +1,249 @@
+// A gallery's own mode (ideas/galleries.md, spec/ §6): everything in it as
+// cards, one opening in place to be looked at, named and captioned, and how
+// the gallery looks — its words and its four colours — over them. A gallery
+// has no tree: its things are rows over the media store, read with the
+// project (`S.project.gallery`) and read again whenever anybody changes one.
+
+import { h } from './dom.js';
+import {
+  S, render, api, send, say, frozen, more, sizeText,
+} from './main.js';
+import { LOOK_ROLES } from './drawing.js';
+
+// Mirrors CAPS in server/media.js, so a movie too big is refused before it
+// has been sent rather than after.
+const MB = 1024 * 1024;
+const CAPS = { image: 10 * MB, audio: 30 * MB, video: 200 * MB };
+const WORD = { image: 'a picture', audio: 'a song or a sound', video: 'a movie' };
+// What the colour boxes start on for a colour the gallery has not picked:
+// near enough the studio's own (base.css), which are oklch and a colour box
+// only takes #rrggbb.
+const STUDIO_LOOK = {
+  primary: '#f4606f', accent: '#ef8ad0', highlight: '#e6cf5a', deep: '#191033',
+};
+const LOOK_NAMES = {
+  primary: 'Main colour', accent: 'Second colour', highlight: 'Bright colour', deep: 'Background',
+};
+
+const items = () => S.project?.gallery?.items ?? [];
+
+// Read again after any change, by anybody (the stream's `gallery.changed`).
+// The whole project answers, but only the gallery and its colours move: the
+// thread and its chat are where they were.
+export async function reloadGallery() {
+  const slug = S.slug;
+  const res = await api('GET', `/api/projects/${slug}${S.chat ? `?chat=${S.chat.id}` : ''}`);
+  if (!res.ok || S.slug !== slug || !res.body.gallery) return;
+  S.project.gallery = res.body.gallery;
+  wearLook();
+  if (S.galleryOpen && !items().some((i) => i.id === S.galleryOpen)) S.galleryOpen = null;
+  render();
+}
+
+// The gallery's four colours are what the studio wears while it is open, as
+// a game's config/look.js are (main.js reads S.look).
+export function wearLook() {
+  S.look = { ...(S.project?.gallery?.look ?? {}) };
+}
+
+async function change(path, method, body) {
+  const res = await api(method, `/api/projects/${S.slug}/${path}`, body);
+  if (!res.ok) say(res.body?.error ?? 'Could not change that.', true);
+  else await reloadGallery();
+  return res.ok;
+}
+
+const changeGallery = (body) => change('gallery', 'PATCH', body);
+
+// One file after another, each its own request: a movie is up to 200 MB and
+// a phone's connection is what it is, so each says where it has got to.
+async function upload(files) {
+  const kindOf = (f) => f.type.split('/')[0];
+  let added = 0;
+  for (const [n, file] of files.entries()) {
+    const cap = CAPS[kindOf(file)];
+    if (cap && file.size > cap) {
+      say(`${file.name} is too big — ${WORD[kindOf(file)]} can be up to ${cap / MB} MB.`, true);
+      continue;
+    }
+    say(files.length > 1 ? `Adding ${n + 1} of ${files.length}: ${file.name}…` : `Adding ${file.name}…`);
+    const res = await send(`/api/projects/${S.slug}/items?name=${encodeURIComponent(file.name)}`, {
+      method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      say(`${file.name}: ${body?.error ?? 'could not add it.'}`, true);
+      continue;
+    }
+    added += 1;
+  }
+  if (added === files.length) say(null);
+  await reloadGallery();
+}
+
+let picker = null;
+// Straight to the device's own picker, as Pics's Upload is: a dialog here
+// would only ever be this button one click further away.
+function pickFiles() {
+  if (!picker) {
+    picker = h('input', {
+      type: 'file', multiple: true, hidden: true, accept: 'image/*,audio/*,video/*',
+      onchange: (e) => {
+        const files = [...e.currentTarget.files];
+        e.currentTarget.value = '';
+        if (files.length) upload(files);
+      },
+    });
+    document.body.append(picker);
+  }
+  picker.click();
+}
+
+// What a thing is, shown at the size it is wanted at. A picture is drawn
+// smooth here — these are photos and drawings, not pixel art.
+function media(item, { big = false } = {}) {
+  if (item.kind === 'image') return h('img', { src: item.src, alt: item.caption || item.name });
+  if (item.kind === 'video') {
+    return h('video', {
+      src: item.src, preload: 'metadata', playsinline: true, controls: big, muted: !big,
+    });
+  }
+  return big
+    ? h('audio', { src: item.src, preload: 'metadata', controls: true })
+    : h('span', { class: 'gallery-note', text: '♪', 'aria-hidden': 'true' });
+}
+
+// Everything done to one thing, in one order, absent when it may not be
+// pressed. Moving is a step at a time: there are no drags here, so a phone
+// does it the same way a laptop does.
+function itemMore(item) {
+  if (frozen()) return null;
+  const list = items();
+  const at = list.findIndex((i) => i.id === item.id);
+  const move = (by) => () => {
+    const order = list.map((i) => i.id);
+    [order[at], order[at + by]] = [order[at + by], order[at]];
+    return changeGallery({ order });
+  };
+  const hero = S.project.gallery.hero_item === item.id;
+  return more(`item-${item.id}`, [
+    item.kind === 'image' && !hero && {
+      text: 'Put it at the top', title: 'The big picture over the whole gallery',
+      onPick: () => changeGallery({ hero_item: item.id }),
+    },
+    hero && { text: 'Take it off the top', onPick: () => changeGallery({ hero_item: null }) },
+    at > 0 && { text: 'Move earlier', onPick: move(-1) },
+    at < list.length - 1 && { text: 'Move later', onPick: move(1) },
+    {
+      text: 'Take it out…', danger: true,
+      onPick: () => { S.dialog = { kind: 'remove-item', item }; render(); },
+    },
+  ], { label: `More about ${item.name}` });
+}
+
+function card(item) {
+  return h('div', {
+    class: 'card gallery-card',
+    onclick: (e) => {
+      if (e.target.closest('button')) return;
+      S.galleryOpen = item.id;
+      render();
+    },
+  },
+  h('div', { class: 'cpic' }, media(item)),
+  h('div', { class: 'crow' }, h('div', { class: 'cname', text: item.name }), itemMore(item)),
+  h('div', {
+    class: 'csub',
+    text: S.project.gallery.hero_item === item.id ? 'at the top' : sizeText(item.size),
+  }));
+}
+
+// Its name and what it says under it: fields saved as they are left, or for
+// somebody who may not change them, just the words — never a greyed field.
+function itemWords(item) {
+  if (frozen()) {
+    return [h('h3', { text: item.name }), item.caption ? h('p', { class: 'gallery-blurb', text: item.caption }) : null];
+  }
+  const name = h('input', {
+    'aria-label': 'Name', maxlength: 60,
+    onchange: (e) => change(`items/${item.id}`, 'PATCH', { name: e.currentTarget.value }),
+  });
+  name.value = item.name;
+  const caption = h('textarea', {
+    'aria-label': 'What it says under it', rows: 3, maxlength: 500, placeholder: 'What it says under it',
+    onchange: (e) => change(`items/${item.id}`, 'PATCH', { caption: e.currentTarget.value }),
+  });
+  caption.value = item.caption;
+  return [name, caption];
+}
+
+// One thing, the whole width: itself, then its words. ✕ is the way back.
+function openItem(item) {
+  return h('div', { class: 'gallery-open scroll', 'data-scroll': 'gallery-open' },
+    h('div', { class: 'pad row' },
+      h('button', {
+        class: 'icon', text: '✕', title: 'Back to the gallery', 'aria-label': 'Back to the gallery',
+        onclick: () => { S.galleryOpen = null; render(); },
+      }),
+      h('div', { class: 'spacer' }),
+      h('span', { class: 'whisper', text: `added by ${item.by} · ${sizeText(item.size)}` }),
+      itemMore(item)),
+    h('div', { class: `gallery-big ${item.kind}` }, media(item, { big: true })),
+    h('div', { class: 'pad gallery-fields' }, itemWords(item)));
+}
+
+// How the gallery looks: its words and its four colours, each saved as it is
+// left. Opens under the row of buttons and closes from the same button.
+function design(g) {
+  const blurb = h('textarea', {
+    'aria-label': 'What the gallery says at the top', rows: 3, maxlength: 2000,
+    placeholder: 'What the gallery says at the top',
+    onchange: (e) => changeGallery({ blurb: e.currentTarget.value }),
+  });
+  blurb.value = g.blurb;
+  const colour = (role) => {
+    const box = h('input', {
+      type: 'color', 'aria-label': LOOK_NAMES[role],
+      onchange: (e) => changeGallery({ look: { ...g.look, [role]: e.currentTarget.value } }),
+    });
+    box.value = g.look[role] ?? STUDIO_LOOK[role];
+    return h('label', { class: 'gallery-colour' }, box, h('span', { text: LOOK_NAMES[role] }));
+  };
+  return h('div', { class: 'pad gallery-design' },
+    blurb,
+    h('div', { class: 'row wrap' }, LOOK_ROLES.map(colour)),
+    Object.keys(g.look).length ? h('button', {
+      class: 'quiet tiny', text: 'Use the studio’s colours',
+      onclick: () => changeGallery({ look: {} }),
+    }) : null);
+}
+
+export function renderGalleryMode() {
+  const g = S.project.gallery;
+  const open = items().find((i) => i.id === S.galleryOpen);
+  if (open) return openItem(open);
+  const hero = g.items.find((i) => i.id === g.hero_item);
+  return [
+    frozen() ? null : h('div', { class: 'pad row wrap' },
+      h('button', {
+        class: 'quiet tiny', text: 'Add pictures, movies or music',
+        title: 'From this device', onclick: pickFiles,
+      }),
+      h('button', {
+        class: `quiet tiny${S.galleryDesign ? ' on' : ''}`,
+        text: S.galleryDesign ? 'Done with how it looks' : 'How it looks',
+        title: 'Its words and its colours',
+        onclick: () => { S.galleryDesign = !S.galleryDesign; render(); },
+      })),
+    frozen() || !S.galleryDesign ? null : design(g),
+    h('div', { class: 'pics scroll', 'data-scroll': 'gallery' },
+      hero ? h('div', { class: 'gallery-hero' }, h('img', { src: hero.src, alt: '' })) : null,
+      g.blurb ? h('p', { class: 'pad gallery-blurb', text: g.blurb }) : null,
+      g.items.length
+        ? h('div', { class: 'cards' }, g.items.map(card))
+        : h('div', {
+          class: 'pad muted',
+          text: frozen() ? 'Nothing in it yet.' : 'Nothing in it yet. Add a picture, a movie or a song.',
+        })),
+  ];
+}

@@ -5,7 +5,7 @@
 
 import { h } from './dom.js';
 import {
-  S, render, prefs, isChat, agentName, urlAs, openProject,
+  S, render, prefs, isChat, hasTree, agentName, urlAs, openProject,
   composerBox, sendComposer, send, api, say, sizeText,
   openMode, showMode, renderModeBody, frozen, canTalk, nearQuota,
   more, placeMenu,
@@ -727,7 +727,11 @@ async function unarchiveProject() {
 // studio has one ···, and the game is a thing.
 function renderMore(p) {
   const yours = Boolean(p.mine);
-  const rooms = !isChat();
+  // A game has all of these; a gallery has editors and archiving, which are
+  // a project's, and none of what is about a game being played.
+  const rooms = hasTree();
+  const owned = rooms || p.kind === 'gallery';
+  const what = rooms ? 'game' : 'gallery';
   const item = (text, kind, { danger = false, title = null } = {}) => ({
     text, title, danger, onPick: () => { S.dialog = { kind }; render(); },
   });
@@ -736,8 +740,8 @@ function renderMore(p) {
     rooms && !p.archived && item('Fork…', 'fork', {
       title: 'Start a new game from a copy of this one',
     }),
-    rooms && yours && item('Editors…', 'authors', {
-      title: 'Who can change this game, and whether the whole studio can',
+    owned && yours && item('Editors…', 'authors', {
+      title: `Who can change this ${what}, and whether the whole studio can`,
     }),
     rooms && yours && !p.archived && item(
       p.published ? 'Unpublish…' : 'Publish…', 'publish',
@@ -745,8 +749,8 @@ function renderMore(p) {
     rooms && !frozen() && S.chats.length < MAX_CHATS && item('Add chat…', 'new-chat', {
       title: 'Start another chat in this game',
     }),
-    rooms && p.originator && !p.archived && !p.published && item('Archive…', 'archive', {
-      danger: true, title: 'Put this game away — you can unarchive it again',
+    owned && p.originator && !p.archived && !p.published && item('Archive…', 'archive', {
+      danger: true, title: `Put this ${what} away — you can unarchive it again`,
     }),
     p.originator && p.archived && {
       text: 'Unarchive', title: 'Bring this game back — everybody can change it again',
@@ -781,7 +785,8 @@ function gameBar(p, { phone = false } = {}) {
   // A game starts open to the studio, so the lock is the news: this one is
   // its editors' alone. Set in the same dialog the padlock's own button
   // opens, which is where its meaning is explained.
-  const locked = !isChat() && !p.open_edit;
+  // A gallery starts closed, so on one a lock would be no news at all.
+  const locked = hasTree() && !p.open_edit;
   // hero.png, when the game has one, backs the bar under a dark wash so the
   // name stays readable. An object URL, so nothing user-typed is in the style.
   return h('div', {
@@ -804,7 +809,7 @@ function gameBar(p, { phone = false } = {}) {
     h('div', { class: 'spacer' }),
     // State, not a control: whether the game is published. What changes it
     // is in the ··· and under Share.
-    phone || isChat() || p.archived ? null : h('span', {
+    phone || !hasTree() || p.archived ? null : h('span', {
       class: 'whisper',
       text: p.published ? 'published' : 'not published',
     }),
@@ -894,12 +899,12 @@ export function renderChatTabs(p) {
     ], { label: `More about ${a.name}` })));
   // A chat project is one room: there are no pills to switch between. Who is
   // listening in it is the whole of this row there.
-  const rooms = !isChat();
+  const rooms = hasTree();
   // A person's helper goes in a chat project and nowhere in a game: every
   // room there is the humans' or the Builder's, so the + is a chat project's
-  // alone (spec.md §3).
+  // alone (spec.md §3). A gallery's one room is its people's.
   // Not into the announcements, whose one room takes no helper at all.
-  const addHelper = !frozen() && !rooms && !p.announce;
+  const addHelper = !frozen() && isChat() && !p.announce;
   // The Building a game is born with is furniture — the words the studio uses
   // for it, no rename — like Humans only; a builder room somebody added is
   // named by them and renamed by them.
@@ -985,7 +990,7 @@ export function renderChat() {
   // Said only when there is something to say. The standing tip that used to
   // live here was a line of instructions under every message anybody ever
   // typed; what pinning is for is discoverable from the checkbox itself.
-  const pinNote = !isChat() && S.pinned.size
+  const pinNote = hasTree() && S.pinned.size
     ? `Sending ${S.pinned.size} pinned file${S.pinned.size === 1 ? '' : 's'}.`
     : '';
 

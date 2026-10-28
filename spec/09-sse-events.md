@@ -21,6 +21,7 @@ broker entirely.
 | `files.changed` | `{project_slug, paths: string[]}` — the tree changed: client refreshes the tree and reloads the preview iframe. Fires on the write, which for a save is before its commit (§5) |
 | `version.new` | `{project_slug, sha, paths: string[]}` — a commit landed, from whichever route or turn made it: the *pending commit* on its timer, a helper's turn, a restore. Client refreshes Versions and the open file's count; never the preview |
 | `game.errors` | `{project_slug, errors: [{id, message, location, times, at}]}` — the whole current list, not a delta |
+| `gallery.changed` | `{project_slug}` — something in a *gallery* was added, changed, moved or taken out, or how it looks changed. The open gallery is fetched again rather than sent; the broker stamps its `updated_at` as for `files.changed` (§3) |
 | `collection.changed` | `{}` — the *studio collection* gained or lost a picture. The only event with no `project_slug`, because the collection belongs to no game: every tab drops its copy of the *shelf*'s index and repaints |
 
 ⚠️ **`STREAM_EVENTS` in `public/stream.js` is an allow-list.** `EventSource` delivers

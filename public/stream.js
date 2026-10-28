@@ -21,6 +21,7 @@ import { LOOK_FILE, loadPalette } from './drawing.js';
 import { loadHistory } from './history.js';
 import { problemPanelLive, paintProblems } from './telemetry.js';
 import { notifyMessage } from './notify.js';
+import { reloadGallery } from './gallery.js';
 
 /* Live events ------------------------------------------------------------- */
 
@@ -32,7 +33,7 @@ const STREAM_EVENTS = [
   'project.new', 'project.updated', 'message.new', 'message.reaction',
   'agent.stream.start', 'agent.stream.reasoning', 'agent.stream.chunk',
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
-  'collection.changed', 'plan.update',
+  'collection.changed', 'plan.update', 'gallery.changed',
 ];
 
 export function connectStream() {
@@ -422,6 +423,16 @@ function onEvent(name, data) {
       dropArtIndex();
       render();
       return;
+
+    // Anything in a gallery, changed by anybody: its row moves up its group,
+    // and the open one is read again (gallery.js).
+    case 'gallery.changed': {
+      const row = S.projects.find((p) => p.slug === data.project_slug);
+      if (row) row.updated_at = new Date().toISOString();
+      if (mine(data)) reloadGallery();
+      else render();
+      return;
+    }
 
     case 'files.changed': {
       // Any game's icon: the sidebar wears them all, so this one is looked at

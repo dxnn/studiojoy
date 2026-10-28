@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 import {
-  S, render, prefs, api, openProject, SIDE_SEARCH, frozen,
+  S, render, prefs, api, openProject, SIDE_SEARCH, frozen, TAB_OF,
 } from './main.js';
 import { attachAgent, readMark } from './chats.js';
 import { avatarHead } from './avatar.js';
@@ -29,12 +29,14 @@ export const wordmark = (first, second) => [
 const TABS = [
   { id: 'games', label: 'Games' },
   { id: 'chats', label: 'Chats' },
+  { id: 'galleries', label: 'Galleries' },
   { id: 'crew', label: 'Crew' },
 ];
 
 const NEW = {
   games: { label: '+ New game', dialog: { kind: 'new-project' } },
   chats: { label: '+ New chat', dialog: { kind: 'new-project', chat: true } },
+  galleries: { label: '+ New gallery', dialog: { kind: 'new-project', gallery: true } },
   // The only half of the crew this button can make. A person is an account,
   // and accounts come from `npm run adduser` — see the note under the list.
   crew: { label: '+ New helper', dialog: { kind: 'new-agent' } },
@@ -56,8 +58,7 @@ const pickTab = (id) => {
   const wanted = back && back !== S.slug
     ? S.projects.find((p) => p.slug === back)
     : null;
-  const kind = id === 'chats' ? 'chat' : 'game';
-  if (wanted && wanted.kind === kind) return openProject(back);
+  if (wanted && TAB_OF[wanted.kind] === id) return openProject(back);
   render();
   return undefined;
 };
@@ -113,7 +114,8 @@ export function renderSidebar() {
     h('div', { class: 'scroll', 'data-scroll': `side-${S.sideTab}` },
       S.sideTab === 'games' ? gameRows(matches)
         : S.sideTab === 'chats' ? chatRows(matches)
-          : crewRows(matches)),
+          : S.sideTab === 'galleries' ? gameRows(matches, 'gallery')
+            : crewRows(matches)),
     h('div', { class: 'who' },
       // Your own settings — the alias, and your joy and chips — behind your
       // face and your name, one button, so both light up and either opens
@@ -222,8 +224,10 @@ function groupHead(group, count) {
   h('span', { class: 'gcount', text: String(count) }));
 }
 
-function gameRows(matches) {
-  const all = S.projects.filter((p) => p.kind !== 'chat' && matches(p.name));
+// Galleries are grouped the same way, for the same reasons: they have authors,
+// an open flag and archiving because a game does (ideas/galleries.md).
+function gameRows(matches, kind = 'game') {
+  const all = S.projects.filter((p) => p.kind === kind && matches(p.name));
   // An archived game belongs to one group and it is the last one, whoever
   // made it: the three above are about what you may do to a game, and there
   // is nothing you may do to this one.
@@ -252,7 +256,9 @@ function gameRows(matches) {
   }));
 
   const out = [];
-  for (const group of GAME_GROUPS) {
+  // Shut or open per list: shutting your games is not shutting your galleries.
+  const groups = kind === 'game' ? GAME_GROUPS : GAME_GROUPS.map((g) => ({ ...g, id: `${kind}-${g.id}` }));
+  for (const group of groups) {
     const found = (group.archived ? games.archived : games.live).filter(group.of).sort(byUpdated);
     if (found.length === 0) continue;
     out.push(groupHead(group, found.length));
@@ -260,7 +266,9 @@ function gameRows(matches) {
     // nothing a search found can be hidden behind one.
     if (S.sideFind || groupOpen(group)) out.push(found.map(row));
   }
-  return out.length ? out : nothing('No games yet. Make one!');
+  return out.length ? out : nothing(kind === 'gallery'
+    ? 'No galleries yet. Make one for your pictures, movies and music!'
+    : 'No games yet. Make one!');
 }
 
 // The studio's announcements (spec/ §6): at the head of Chats under every

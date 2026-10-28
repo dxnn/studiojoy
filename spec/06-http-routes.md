@@ -86,6 +86,11 @@ the game as their avatar, with their alias on hover — never a name (§7).
 | POST | `/api/collection?kind=&name=&who=&mood=` | raw PNG bytes | add a picture, ≤ 2 MB. Refuses anything but a PNG, a background that is not landscape, and ⚠️ a portrait whose width is a whole multiple of its height; a sprite may be any shape, a strip included. Broadcasts `collection.changed` |
 | GET | `/api/collection/:id` | — | the bytes. The one studio read that may be cached hard (`immutable`): a row's bytes never change |
 | DELETE | `/api/collection/:id` | — | take it out — whoever added it, or an admin. ⚠️ The only copy; games that picked it keep theirs |
+| POST | `/api/projects/:slug/items?name=` | raw bytes, `content-type: application/octet-stream` | put a picture, a movie or a song into a *gallery* (editors only), streamed into the media store (§4). ⚠️ The content type is required for readJson's reason — a same-site game could send a form or plain text without a preflight. 415 for a kind the store refuses, 413 over its kind's cap — answered before the socket goes — 409 past 500 things or the uploader's 1 GB. `name` is the file's, its extension dropped. Answers with the item; broadcasts `gallery.changed` |
+| PATCH | `/api/projects/:slug/items/:id` | `{name?, caption?}` | name ≤ 60, caption ≤ 500 with newlines; no zero-width or bidi characters |
+| DELETE | `/api/projects/:slug/items/:id` | — | take it out of the gallery. ⚠️ No Versions behind it; the media stays in the store, and the picture at the top is let go if it was this |
+| PATCH | `/api/projects/:slug/gallery` | `{blurb?, look?, hero_item?, order?}` | how it looks and in what order: `blurb` ≤ 2,000; `look` the four colours as `#rrggbb`, replaced whole (`{}` is the studio's); `hero_item` a picture of its own or null; `order` every item id once, else 409 |
+| GET | `/api/projects/:slug/media/:hash` | — | a gallery thing's bytes, to anybody in the studio — ⚠️ only a hash this gallery shows. `immutable`, Range answered, `Content-Security-Policy: sandbox` |
 | GET | `/api/push/key` | — | the VAPID public key, which a browser needs before it can subscribe at all. ⚠️ **404 when no keys are configured**, which the client reads as "push is not set up here" and says nothing about |
 | POST | `/api/push/subscribe` | `{endpoint, keys: {p256dh, auth}}` | remember where to reach this browser (`push_subscriptions`, §3). ⚠️ `endpoint` is UNIQUE, so a second person on the same browser takes the row over — the first can no longer be reached there. 404 like the above when push is not set up |
 | POST | `/api/push/unsubscribe` | `{endpoint}` | forget it. ⚠️ Scoped to the caller, so knowing somebody's endpoint is not a way to switch their notifications off. 204 whether there was a row or not — turning a thing off should never fail |
@@ -561,7 +566,7 @@ and on a wide screen neither pane could be closed. The preview is **Play**, a
 mode of the centre, and every selected thing's fields open **in place**, under
 the row or the cards they belong to.
 
-**The sidebar is one list at a time** — Games, Chats, Crew — with tabs and a
+**The sidebar is one list at a time** — Games, Chats, Galleries, Crew — with tabs and a
 filter box, not the three stacked foldable sections that fought each other
 for the pane's height before. Crew is everyone in the studio, **Humans** over
 **Helpers**, since both belong to the studio rather than a game, from `GET
@@ -570,6 +575,22 @@ state says where accounts come from, since nothing here makes one. The tab is
 remembered per browser; the filter isn't, since a
 stale filter is a list with things missing. The button above the tabs makes
 whatever it holds, so `+ New chat` is never a click away.
+
+**A gallery** (`public/gallery.js`, ideas/galleries.md, 2026-10-27) is
+grouped under Galleries as a game is under Games — yours, open, everyone
+else's, archived — and opens on its own mode, **Gallery**, beside **Speak**,
+its one humans-only room. The mode is its things as cards; one opens the
+whole width, itself then its name and caption (fields saved on leaving, or
+plain words for somebody who may not change it), ✕ the way back. *Add
+pictures, movies or music* goes straight to the device's picker, one request
+a file, each saying where it has got to. *How it looks* opens the words and
+the four colours in place and closes from the same button; the studio wears
+the colours while the gallery is open, as a game's. A thing's `···` holds
+*Put it at the top*, *Move earlier*, *Move later* and *Take it out…*, which
+confirms because nothing brings it back. A gallery starts closed — its
+maker's — and wears no lock, since that is no news; its `···` holds Editors
+and Archive and nothing about being played. Driven in the MCP browser at
+1280 and 390 as an editor and a reader, never on a finger.
 
 **The studio can tell you things while you are away** (ideas/notifications.md).
 A message landing in a room you are not reading already leaves a *mark*; if

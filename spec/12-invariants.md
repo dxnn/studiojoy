@@ -86,4 +86,10 @@ Tests enforce each of these.
   key against the studio's own index, the bytes always the studio's.
 - A chat has nothing on disk: no directory is created for it, every route that
   would reach one answers 409, and the games origin answers 404 for its slug
-  even if a directory with that name exists.
+  even if a directory with that name exists. ⚠️ The same holds for a gallery,
+  and both are asked as `hasTree` (`kind === 'game'`), never as
+  `kind !== 'chat'`, which read a gallery as a game the day it came.
+- A gallery's media is reachable only through a gallery that shows it: no
+  route takes a bare hash. No helper is ever in a gallery's room.
+- The media store is never changed and never deleted from by the studio, and
+  takes nothing whose first bytes are not one of its kinds (§4).

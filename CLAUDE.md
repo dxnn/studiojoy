@@ -5,8 +5,9 @@ between them, JOY. The directory and the npm package are still `gamestudio`
 — they are paths, not names.
 
 A private studio where a few trusted people and DeepSeek-backed agents build
-browser games together. A **project** is a chat thread and, unless it is a
-plain chat, a versioned working tree of files under `games/<slug>/`. Agents
+browser games together. A **project** is a chat thread and, if it is a game, a versioned
+working tree of files under `games/<slug>/`; a **gallery** holds media
+instead, and a plain chat holds nothing. Agents
 read the tree and edit it with tools; every edit is a git commit. Games are
 publicly playable on a second origin; the studio needs a login.
 
@@ -157,6 +158,9 @@ walk into, each paid for once already.
   (`server/alias.js`, spec/ §7): a player there is an id and an alias and
   nothing more, and no route there changes either, since any game's code
   could drive it with its player's cookie. The wire key is still `name`.
+- ⚠️ Only a game has a tree. Ask `hasTree` (server `routes/helpers.js`,
+  client `main.js`), never `kind !== 'chat'`: there are three kinds now, and
+  that test read a gallery as a game in some 50 places (spec/ §12).
 - Write-and-commit is serialised per project through `files/mutex.js`.
 - ⚠️ A save is written at once and committed later, as the project's **pending
   commit** (`files/pending.js`, spec/ §5). Anything that commits directly, or
@@ -576,6 +580,14 @@ specified:
   over the centre (spec/ §17). Driven at 1280 and 390 in the MCP browser —
   the paused-off-Play clock measured from inside the game, the shot taken
   from Speak — never on a finger.
+- **Galleries** (ideas/galleries.md, spec/ §3, §4, §6; 2026-10-27): a
+  project kind with no tree — pictures, movies and music in the **media
+  store** (`MEDIA_DIR`, by sha256, never deleted, backed up by `npm run
+  backup`), named, captioned, ordered, a hero, words and four colours — with
+  a game's authors, open flag, archiving and one humans-only room. Their own
+  sidebar tab. Steps 4–6 of the plan are still to come: the share link, the
+  studio collection moved into one, games linking to them. Driven in the MCP
+  browser at 1280 and 390; never on a finger, never a real movie.
 - Typing an `@` in the composer opens the menu of everybody it could reach,
   people over helpers, filtered by the server's own rule (§6). ⚠️ It reads its
   keys before the composer does, or Enter sends half a sentence.

@@ -72,11 +72,8 @@ see into and organise.
 
 1. Range in `serveFile`, and `.mp4`/`.m4v`/`.mov` in its types.
 2. The media store and its backup (`npm run backup` copies new media).
-3. The gallery kind: tab, uploads, items, design, authors, chat. ⚠️ The
-   upload route has to answer a 413 or 415 before the request is torn down:
-   `putMedia` throwing out of its `for await` destroys the source, which for
-   a request is the socket — `server/http/body.js` already meets this
-   (`destroy: false`).
+3. The gallery kind: tab, uploads, items, design, authors, chat. Built
+   2026-10-27 (spec/ §3, §6). A gallery starts closed and wears no lock.
 4. The share page on the games origin.
 5. `collection_art` into *The studio's collection*; the shelf reads galleries.
 6. Linked galleries, `Duplicate…` to a gallery, stored assets and

@@ -79,6 +79,12 @@ test('a chat project is one room and no row', () => {
   assert.deepEqual(idsOf(null), ['chat']);
 });
 
+// None of a game's: a gallery is not played, has no tree and no editors.
+test('a gallery is itself first, then its room', () => {
+  assert.deepEqual(idsOf({ kind: 'gallery', type: null }), ['gallery', 'chat']);
+  assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak']);
+});
+
 test('⚠️ every pill says what is behind it, because three of them do not', () => {
   // Smell is the game's public face and Taste is the tree: the words under the
   // pointer are the whole of the explanation, so an empty or circular `what`

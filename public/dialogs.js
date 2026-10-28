@@ -38,6 +38,7 @@ import { WORLD_FILE, discardWorld, saveWorld } from './world-form.js';
 import { LEVEL_FILE, discardLevel, saveLevel } from './level-form.js';
 import { renderShelfDialog, artCredit, asPng } from './story-guide.js';
 import { ACHIEVEMENTS_FILE } from './achievements-editor.js';
+import { reloadGallery } from './gallery.js';
 import { discardAchievements, saveAchievements } from './achievements-form.js';
 
 /* Render: dialogs -------------------------------------------------------- */
@@ -178,26 +179,36 @@ export function dialogFor(d) {
 
   // A new game is a name and nothing else: what it is, how it is held and
   // which template it starts from are Game Design's cards, asked in the game
-  // itself (game-design-form.js, spec/ §6). A chat is a name too.
+  // itself (game-design-form.js, spec/ §6). A chat is a name too, and so is a
+  // gallery.
   if (d.kind === 'new-project') {
-    const chat = d.chat === true;
-    const name = h('input', { placeholder: chat ? 'Silly ideas' : 'Space Racer' });
+    const kind = d.chat === true ? 'chat' : d.gallery === true ? 'gallery' : 'game';
+    const words = {
+      chat: {
+        title: 'New chat', placeholder: 'Silly ideas', go: 'Make it',
+        hint: 'A chat is just for talking — no files, no game. One room, and you can call helpers into it by name.',
+      },
+      gallery: {
+        title: 'New gallery', placeholder: 'My drawings', go: 'Make it',
+        hint: 'Pictures, movies and music, all in one place. It is yours until you add other people to it.',
+      },
+      game: {
+        title: 'New game', placeholder: 'Space Racer', go: 'Start designing',
+        hint: 'Next come a few questions about what the game is, before anything is built.',
+      },
+    }[kind];
+    const name = h('input', { placeholder: words.placeholder });
     const err = h('p', { class: 'error' });
-    return wrap(chat ? 'New chat' : 'New game',
+    return wrap(words.title,
       h('label', { text: 'What is it called?' }), name,
-      h('p', {
-        class: 'hint muted',
-        text: chat
-          ? 'A chat is just for talking — no files, no game. One room, and you can call helpers into it by name.'
-          : 'Next come a few questions about what the game is, before anything is built.',
-      }),
+      h('p', { class: 'hint muted', text: words.hint }),
       err,
       h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: chat ? 'Make it' : 'Start designing',
+        class: 'filled', text: words.go,
         onclick: async () => {
-          const body = chat
-            ? { name: name.value.trim(), kind: 'chat' }
-            : { name: name.value.trim(), kind: 'game', design: true };
+          const body = kind === 'game'
+            ? { name: name.value.trim(), kind, design: true }
+            : { name: name.value.trim(), kind };
           const res = await api('POST', '/api/projects', body);
           if (!res.ok) { err.textContent = res.body?.error ?? 'Could not make that.'; return; }
           close();
@@ -207,7 +218,7 @@ export function dialogFor(d) {
           // and a game opens on its type's first editor, which is the cards.
           // Under one hold, or arriving would leave two entries behind and
           // Back would land in the empty half of it.
-          const editor = editorsFor(res.body.type)[0]?.id ?? null;
+          const editor = kind === 'gallery' ? 'gallery' : editorsFor(res.body.type)[0]?.id ?? null;
           await urlAs('hold', () => openProject(res.body.slug, {
             view: { chat: res.body.chat?.id, mode: editor },
           }));
@@ -219,7 +230,7 @@ export function dialogFor(d) {
   if (d.kind === 'rename') {
     const name = h('input');
     name.value = S.project.name;
-    return wrap('Rename game',
+    return wrap(`Rename ${S.project.kind}`,
       h('label', { text: 'New name' }), name,
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'filled', text: 'Rename',
@@ -240,12 +251,14 @@ export function dialogFor(d) {
   // refusals here are for a game that changed under the menu. Coming back is
   // Unarchive in the same ···, which asks nothing (spec/ §11).
   if (d.kind === 'archive') {
-    const chat = S.project.kind === 'chat';
-    return wrap(chat ? 'Archive this chat?' : 'Archive this game?',
+    const { kind } = S.project;
+    return wrap(`Archive this ${kind}?`,
       h('p', {
-        text: chat
-          ? 'Nobody will be able to talk in it any more; what was said stays readable.'
-          : 'Nobody will be able to change it or talk in it any more. People can still play it at its address, and its scores stay.',
+        text: {
+          chat: 'Nobody will be able to talk in it any more; what was said stays readable.',
+          gallery: 'Nobody will be able to change it or talk in it any more. Everything in it stays where it is.',
+          game: 'Nobody will be able to change it or talk in it any more. People can still play it at its address, and its scores stay.',
+        }[kind],
       }),
       h('p', { class: 'hint muted', text: 'You can unarchive it again whenever you like — it is in the same ··· menu.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
@@ -348,7 +361,7 @@ export function dialogFor(d) {
   // drawing (ideas/studio-collection.md).
   if (d.kind === 'duplicate-file') {
     const picture = /\.png$/i.test(d.path);
-    const games = S.projects.filter((p) => p.kind !== 'chat' && p.slug !== S.slug && p.can_edit);
+    const games = S.projects.filter((p) => p.kind === 'game' && p.slug !== S.slug && p.can_edit);
 
     const where = h('select', {},
       h('option', { value: 'here', text: 'This game' }),
@@ -1472,6 +1485,22 @@ export function dialogFor(d) {
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Take it out',
         onclick: async () => { close(); await unshareArt(d.art); },
+      })));
+  }
+
+  // A gallery has no Recall, so this one says so (server/galleries.js).
+  if (d.kind === 'remove-item') {
+    return wrap(`Take ${d.item.name} out of the gallery?`,
+      h('p', { text: 'There is no Recall in a gallery to bring it back from — you would have to add it again.' }),
+      h('div', { class: 'actions' }, cancel, h('button', {
+        class: 'danger', text: 'Take it out',
+        onclick: async () => {
+          close();
+          if (S.galleryOpen === d.item.id) S.galleryOpen = null;
+          const res = await api('DELETE', `/api/projects/${S.slug}/items/${d.item.id}`);
+          if (!res.ok) say(res.body?.error ?? 'Could not take it out.', true);
+          await reloadGallery();
+        },
       })));
   }
 

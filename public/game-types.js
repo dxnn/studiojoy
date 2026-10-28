@@ -208,6 +208,13 @@ const PLAY_MODE = {
   id: 'play', label: 'Play', what: 'The game, running — pause it, slow it down, let the robot play',
 };
 
+// A gallery (gallery.js) is itself first, then the room its people talk in.
+// Plainly named, like Play: the senses on trial are a game's.
+const GALLERY_MODE = {
+  id: 'gallery', label: 'Gallery', what: 'Everything in it, and how it looks',
+};
+const GALLERY_CHAT_MODE = { ...CHAT_MODE, what: 'Talk with the people making this gallery' };
+
 // The row of modes over a project's centre pane. A chat project is one room
 // and has only the chat; a game has the chat, its type's editors, then Pics,
 // Hear, Controls, Code, Versions, Share and, last, Play — the game itself,
@@ -218,7 +225,7 @@ const PLAY_MODE = {
 // it writes the file — and no Play, having no game yet.
 export const modesFor = (project) => (!project || project.kind === 'chat'
   ? [CHAT_MODE]
-  : [
+  : project.kind === 'gallery' ? [GALLERY_MODE, GALLERY_CHAT_MODE] : [
     CHAT_MODE, ...editorsFor(project.type),
     PICS_MODE, HEAR_MODE, project.type === 'design' ? null : CONTROLS_MODE,
     CODE_MODE, VERSIONS_MODE, SHARE_MODE, project.type === 'design' ? null : PLAY_MODE,

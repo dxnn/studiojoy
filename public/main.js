@@ -33,6 +33,7 @@ import {
 } from './drawing.js';
 import { renderFilesTab } from './files-tab.js';
 import { renderPicsMode, renderHearMode } from './pics-hear.js';
+import { renderGalleryMode, wearLook } from './gallery.js';
 import {
   loadHistory, loadDiff, historyNeedsLoad, keepDiffInView,
 } from './history.js';
@@ -213,15 +214,19 @@ export const S = {
   // The wardrobe (wardrobe.js), while it is the centre pane — no game open —
   // or null: {drawing, data}.
   wardrobe: null,
+  // A gallery's thing open full width (gallery.js), by id, and whether How
+  // it looks is open over its cards.
+  galleryOpen: null,
+  galleryDesign: false,
   autoscroll: true,
   narrowPane: 'chat',
   sidebar: prefs.get('sidebar', 'open') !== 'closed',
-  // Which of the sidebar's three lists is showing — games, chats or crew (the
-  // people and the helpers, in that order). Three stacked sections fought each
-  // other for the height of the pane; one list at a time, with tabs over it,
-  // is the same things and one decision. Remembered per browser, because it
-  // is a place you work from rather than a step in a task.
-  sideTab: ['games', 'chats', 'crew'].includes(prefs.get('side-tab', 'games'))
+  // Which of the sidebar's four lists is showing — games, chats, galleries or
+  // crew (the people and the helpers, in that order). Stacked sections fought
+  // each other for the height of the pane; one list at a time, with tabs over
+  // it, is the same things and one decision. Remembered per browser, because
+  // it is a place you work from rather than a step in a task.
+  sideTab: ['games', 'chats', 'galleries', 'crew'].includes(prefs.get('side-tab', 'games'))
     ? prefs.get('side-tab', 'games')
     : 'games',
   // What is typed in the sidebar's search box: a filter over the list on
@@ -362,10 +367,16 @@ function keepOpenFileInView() {
 }
 
 export const isChat = () => S.project?.kind === 'chat';
+// The sidebar's list each kind of project is in (sidebar.js).
+export const TAB_OF = { game: 'games', chat: 'chats', gallery: 'galleries' };
+// Whether the open project has a working tree: a game does, a chat and a
+// gallery do not. Ask this rather than !isChat(), which reads a gallery as a
+// game (server/routes/helpers.js has its twin).
+export const hasTree = () => S.project?.kind === 'game';
 // The preview is a game's, under Play. A chat has no game, and a game in Game
 // Design has none yet: a blank page saying to ask a helper who is not there
 // would only mislead.
-const hasPreview = () => Boolean(S.project) && !isChat() && S.project.type !== 'design';
+const hasPreview = () => hasTree() && S.project.type !== 'design';
 
 // Whether this game is yours to change: you are one of its authors, or it is
 // open to the whole studio. Archived is the other half of the same question —
@@ -549,7 +560,8 @@ export async function loadShare() {
 // `keepalive` is for the tab closing, where a plain fetch is cancelled.
 export function commitNow(slug = S.slug, { keepalive = false } = {}) {
   // An archived game owes nothing — archiving landed it — and refuses the ask.
-  if (!slug || S.project?.archived) return Promise.resolve();
+  // Nor does a chat or a gallery, which has no tree to commit (a 409).
+  if (!slug || S.project?.archived || !hasTree()) return Promise.resolve();
   return send(`/api/projects/${slug}/commit`, { method: 'POST', keepalive })
     .catch(() => { /* the idle timer lands it if this did not */ });
 }
@@ -737,7 +749,7 @@ async function applyView({
   // all — a game opened from the sidebar — and leaves the reader where the
   // story was loaded, parked edits and their place included.
   if (scene !== undefined) editorShowing()?.applyView?.(scene);
-  if (isChat()) return;
+  if (!hasTree()) return;
   const path = file ?? null;
   if (want === 'versions') {
     if (historyNeedsLoad(path)) await loadHistory(path);
@@ -926,7 +938,7 @@ export async function openProject(slug, { view = null } = {}) {
   // are two lists and each remembers its own place — clicking Chats after an
   // afternoon in a game should land in the conversation you left, not in the
   // game you are already looking at. Keyed by the tab's own id.
-  prefs.set(res.body.kind === 'chat' ? 'last-chats' : 'last-games', slug);
+  prefs.set(`last-${TAB_OF[res.body.kind]}`, slug);
   S.chats = res.body.chats ?? [];
   S.chat = res.body.chat ?? null;
   if (S.chat) prefs.set(`chat-${slug}`, S.chat.id);
@@ -936,10 +948,13 @@ export async function openProject(slug, { view = null } = {}) {
   // game that does not. Settled before the first paint, so the address written
   // then is the one that stays rather than one entry on the way to it.
   const remembered = prefs.get(`mode-${slug}`, null);
+  // A gallery opens on itself, the way a game with an editor opens on it.
+  const first = res.body.kind === 'gallery' ? 'gallery' : editorsFor(res.body.type)[0]?.id;
   const mode = view?.mode ?? (view?.chat !== null && view?.chat !== undefined
     ? 'chat'
-    : (remembered ?? editorsFor(res.body.type)[0]?.id ?? 'chat'));
+    : (remembered ?? first ?? 'chat'));
   S.mode = modeOf(mode) ?? 'chat';
+  S.galleryOpen = null;
   S.files = res.body.files;
   S.errors = res.body.errors ?? [];
   S.pinned = new Set();
@@ -964,6 +979,9 @@ export async function openProject(slug, { view = null } = {}) {
   // so its marks wait for the pill to be pressed.
   if (S.mode === 'chat') readChat();
   S.palette = null;
+  // The last project's colours off too: a game puts its own back from
+  // config/look.js below, a gallery from its row, and a chat wears none.
+  S.look = {};
   // Off with the last game's dressing before the first paint, like the
   // palette: this game's own arrives with its colours below.
   setReservedImages({ chat: null, hero: null });
@@ -981,7 +999,9 @@ export async function openProject(slug, { view = null } = {}) {
   // The game's own four colours come out of config/look.js in the same
   // breath: the studio wears them from the first paint, not from whenever a
   // picture is opened.
-  if (!isChat()) {
+  // A gallery's colours came with it.
+  if (S.project.kind === 'gallery') wearLook();
+  if (hasTree()) {
     await loadScores();
     if (!S.achievements || S.achievements.grown) await loadAchievements();
     await loadPalette();
@@ -1259,6 +1279,7 @@ export function renderModeBody() {
   if (S.mode === 'code') return renderFilesTab();
   if (S.mode === 'versions') return renderVersionsTab();
   if (S.mode === 'share') return renderShareMode();
+  if (S.mode === 'gallery') return renderGalleryMode();
   return null;
 }
 

@@ -187,7 +187,7 @@ the builder's by construction (§8).
 | `id` | INTEGER PK | |
 | `slug` | TEXT UNIQUE NOT NULL | `[a-z0-9-]{1,40}`; the directory name under `GAMES_DIR` **and** the public URL path |
 | `name` | TEXT NOT NULL | ≤ 200 chars |
-| `kind` | TEXT NOT NULL DEFAULT 'game' | `game` or `chat` |
+| `kind` | TEXT NOT NULL DEFAULT 'game' | `game`, `chat` or `gallery`. ⚠️ Only a game has a tree: ask `hasTree`, never `kind !== 'chat'` |
 | `type` | TEXT | the game's **type**, a template's key (`visual-novel`, `quiz`, `arcade`, `adventure`, `racing`): which *editors* the centre pane offers and how helpers are briefed (§6, §8). Null is a free-form game |
 | `archived` | INTEGER NOT NULL DEFAULT 0 | a game's alone: read through `isArchived`, false for every chat whatever this says (§11) |
 | `published` | INTEGER NOT NULL DEFAULT 0 | listed in the public catalog at `/` on the games origin |
@@ -887,8 +887,30 @@ own, and taking the row out reaches back into nothing.
 
 One row per file in the **media store** (§4, `server/media.js`): the bytes are
 on disk, the row says which kind they are without opening them. Putting the
-same bytes in again changes nothing. Nothing refers to a row yet — galleries
-will (ideas/galleries.md).
+same bytes in again changes nothing. A gallery's items refer to it.
+
+### `galleries` and `gallery_items`
+
+A **gallery** is a project with `kind = 'gallery'` (`server/galleries.js`,
+ideas/galleries.md): authors, `open_edit`, the originator, archiving and one
+humans-only room (`Humans only`, `bots = 0`) are a project's, so it is
+invited into the way a game is. It has no tree — every route marked `files`
+answers 409 and the games origin does not serve its slug — and no helper is
+ever let in. It starts closed (`open_edit = 0`), unlike a game: somebody's
+pictures are theirs until they say otherwise.
+
+`galleries`, one row per gallery: `project_id` PK; `blurb` (≤ 2,000, newlines
+kept); `look`, JSON of the four colours a game's `config/look.js` names
+(`primary`, `accent`, `highlight`, `deep`, each `#rrggbb`; `{}` wears the
+studio's); `hero_item`, the picture at the top or null.
+
+`gallery_items`, one row per thing shown: `id`, `project_id`, `hash` → `media`,
+`name` (≤ 60), `caption` (≤ 500), `position`, `added_by` → users, `created_at`.
+Who added it is resolved, as a message's author is, since it says who put it
+there and not who made it. ⚠️ Taking one out is a real delete — no Versions —
+and leaves the media, which the store never deletes. At most 500 a gallery;
+1 GB a person, summed over the items they added, so the same bytes added
+twice count twice.
 
 ### `studio_state`
 
