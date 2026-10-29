@@ -13,7 +13,7 @@ import {
 import { isSound, startSound, saveSound } from './sound-editor.js';
 import { isQuizPath } from './quiz-editor.js';
 import { isControlsPath, CONTROLS_FILE } from './controls-editor.js';
-import { dirOf, closedDirs } from './files-tab.js';
+import { revealPath } from './files-tab.js';
 import { dropArtIndex } from './story-guide.js';
 
 /* Files ---------------------------------------------------------------------- */
@@ -145,8 +145,7 @@ export async function openFile(path) {
 
   // A file opened from a link or a chip may sit in a folded folder; the row
   // showing is what says the editor is about this file, so unfold it.
-  const top = dirOf(path);
-  if (top) closedDirs().delete(top);
+  revealPath(path);
 
   // Colours changed in the editor ride along with whatever leaves it, so
   // switching files saves them instead of dropping them.

@@ -297,11 +297,11 @@ export function renderTrackEditor() {
   if (st.grown) {
     return note(
       h('p', { text: grownLine(st, TRACK_FILE, 'track') }),
-      h('p', {}, h('button', { class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(TRACK_FILE) })),
+      h('p', {}, h('button', { class: 'link', text: 'Open it under Files', onclick: () => chooseFile(TRACK_FILE) })),
     );
   }
   if (S.open?.path === TRACK_FILE) {
-    return note(h('p', { text: `${TRACK_FILE} is open as text under Taste. Close it there to come back to the track.` }));
+    return note(h('p', { text: `${TRACK_FILE} is open as text under Files. Close it there to come back to the track.` }));
   }
 
   const { model } = st;
@@ -429,7 +429,7 @@ export function renderTrackEditor() {
     h('span', { class: 'hint muted', id: 'track-status', text: st.dirty ? 'Not saved yet' : 'Saved' }),
     h('div', { class: 'spacer' }),
     h('button', {
-      class: 'link', text: 'Show the text', title: `Open ${TRACK_FILE} as text under Taste`,
+      class: 'link', text: 'Show the text', title: `Open ${TRACK_FILE} as text under Files`,
       onclick: async () => {
         if (st.dirty && !(await saveTrack())) return;
         await chooseFile(TRACK_FILE);

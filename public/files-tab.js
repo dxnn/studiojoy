@@ -103,17 +103,51 @@ function svgPreview(area) {
 
 /* The file list ------------------------------------------------------------ */
 
-// Which top-level folders are folded shut, per game, for this session. Not a
-// view: a fold is how you read a long list, not somewhere a link can send you.
-const closedDirsBySlug = new Map();
+// Which folders are open, by their whole path, per game, for this session —
+// every one shut until it is opened, at any depth (since 2026-10-29: open by
+// default, `studio/` and a game's art pushed its own code off the screen).
+// Not a view: a fold is how you read a long list, not somewhere a link can
+// send you.
+const openDirsBySlug = new Map();
 
-export function closedDirs() {
-  let set = closedDirsBySlug.get(S.slug);
-  if (!set) { set = new Set(); closedDirsBySlug.set(S.slug, set); }
+export function openDirs() {
+  let set = openDirsBySlug.get(S.slug);
+  if (!set) { set = new Set(); openDirsBySlug.set(S.slug, set); }
   return set;
 }
 
-export const dirOf = (p) => (p.includes('/') ? p.slice(0, p.indexOf('/')) : null);
+// A file opened from a link or a chip may sit in folders that are shut; the
+// row showing is what says the editor is about this file, so every folder
+// on the way to it opens.
+export function revealPath(path) {
+  const parts = path.split('/').slice(0, -1);
+  parts.forEach((_, i) => openDirs().add(parts.slice(0, i + 1).join('/')));
+}
+
+// The flat listing as a tree: each folder its folders and its files, and
+// what is in it all the way down, counted for its row. Exported for
+// test/file-tree.test.js.
+export function treeOf(files) {
+  const root = { dirs: new Map(), files: [] };
+  for (const f of files) {
+    let node = root;
+    for (const part of f.path.split('/').slice(0, -1)) {
+      if (!node.dirs.has(part)) {
+        node.dirs.set(part, {
+          path: node.path ? `${node.path}/${part}` : part, dirs: new Map(), files: [], count: 0, bytes: 0,
+        });
+      }
+      node = node.dirs.get(part);
+      node.count += 1;
+      node.bytes += f.size;
+    }
+    node.files.push(f);
+  }
+  return root;
+}
+
+const byName = (a, b) => a.localeCompare(b);
+const baseName = (p) => p.slice(p.lastIndexOf('/') + 1);
 
 // A dot per row, coloured by what the file is for: the page the game starts
 // at, the code, the library it may not change. Everything else — art, sounds,
@@ -129,8 +163,9 @@ function fileDot(f) {
 }
 
 export function renderFilesTab() {
-  const fileRow = (f, top) => h('div', {
-    class: `file${top ? ' inset' : ''}${S.open?.path === f.path ? ' open' : ''}${f.unreachable ? ' unreachable' : ''}${f.library ? ' library' : ''}`,
+  const fileRow = (f, depth) => h('div', {
+    class: `file${S.open?.path === f.path ? ' open' : ''}${f.unreachable ? ' unreachable' : ''}${f.library ? ' library' : ''}`,
+    style: depth ? `--depth:${depth}` : null,
     // The whole row opens the file, not just the name on it. The row is what
     // lights up under the pointer, and the size, the gap and the padding used
     // to be lit and dead at the same time. An unreachable row does neither.
@@ -161,48 +196,44 @@ export function renderFilesTab() {
   }),
   fileDot(f),
   // No handler of its own — the click reaches the row. Still a button so the
-  // row can be got at by keyboard. Inside a folder the row shows the rest of
-  // the path — the folder's own row already says the front of it.
-  h('button', { class: 'fname', text: top ? f.path.slice(top.length + 1) : f.path, disabled: f.unreachable }),
+  // row can be got at by keyboard. Only the file's own name: the folder rows
+  // above it already say the rest of the path.
+  h('button', { class: 'fname', text: baseName(f.path), disabled: f.unreachable }),
   h('span', { class: 'fsize', text: sizeText(f.size) }),
   f.unreachable ? null : fileMore(f.path));
 
-  // The list is sorted by path, so a folder's files are already contiguous:
-  // one header row where each top-level folder starts, and its files hidden
-  // while it is folded shut. One level, on purpose — the studio asks helpers
-  // for small flat trees, and js/lib/x.js under a js/ header still says lib/.
-  const closed = closedDirs();
+  // Folders first, then files, each in alphabetical order, at every depth;
+  // a folder's row opens and shuts it, and says what is in it all the way
+  // down. Every folder starts shut.
+  const open = openDirs();
   const rows = [];
-  let group = null;
-  for (const f of S.files) {
-    const top = dirOf(f.path);
-    if (top !== group) {
-      group = top;
-      if (top !== null) {
-        const inside = S.files.filter((x) => dirOf(x.path) === top);
-        const bytes = inside.reduce((n, x) => n + x.size, 0);
-        const shut = closed.has(top);
-        rows.push(h('div', {
-          class: 'file dir',
-          onclick: () => {
-            if (shut) closed.delete(top);
-            else closed.add(top);
-            render();
-          },
+  const walk = (node, depth) => {
+    for (const [name, dir] of [...node.dirs].sort(([a], [b]) => byName(a, b))) {
+      const shut = !open.has(dir.path);
+      rows.push(h('div', {
+        class: 'file dir',
+        style: depth ? `--depth:${depth}` : null,
+        onclick: () => {
+          if (shut) open.add(dir.path);
+          else open.delete(dir.path);
+          render();
         },
-        // Square and amber against the files' round dots, which is the whole
-        // difference between a folder row and a file row at a glance.
-        h('span', { class: 'fdot' }),
-        h('button', { class: 'fname', text: `${shut ? '▸' : '▾'} ${top}/` }),
-        h('span', {
-          class: 'fsize',
-          text: `${inside.length} file${inside.length === 1 ? '' : 's'} · ${sizeText(bytes)}`,
-        })));
-      }
+      },
+      // Square and amber against the files' round dots, which is the whole
+      // difference between a folder row and a file row at a glance.
+      h('span', { class: 'fdot' }),
+      h('button', { class: 'fname', text: `${shut ? '▸' : '▾'} ${name}/` }),
+      h('span', {
+        class: 'fsize',
+        text: `${dir.count} file${dir.count === 1 ? '' : 's'} · ${sizeText(dir.bytes)}`,
+      })));
+      if (!shut) walk(dir, depth + 1);
     }
-    if (top !== null && closed.has(top)) continue;
-    rows.push(fileRow(f, top));
-  }
+    for (const f of [...node.files].sort((a, b) => byName(baseName(a.path), baseName(b.path)))) {
+      rows.push(fileRow(f, depth));
+    }
+  };
+  walk(treeOf(S.files), 0);
 
   // With a file open the list shrinks to about five rows and the editor takes
   // everything else; with nothing open the list fills the pane. On a phone

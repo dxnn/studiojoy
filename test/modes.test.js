@@ -15,13 +15,13 @@ const game = (type = null) => ({ kind: 'game', type });
 const idsOf = (project) => modesFor(project).map((m) => m.id);
 const labelsOf = (project) => modesFor(project).map((m) => m.label);
 
-// …and then Share and Play, plainly named: Share was Smell until 2026-10-29,
-// and Play is the game itself, which was the rail beside every other mode
-// until 2026-10-05 (spec/ §6).
-test('the pills are the senses, in the row order the code has always had, then Share and Play', () => {
+// …with Files, Share and Play plainly named: Files was Taste and Share was
+// Smell until 2026-10-29, and Play is the game itself, which was the rail
+// beside every other mode until 2026-10-05 (spec/ §6).
+test('the pills are the senses and three plain words, in the row order the code has always had', () => {
   assert.deepEqual(
     labelsOf(game()),
-    ['Speak', 'See', 'Hear', 'Touch', 'Taste', 'Recall', 'Share', 'Play'],
+    ['Speak', 'See', 'Hear', 'Touch', 'Files', 'Recall', 'Share', 'Play'],
   );
 });
 
@@ -86,8 +86,8 @@ test('a gallery is itself first, then its room', () => {
   assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak', 'Share']);
 });
 
-test('⚠️ every pill says what is behind it, because two of them do not', () => {
-  // Recall is the versions and Taste is the tree: the words under the
+test('⚠️ every pill says what is behind it, because the senses do not', () => {
+  // Recall is the versions and Touch is the controls: the words under the
   // pointer are the whole of the explanation, so an empty or circular `what`
   // leaves a button nobody can read.
   for (const mode of [...modesFor(game('visual-novel')), ...modesFor(game('quiz'))]) {

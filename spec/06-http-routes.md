@@ -863,17 +863,17 @@ named between them with its `what` under it — Play among them, with no
 button of its own.
 
 ⚠️ **The pills are named for the senses; nothing else is.** They read
-**Speak**, **See**, **Hear**, **Touch**, **Taste**, **Recall**, then
-**Share**, in that same order — while every id, route, event and paragraph
-below keeps `chat`, `pics`, `hear`, `controls`, `code`, `versions`, and so
-does the preamble (§8). The same split the studio already keeps between
-*author* and editor, and `agent` and helper, decided 2026-09-04 and **on
-trial**: it is there to be tried on the people who use the studio, and a word
-on a pill is the cheap half to change. Share was **Smell** until 2026-10-29,
-when that half of the trial ended — Share is the code's word and the pill's.
-Two of the rest are only a tooltip away from meaning nothing — Recall is the
-versions and Taste is the tree — so `what` on each mode is load-bearing rather
-than decoration. ⚠️ And one price the other two splits do not pay: the
+**Speak**, **See**, **Hear**, **Touch**, **Files**, **Recall**, **Share**, in
+that same order — while every id, route, event and paragraph below keeps
+`chat`, `pics`, `hear`, `controls`, `code`, `versions`, `share`, and so does
+the preamble (§8). The same split the studio already keeps between *author*
+and editor, and `agent` and helper, decided 2026-09-04 and **on trial**: it
+is there to be tried on the people who use the studio, and a word on a pill
+is the cheap half to change. Two halves of it ended on 2026-10-29: Share was
+**Smell** and is the code's word as well as the pill's, and Files was
+**Taste** — still `code` underneath. Recall is only a tooltip away from
+meaning nothing, so `what` on each mode is load-bearing rather than
+decoration. ⚠️ And one price the other two splits do not pay: the
 preamble names `Controls` by the old word, so a helper can still tell somebody
 to "change it in Controls" while the pill in front of them says Touch. One
 string in `orchestrator.js` ends that when the names stay. Which is showing is the centre's one piece of state
@@ -889,8 +889,12 @@ own horizontal scroller, so chats and helpers give way to each other rather
 than one pushing the other off the end) — over the thread and composer. An
 **editor** is a surface a *game type* brings, one mode each
 (`public/game-types.js` maps `projects.type` to its editors — the whole
-registry), taking the whole pane like the chat does. Code is the file list
-with the open file's editor under it, as the rail's Files tab was; Versions
+registry), taking the whole pane like the chat does. Code — the **Files**
+pill — is the file list with the open file's editor under it: folders first,
+then files, each alphabetical (ignoring case) at every depth, each folder a
+step further in, every folder shut until it is opened, and the folders on
+the way to a file opened from elsewhere opened for it (`files-tab.js`, since
+2026-10-29); Versions
 is every past version of the game — `git log`, one row a commit, each
 opening its diff — its own mode now, no longer folded into Share; Share is
 one page — the game's address and games-list status, then the achievements

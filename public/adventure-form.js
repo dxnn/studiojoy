@@ -558,7 +558,7 @@ function pictureCard(q) {
     artShelf(isItem ? 'sprite' : 'background', (a, blob) => putPicture(q, blob, artCredit(a, q.path))),
     h('div', { class: 'row wrap guide-acts' },
       h('button', {
-        class: 'filled tiny', text: 'Draw it', title: 'A blank picture, opened under Taste to draw on',
+        class: 'filled tiny', text: 'Draw it', title: 'A blank picture, opened under Files to draw on',
         onclick: async () => {
           if (q.scene) { const s = sceneOf(q.scene); if (s && s.picture !== q.path) { s.picture = q.path; touched(); } }
           if (await createPictureAt(q.path, width, height)) render();
@@ -668,12 +668,12 @@ export function renderAdventureEditor() {
     return note(
       h('p', { text: grownLine(st, ADVENTURE_FILE, 'adventure') }),
       h('p', {}, h('button', {
-        class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(ADVENTURE_FILE),
+        class: 'link', text: 'Open it under Files', onclick: () => chooseFile(ADVENTURE_FILE),
       })),
     );
   }
   if (S.open?.path === ADVENTURE_FILE) {
-    return note(h('p', { text: `${ADVENTURE_FILE} is open as text under Taste. Close it there to come back to the adventure.` }));
+    return note(h('p', { text: `${ADVENTURE_FILE} is open as text under Files. Close it there to come back to the adventure.` }));
   }
 
   const { model: m } = st;
@@ -873,7 +873,7 @@ export function renderAdventureEditor() {
   if (st.title && st.words) {
     spotsBox.append(fields, h('p', { class: 'hint muted problem' },
       `The End, the buttons and how to play are in ${WORDS_FILE} — `,
-      h('button', { class: 'link tiny', text: 'open it under Taste', onclick: () => chooseFile(WORDS_FILE) }), '.'));
+      h('button', { class: 'link tiny', text: 'open it under Files', onclick: () => chooseFile(WORDS_FILE) }), '.'));
   } else if (st.item) {
     spotsBox.append(fields, h('p', { class: 'hint muted problem', text: 'It is picked up wherever a spot says so.' }));
   } else if (scene) {
@@ -886,7 +886,7 @@ export function renderAdventureEditor() {
     h('span', { class: 'hint muted', id: 'adventure-status', text: st.dirty ? 'Saving…' : 'Saved' }),
     h('div', { class: 'spacer' }),
     h('button', {
-      class: 'link', text: 'Show the text', title: `Open ${ADVENTURE_FILE} as text under Taste`,
+      class: 'link', text: 'Show the text', title: `Open ${ADVENTURE_FILE} as text under Files`,
       onclick: async () => {
         if (st.dirty && !(await saveAdventure())) return;
         await chooseFile(ADVENTURE_FILE);

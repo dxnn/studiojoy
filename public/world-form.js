@@ -209,11 +209,11 @@ export function renderWorldEditor() {
   if (st.grown) {
     return note(
       h('p', { text: grownLine(st, WORLD_FILE, 'world') }),
-      h('p', {}, h('button', { class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(WORLD_FILE) })),
+      h('p', {}, h('button', { class: 'link', text: 'Open it under Files', onclick: () => chooseFile(WORLD_FILE) })),
     );
   }
   if (S.open?.path === WORLD_FILE) {
-    return note(h('p', { text: `${WORLD_FILE} is open as text under Taste. Close it there to come back to the world.` }));
+    return note(h('p', { text: `${WORLD_FILE} is open as text under Files. Close it there to come back to the world.` }));
   }
 
   const { model } = st;
@@ -309,7 +309,7 @@ export function renderWorldEditor() {
     h('span', { class: 'hint muted', id: 'world-status', text: st.dirty ? 'Not saved yet' : 'Saved' }),
     h('div', { class: 'spacer' }),
     h('button', {
-      class: 'link', text: 'Show the text', title: `Open ${WORLD_FILE} as text under Taste`,
+      class: 'link', text: 'Show the text', title: `Open ${WORLD_FILE} as text under Files`,
       onclick: async () => {
         if (st.dirty && !(await saveWorld())) return;
         await chooseFile(WORLD_FILE);

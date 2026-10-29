@@ -49,7 +49,7 @@ API key and decide how much a day it may spend.
 
 ## A look around
 
-The pills over a game — Speak, See, Hear, Touch, Taste, Recall, Share — pick
+The pills over a game — Speak, See, Hear, Touch, Files, Recall, Share — pick
 what you are working on.
 
 <p align="center">
@@ -68,7 +68,7 @@ what you are working on.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/controls.jpg" alt="Control schemes to choose from, and the keys and buttons for each action"><br><sub><b>Touch</b> — how it's played: keys, a controller, or buttons drawn on a phone</sub></td>
-    <td width="50%"><img src="docs/screenshots/config.jpg" alt="A game's settings file shown as a form of numbers with explanations"><br><sub><b>Taste</b> — the files, with a game's settings as a form to tune by hand</sub></td>
+    <td width="50%"><img src="docs/screenshots/config.jpg" alt="A game's settings file shown as a form of numbers with explanations"><br><sub><b>Files</b> — the files, with a game's settings as a form to tune by hand</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/versions.jpg" alt="A list of versions, each with who made it, when, and a link to its changes"><br><sub><b>Recall</b> — every change is a version you can look at or bring back</sub></td>

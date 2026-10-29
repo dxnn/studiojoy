@@ -28,6 +28,8 @@
   gap: 9px;
   margin: 1px 4px;
   padding: 5.5px 9px;
+  /* A step to the right for each folder it is inside (files-tab.js). */
+  padding-left: calc(9px + var(--depth, 0) * 21px);
   border-radius: 7px;
   cursor: pointer;
 }
@@ -56,9 +58,8 @@
 .file.open { background: oklch(0.98 0.01 300 / 0.08); }
 .file.open .fname { color: #fff; font-weight: 700; }
 /* A folder's own row: lights up like a file row because it, too, opens on a
-   click. Its files sit a step to the right. */
+   click. What is inside it sits a step to the right (--depth, above). */
 .file.dir .fname { color: var(--muted); font-weight: 700; }
-.file.inset { padding-left: 30px; }
 .file.unreachable { cursor: default; }
 .file.unreachable .fname { color: var(--muted); text-decoration: line-through; cursor: default; }
 /* Every row carries a dot: round for a file, square for a folder. The colour
