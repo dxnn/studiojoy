@@ -9,6 +9,7 @@ import {
   S, render, api, send, say, frozen, more, sizeText, problem,
 } from './main.js';
 import { LOOK_ROLES } from './drawing.js';
+import { startPhoto, stopPhoto, renderPhoto } from './photo-editor.js';
 
 // Mirrors CAPS in server/media.js, so a movie too big is refused before it
 // has been sent rather than after.
@@ -57,6 +58,8 @@ export async function reloadGallery() {
   S.project.gallery = res.body.gallery;
   wearLook();
   if (S.galleryOpen && !items().some((i) => i.id === S.galleryOpen)) S.galleryOpen = null;
+  // Somebody took out the picture being edited.
+  if (S.photo && !items().some((i) => i.id === S.photo.item.id)) stopPhoto();
   render();
 }
 
@@ -152,6 +155,14 @@ function itemMore(item) {
       onPick: () => changeGallery({ hero_item: item.id }),
     },
     hero && { text: 'Take it off the top', onPick: () => changeGallery({ hero_item: null }) },
+    item.kind === 'image' && S.photo?.item.id !== item.id && {
+      text: 'Edit the picture', title: 'Turn it, flip it, crop it, make it lighter',
+      onPick: () => { S.galleryOpen = item.id; return startPhoto(item); },
+    },
+    item.edited && {
+      text: 'Put the original back', title: 'Every edit undone: the picture as it was added',
+      onPick: () => change(`items/${item.id}/original`, 'POST'),
+    },
     at > 0 && { text: 'Move earlier', onPick: move(-1) },
     at < list.length - 1 && { text: 'Move later', onPick: move(1) },
     {
@@ -203,12 +214,15 @@ function openItem(item) {
     h('div', { class: 'pad row' },
       h('button', {
         class: 'icon', text: '✕', title: 'Back to the gallery', 'aria-label': 'Back to the gallery',
-        onclick: () => { S.galleryOpen = null; render(); },
+        onclick: () => { S.galleryOpen = null; stopPhoto(); render(); },
       }),
       h('div', { class: 'spacer' }),
-      h('span', { class: 'whisper', text: `added by ${item.by} · ${sizeText(item.size)}` }),
+      h('span', { class: 'whisper', text: `added by ${item.by} · ${sizeText(item.size)}${item.edited ? ' · edited' : ''}` }),
       itemMore(item)),
-    h('div', { class: `gallery-big ${item.kind}` }, media(item, { big: true })),
+    // Edited in place of where it is shown, one at a time.
+    S.photo?.item.id === item.id
+      ? renderPhoto()
+      : h('div', { class: `gallery-big ${item.kind}` }, media(item, { big: true })),
     h('div', { class: 'pad gallery-fields' }, itemWords(item)));
 }
 

@@ -907,8 +907,10 @@ kept); `look`, JSON of the four colours a game's `config/look.js` names
 studio's); `hero_item`, the picture at the top or null.
 
 `gallery_items`, one row per thing shown: `id`, `project_id`, `hash` → `media`,
-`name` (≤ 60), `caption` (≤ 500), `position`, `added_by` → users, `created_at`.
-Who added it is resolved, as a message's author is, since it says who put it
+`name` (≤ 60), `caption` (≤ 500), `position`, `added_by` → users, `created_at`,
+and `original_hash` → `media`: a picture's bytes before its first edit in the
+*photo editor*, null until then and again once *Put the original back* has
+been pressed — every edit makes new bytes, and `hash` moves to them. Who added it is resolved, as a message's author is, since it says who put it
 there and not who made it. ⚠️ Taking one out is a real delete — no Versions —
 and leaves the media, which the store never deletes. At most 500 a gallery;
 1 GB a person, summed over the items they added, so the same bytes added

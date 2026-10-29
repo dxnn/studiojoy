@@ -1025,6 +1025,7 @@ export async function openProject(slug, { view = null } = {}) {
     : (remembered ?? first ?? 'chat'));
   S.mode = modeOf(mode) ?? 'chat';
   S.galleryOpen = null;
+  S.photo = null;
   S.files = res.body.files;
   S.errors = res.body.errors ?? [];
   S.pinned = new Set();

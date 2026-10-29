@@ -8,6 +8,7 @@ import { serveFile } from '../http/static.js';
 import { putMedia, mediaPath } from '../media.js';
 import {
   assertRoom, addItem, nameFrom, requireItem, changeItem, removeItem, changeGallery, mediaIn,
+  editItem, restoreItem,
 } from '../galleries.js';
 import { requireProject } from './helpers.js';
 
@@ -59,6 +60,36 @@ export function galleryRoutes(r) {
     const project = requireGallery(ctx, { write: true });
     const item = requireItem(ctx.db, project, ctx.params.id);
     const updated = changeItem(ctx.db, project, item, await readJson(ctx.req));
+    changed(ctx, project);
+    json(ctx.res, 200, updated);
+  });
+
+  // A picture edited in the studio: the new bytes as the body, under the
+  // upload's content-type lock and for the upload's reason.
+  r.put('/api/projects/:slug/items/:id/media', async (ctx) => {
+    const user = requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    const item = requireItem(ctx.db, project, ctx.params.id);
+    const declared = (ctx.req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+    if (declared !== 'application/octet-stream') {
+      throw new HttpError(415, 'expected content-type: application/octet-stream');
+    }
+    let media;
+    try {
+      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }));
+    } catch (err) {
+      ctx.req.pause();
+      throw err;
+    }
+    const updated = editItem(ctx.db, project, user, item, media);
+    changed(ctx, project);
+    json(ctx.res, 200, updated);
+  });
+
+  r.post('/api/projects/:slug/items/:id/original', (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    const updated = restoreItem(ctx.db, project, requireItem(ctx.db, project, ctx.params.id));
     changed(ctx, project);
     json(ctx.res, 200, updated);
   });

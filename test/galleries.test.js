@@ -223,3 +223,38 @@ test('a person past their share of the store is told so', async () => {
     await app.close();
   }
 });
+
+test('a picture is edited into new bytes and its original can be put back', async () => {
+  const app = await setup();
+  try {
+    await signIn(app);
+    await gallery(app);
+    const up = await upload(app.client, 'pics', PNG, 'Cat.png');
+    assert.equal(up.body.edited, false);
+    const put = (bytes, id = up.body.id, type = 'application/octet-stream') => app.client.json(
+      'PUT', `/api/projects/pics/items/${id}/media`, { rawBody: bytes, headers: { 'content-type': type } },
+    );
+    const edited = Buffer.concat([PNG, Buffer.alloc(8, 9)]);
+
+    assert.equal((await put(edited, up.body.id, 'image/png')).status, 415, 'the upload\'s content-type lock');
+    const first = await put(edited);
+    assert.equal(first.status, 200);
+    assert.notEqual(first.body.hash, up.body.hash);
+    assert.equal(first.body.edited, true);
+    assert.equal(first.body.name, 'Cat');
+    // A second edit keeps the first bytes as the original, not the first edit.
+    assert.equal((await put(Buffer.concat([PNG, Buffer.alloc(8, 7)]))).status, 200);
+    assert.equal((await put(MP3)).status, 415, 'an edit stays a picture');
+
+    const back = await app.client.json('POST', `/api/projects/pics/items/${up.body.id}/original`);
+    assert.equal(back.status, 200);
+    assert.equal(back.body.hash, up.body.hash);
+    assert.equal(back.body.edited, false);
+    assert.equal((await app.client.json('POST', `/api/projects/pics/items/${up.body.id}/original`)).status, 409);
+
+    const song = await upload(app.client, 'pics', MP3, 'song.mp3');
+    assert.equal((await put(PNG, song.body.id)).status, 409, 'only a picture is edited');
+  } finally {
+    await app.close();
+  }
+});

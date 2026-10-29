@@ -48,6 +48,7 @@ const itemPublic = (slug, row) => ({
   by: row.by_name,
   created_at: row.created_at,
   src: `/api/projects/${slug}/media/${row.hash}`,
+  edited: row.original_hash !== null,
 });
 
 export function galleryPublic(db, project) {
@@ -127,6 +128,29 @@ export function changeItem(db, project, item, body) {
     ? item.caption
     : words(body.caption, 'caption', MAX_CAPTION, { lines: true });
   db.prepare('UPDATE gallery_items SET name = ?, caption = ? WHERE id = ?').run(name, caption, item.id);
+  return oneItem(db, project, item.id);
+}
+
+// A picture edited in the studio (public/photo-editor.js): the thing shows
+// the new bytes, and the first bytes it ever showed are kept beside it. Only
+// a picture, and only for a picture — a movie or a song is not edited here.
+// Counted against the quota as what it shows now, the way every thing is.
+export function editItem(db, project, user, item, media) {
+  if (item.kind !== 'image') throw new HttpError(409, 'only a picture can be edited');
+  if (kindOf(media.mime) !== 'image') throw new HttpError(415, 'an edited picture has to be a picture');
+  if (usedBy(db, user.id) - item.size + media.size > QUOTA_BYTES) {
+    throw new HttpError(409, 'you have put 1 GB into galleries already — take something out first');
+  }
+  db.prepare('UPDATE gallery_items SET original_hash = COALESCE(original_hash, hash), hash = ? WHERE id = ?')
+    .run(media.hash, item.id);
+  return oneItem(db, project, item.id);
+}
+
+// Every edit undone at once: the bytes it was added with, which the store
+// never let go of (server/media.js).
+export function restoreItem(db, project, item) {
+  if (!item.edited) throw new HttpError(409, 'that has not been edited');
+  db.prepare('UPDATE gallery_items SET hash = original_hash, original_hash = NULL WHERE id = ?').run(item.id);
   return oneItem(db, project, item.id);
 }
 

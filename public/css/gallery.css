@@ -33,3 +33,36 @@
 .gallery-big.audio audio { width: 100%; max-width: 520px; }
 .gallery-fields { display: flex; flex-direction: column; gap: 8px; }
 .gallery-fields textarea { width: 100%; }
+
+/* The picture editor (photo-editor.js): the picture as big as fits, the crop
+   box over it with the rest dimmed, a handle at each corner. The frame is the
+   picture's own size, so the box's percentages are the picture's. */
+.photo-stage { display: flex; justify-content: center; padding: 0 16px; }
+.photo-frame {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  max-width: 100%;
+  line-height: 0;
+  background: var(--checker) 0 0 / 16px 16px;
+}
+.photo-canvas { display: block; max-width: 100%; max-height: 64vh; }
+.photo-crop {
+  position: absolute;
+  box-shadow: 0 0 0 9999px oklch(0 0 0 / 0.55);
+  outline: 2px solid var(--accent);
+  cursor: move;
+}
+.photo-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.photo-handle.nw { left: 0; top: 0; cursor: nwse-resize; }
+.photo-handle.ne { right: 0; top: 0; cursor: nesw-resize; }
+.photo-handle.sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.photo-handle.se { right: 0; bottom: 0; cursor: nwse-resize; }
+.photo-slider { display: flex; align-items: center; gap: 8px; font-size: 13px; }

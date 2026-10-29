@@ -577,6 +577,10 @@ export function openDb(dbPath) {
   // four colours it wears — a gallery's two, for a person (server/people.js).
   addColumnIfMissing(db, 'users', 'about', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(db, 'users', 'look', "TEXT NOT NULL DEFAULT '{}'");
+  // A gallery picture's bytes before its first edit — cropped, turned, made
+  // brighter — so *Put the original back* has somewhere to go back to. Null
+  // until it is edited, and again once it is put back (server/galleries.js).
+  addColumnIfMissing(db, 'gallery_items', 'original_hash', 'TEXT REFERENCES media');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
   // On, any account in the studio may change this project; off, only its
