@@ -34,6 +34,25 @@ test('leaving a mode closes its file, and unsaved text asks first', async () => 
   assert.equal(S.open.path, 'js/game.js');
 });
 
+test('Speak pressed reads the room, on the pill and in the sidebar', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(url); return new Response('{}'); };
+  const row = { slug: 'pics', kind: 'gallery', unread: true, mentions: 0 };
+  Object.assign(S, {
+    slug: 'pics', mode: 'gallery', open: null, projects: [row],
+    chats: [{ id: 7, unread: true, mentions: 0 }], chat: { id: 7 },
+    project: {
+      kind: 'gallery', type: null, agents: [], messages: [], unread: true, mentions: 0, gallery: { items: [] },
+    },
+  });
+  await openMode('chat');
+  assert.equal(S.chats[0].unread, false);
+  assert.equal(row.unread, false, 'the sidebar\'s dot');
+  assert.ok(seen.includes('/api/projects/pics/chats/7/seen'));
+});
+
 test('the pill you are on goes back to how its mode opens', async () => {
   inGame(null, { mode: 'code', open: { path: 'js/game.js', dirty: false } });
   await openMode('code');

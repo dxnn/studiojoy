@@ -658,6 +658,11 @@ export async function openMode(id) {
   if (S.open) return closeOpenFile(() => openMode(id));
   await urlAs('hold', async () => {
     showMode(id);
+    // Speak pressed is the chat opened: what was waiting in it has been seen.
+    // Without this its mark — on the pill and on the sidebar's row — came
+    // back every time another mode was up, in a gallery most of all, which
+    // opens on itself rather than on its room.
+    if (S.mode === 'chat') readChat();
     if (S.mode === 'share') await loadShare();
     if (S.mode === 'versions' && historyNeedsLoad(null)) await loadHistory(null);
     // Questions is the quiz file: arriving opens it.
@@ -791,6 +796,8 @@ async function applyView({
   if (want === 'chat') {
     const wanted = chat === null || chat === undefined ? S.chats[0]?.id : Number(chat);
     if (wanted && wanted !== S.chat?.id) await openChat(wanted);
+    // Back to the chat is opening it too (openMode).
+    else if (S.mode !== 'chat') readChat();
   }
   showMode(want);
   // The scene the address names, else the first: a missing ?scene= is the
