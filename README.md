@@ -49,7 +49,7 @@ API key and decide how much a day it may spend.
 
 ## A look around
 
-The pills over a game — Speak, See, Hear, Touch, Taste, Recall, Smell — pick
+The pills over a game — Speak, See, Hear, Touch, Taste, Recall, Share — pick
 what you are working on.
 
 <p align="center">
@@ -64,7 +64,7 @@ what you are working on.
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/sounds.jpg" alt="The sound maker: presets over a column of sliders"><br><sub><b>Hear</b> — sound effects from sliders, starting from presets like Laser and Jump</sub></td>
-    <td width="50%"><img src="docs/screenshots/achievements.jpg" alt="A list of achievements, each with the rule that earns it and how many players have it"><br><sub><b>Smell</b> — achievements, each with the rule that earns it</sub></td>
+    <td width="50%"><img src="docs/screenshots/achievements.jpg" alt="A list of achievements, each with the rule that earns it and how many players have it"><br><sub><b>Share</b> — achievements, each with the rule that earns it</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/controls.jpg" alt="Control schemes to choose from, and the keys and buttons for each action"><br><sub><b>Touch</b> — how it's played: keys, a controller, or buttons drawn on a phone</sub></td>

@@ -15,12 +15,13 @@ const game = (type = null) => ({ kind: 'game', type });
 const idsOf = (project) => modesFor(project).map((m) => m.id);
 const labelsOf = (project) => modesFor(project).map((m) => m.label);
 
-// …and then Play, last and plainly named: the game itself, which was the rail
-// beside every other mode until 2026-10-05 (spec/ §6).
-test('the pills are the senses, in the row order the code has always had, then Play', () => {
+// …and then Share and Play, plainly named: Share was Smell until 2026-10-29,
+// and Play is the game itself, which was the rail beside every other mode
+// until 2026-10-05 (spec/ §6).
+test('the pills are the senses, in the row order the code has always had, then Share and Play', () => {
   assert.deepEqual(
     labelsOf(game()),
-    ['Speak', 'See', 'Hear', 'Touch', 'Taste', 'Recall', 'Smell', 'Play'],
+    ['Speak', 'See', 'Hear', 'Touch', 'Taste', 'Recall', 'Share', 'Play'],
   );
 });
 
@@ -85,8 +86,8 @@ test('a gallery is itself first, then its room', () => {
   assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak']);
 });
 
-test('⚠️ every pill says what is behind it, because three of them do not', () => {
-  // Smell is the game's public face and Taste is the tree: the words under the
+test('⚠️ every pill says what is behind it, because two of them do not', () => {
+  // Recall is the versions and Taste is the tree: the words under the
   // pointer are the whole of the explanation, so an empty or circular `what`
   // leaves a button nobody can read.
   for (const mode of [...modesFor(game('visual-novel')), ...modesFor(game('quiz'))]) {

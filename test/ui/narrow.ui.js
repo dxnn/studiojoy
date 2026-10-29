@@ -16,7 +16,7 @@ import { signIn } from '../helpers.js';
 import { openStudio, pageFor } from './browser.js';
 
 // Every mode the centre can show, by id (public/game-types.js). The labels
-// are Speak/See/Hear/Touch/Taste/Recall/Smell and on trial; the ids are the
+// are Speak/See/Hear/Touch/Taste/Recall, on trial, then Share; the ids are the
 // code's and hold still, which is why a test uses them.
 const EVERY_GAME = ['chat', 'pics', 'hear', 'controls', 'code', 'versions', 'share'];
 

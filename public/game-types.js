@@ -11,9 +11,11 @@
 // public face. `modesFor` is the row over the centre, in order.
 //
 // ⚠️ The **buttons are named for the senses** — Speak, See, Hear, Touch,
-// Taste, Recall, Smell — and the code is not: every id, every comment and
-// every route says chat, pics, hear, controls, code, versions and share, and
-// so does the preamble a helper reads. Same split the studio already keeps
+// Taste, Recall — and the code is not: every id, every comment and every
+// route says chat, pics, hear, controls, code and versions, and so does the
+// preamble a helper reads. Share and Play are plainly named, the same word on
+// the pill and in the code: Share was Smell until 2026-10-29, when that
+// half of the trial ended. Same split the studio already keeps
 // between *helper* and `agent` (CLAUDE.md), and deliberate: it is here to be
 // tried on the people who use the studio, and a word on a pill is the cheap
 // half to change. ⚠️ Which means a helper will still say "open Controls" to
@@ -190,8 +192,8 @@ export const allEditors = () => Object.values(GAME_TYPES).flatMap((t) => t.edito
 // null type, or one the studio has no entry for — brings none.
 export const editorsFor = (type) => GAME_TYPES[type]?.editors ?? [];
 
-// ⚠️ `what` is doing more work than a tooltip usually does: Smell, Taste and
-// Recall say nothing about what is behind them, so the words under the pointer
+// ⚠️ `what` is doing more work than a tooltip usually does: Taste and Recall
+// say nothing about what is behind them, so the words under the pointer
 // are the whole of the explanation. Keep them saying what the surface holds.
 const CHAT_MODE = { id: 'chat', label: 'Speak', what: 'Talk with the people and helpers in this game' };
 const PICS_MODE = { id: 'pics', label: 'See', what: 'Every picture in the game, by what it is' };
@@ -204,10 +206,10 @@ const VERSIONS_MODE = {
   id: 'versions', label: 'Recall', what: 'Every past version of this game, and a way back to one',
 };
 const SHARE_MODE = {
-  id: 'share', label: 'Smell', what: 'The link people play it on, the scoreboard and the achievements',
+  id: 'share', label: 'Share', what: 'The link people play it on, the scoreboard and the achievements',
 };
 // Plainly Play: no sense was left that meant it (spec.md §6), and the
-// senses are on trial anyway.
+// senses are on trial anyway. Share went the same way.
 const PLAY_MODE = {
   id: 'play', label: 'Play', what: 'The game, running — pause it, slow it down, let the robot play',
 };

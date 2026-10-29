@@ -861,19 +861,20 @@ named between them with its `what` under it — Play among them, with no
 button of its own.
 
 ⚠️ **The pills are named for the senses; nothing else is.** They read
-**Speak**, **See**, **Hear**, **Touch**, **Taste**, **Recall**, **Smell**,
-in that same order — while every id, route, event and paragraph below keeps
-`chat`, `pics`, `hear`, `controls`, `code`, `versions`, `share`, and so does
-the preamble (§8). The same split the studio already keeps between *author*
-and editor, and `agent` and helper, decided 2026-09-04 and **on trial**: it is
-there to be tried on the people who use the studio, and a word on a pill is
-the cheap half to change. Two of the seven are only a tooltip away from
-meaning nothing — Smell is the game's public face and Taste is the tree — so
-`what` on each mode is load-bearing rather than decoration. ⚠️ And one price
-the other two splits do not pay: the preamble names two surfaces by the old
-words, `Controls` and `Share`, so a helper can still tell somebody to "change
-it in Controls" while the pill in front of them says Touch. Two strings in
-`orchestrator.js` end that when the names stay. Which is showing is the centre's one piece of state
+**Speak**, **See**, **Hear**, **Touch**, **Taste**, **Recall**, then
+**Share**, in that same order — while every id, route, event and paragraph
+below keeps `chat`, `pics`, `hear`, `controls`, `code`, `versions`, and so
+does the preamble (§8). The same split the studio already keeps between
+*author* and editor, and `agent` and helper, decided 2026-09-04 and **on
+trial**: it is there to be tried on the people who use the studio, and a word
+on a pill is the cheap half to change. Share was **Smell** until 2026-10-29,
+when that half of the trial ended — Share is the code's word and the pill's.
+Two of the rest are only a tooltip away from meaning nothing — Recall is the
+versions and Taste is the tree — so `what` on each mode is load-bearing rather
+than decoration. ⚠️ And one price the other two splits do not pay: the
+preamble names `Controls` by the old word, so a helper can still tell somebody
+to "change it in Controls" while the pill in front of them says Touch. One
+string in `orchestrator.js` ends that when the names stay. Which is showing is the centre's one piece of state
 (`S.mode`), in the address as `?mode=`, remembered per game; a game opens on
 what the address says, else what the browser remembers, else its type's
 first editor, else Chat. **Play** is the eighth, and plainly named — no sense

@@ -311,7 +311,7 @@ export function renderWardrobe() {
     yourPage(st),
     h('p', {
       class: 'hint muted',
-      text: 'Joy comes from earning achievements in published games — your own too. Chips are yours to put on your own games’ achievements, under Smell: each chip is one joy for everybody who earns it. Ten more chips come every Monday, and your stash holds 50.',
+      text: 'Joy comes from earning achievements in published games — your own too. Chips are yours to put on your own games’ achievements, under Share: each chip is one joy for everybody who earns it. Ten more chips come every Monday, and your stash holds 50.',
     }),
     h('section', { class: 'wardrobe-you' },
       avatarFigure(data.wearing, { size: 'big' }),

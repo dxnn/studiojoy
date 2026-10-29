@@ -229,10 +229,10 @@ walk into, each paid for once already.
   `orchestrator.test.js` asserts each name — a capability an agent is not told
   about may as well not exist. It names them by the **code's** words, which
   since 2026-09-04 are no longer the words on the pills: the buttons read
-  Speak, See, Hear, Touch, Taste, Recall, Smell (spec/ §6, on trial). The two
-  the preamble says out loud are `Controls` and `Share`, so a helper can point
-  somebody at a button that is not there. Deliberate, and two strings from
-  being over.
+  Speak, See, Hear, Touch, Taste, Recall (spec/ §6, on trial), then Share —
+  the code's word, since 2026-10-29. The one the preamble says out loud that
+  is not on a pill is `Controls`, so a helper can point somebody at a button
+  that is not there. Deliberate, and one string from being over.
 - ⚠️ The quiz, story and achievements editors are shape-locked: a stray extra
   key on an answer, a scene or a rule costs somebody their editor. The
   preamble says so, and the shape modules are shared rather than restated.
@@ -343,8 +343,9 @@ every technical affordance is present (file tree, versions, diffs, reasoning
 traces, thinking levels), but user-facing strings are plain language and
 destructive actions confirm first. The UI says **helper** where the code says
 **agent**, **editor** where the code says `author`, and **Speak/See/Hear/
-Touch/Taste/Recall/Smell** where the code says `chat`/`pics`/`hear`/
-`controls`/`code`/`versions`/`share` — see GLOSSARY.md, and don't let either
+Touch/Taste/Recall** where the code says `chat`/`pics`/`hear`/
+`controls`/`code`/`versions` (Share and Play are the same word on both
+sides) — see GLOSSARY.md, and don't let either
 side's words leak across. Anything a person reads takes the interface's word;
 every id, comment, route and spec paragraph takes the code's.
 
@@ -576,7 +577,7 @@ specified:
   ideas/calm-shell.md). A picture opens on one click, wherever it is pressed;
   the preview's `···` holds the shape to try the game in, and *Try* opens
   Play. ⚠️ The pills are named for the senses — Speak, See, Hear, Touch,
-  Taste, Recall, Smell, then plain Play — and nothing under them is (spec/
+  Taste, Recall, then plain Share and Play — and nothing under them is (spec/
   §6). On a phone the bar and the pills are the **phone header**: the game's
   name and `···` on one row, and the **view changer**, ‹ mode ›, holding still
   over the centre (spec/ §17). Driven at 1280 and 390 in the MCP browser —
@@ -601,13 +602,12 @@ specified:
 Open questions:
 
 - **The modes' names are on trial.** The pills read Speak, See, Hear, Touch,
-  Taste, Recall, Smell since 2026-09-04; the code and the prompt did not move
-  (spec/ §6). What settles it is what the people here do with them — whether
-  Smell and Taste are learned or asked about every time. Ending the trial one
-  way is a revert of one commit; ending it the other way is two strings in
-  `orchestrator.js` and, if it is worth it, reordering the row into sense
-  order (it is Speak See Hear Touch Taste Recall Smell today, because the
-  labels moved and the row did not).
+  Taste, Recall since 2026-09-04; the code and the prompt did not move
+  (spec/ §6). Smell ended first: it is Share again since 2026-10-29. What
+  settles the rest is what the people here do with them — whether Taste and
+  Recall are learned or asked about every time. Ending the trial the other
+  way is one string in `orchestrator.js` (`Controls`) and, if it is worth
+  it, reordering the row into sense order.
 - **A transient info panel** sliding in from the right, for a selected thing,
   may come back one day — but it does not translate to a phone, which is why
   the rail went (2026-10-05). On a wide screen the chat and the game are a tab
