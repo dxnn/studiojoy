@@ -22,11 +22,46 @@
 .gallery-design textarea { width: 100%; }
 .gallery-colour { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 
+/* A thing's line on its card: what it says under it, cut to two lines. */
+.gallery-card .ccap {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text);
+}
+
 .gallery-open { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
-.gallery-big { display: flex; justify-content: center; padding: 0 16px; }
+/* The open thing with ‹ and › in its margins, over the picture's edges
+   rather than beside it, so a phone loses no width to them. */
+.gallery-view { position: relative; padding: 0 16px; }
+.gallery-step {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: oklch(0 0 0 / 0.5);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  padding: 0;
+}
+.gallery-step:hover:not(:disabled) { background: oklch(0 0 0 / 0.7); color: #fff; }
+/* A song is a short bar, not a picture: the steps sit beside it, not on it. */
+.gallery-view.audio { padding: 24px 76px; }
+.gallery-step.prev { left: 22px; }
+.gallery-step.next { right: 22px; }
+.gallery-title { margin: 0; }
+.gallery-big { display: flex; justify-content: center; }
 .gallery-big img, .gallery-big video {
   max-width: 100%;
-  max-height: 70vh;
+  /* As big as leaves its name and a line of its words on screen under it:
+     the bar, the pills and the row over it are about 230px. */
+  max-height: max(240px, calc(100dvh - 330px));
   border-radius: var(--radius-lg);
   background: var(--checker) 0 0 / 16px 16px;
 }

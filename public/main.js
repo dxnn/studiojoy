@@ -223,6 +223,8 @@ export const S = {
   // (photo-editor.js), or null.
   galleryOpen: null,
   galleryDesign: false,
+  // Whether the open thing's name and words are fields rather than words.
+  galleryWords: false,
   photo: null,
   autoscroll: true,
   narrowPane: 'chat',
@@ -691,6 +693,7 @@ async function homeMode() {
   if (S.open && !['quiz', 'controls'].includes(S.mode)) await closeOpenFile();
   S.galleryOpen = null;
   S.galleryDesign = false;
+  S.galleryWords = false;
   S.photo = null;
   S.controlsVerb = null;
   S.controlsKey = null;
@@ -1026,6 +1029,7 @@ export async function openProject(slug, { view = null } = {}) {
     : (remembered ?? first ?? 'chat'));
   S.mode = modeOf(mode) ?? 'chat';
   S.galleryOpen = null;
+  S.galleryWords = false;
   S.photo = null;
   S.files = res.body.files;
   S.errors = res.body.errors ?? [];

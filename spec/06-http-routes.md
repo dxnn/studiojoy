@@ -66,7 +66,8 @@ chips beside it and what they are under it; what you say about yourself,
 and *How your page looks* — four colours, as a gallery has — which the page
 wears; then wear and take off what you own, your published games, and gear
 in the order it is yours: made, bought, to buy. Reached from your face and
-name in the sidebar's foot and from your own crew row. Everybody else's crew
+name in the sidebar's foot — which turns the list to the Crew too, your own
+row lit — and from your own crew row. Everybody else's crew
 row opens their **person page** at `/people/<id>` (`public/person.js`),
 *‹name›’s page*: their words, in their colours, their avatar, joy and chips,
 the games they have published as links out to the games site, and the gear
@@ -591,14 +592,21 @@ whatever it holds, so `+ New chat` is never a click away.
 **A gallery** (`public/gallery.js`, ideas/galleries.md, 2026-10-27) is
 grouped under Galleries as a game is under Games — yours, open, everyone
 else's, archived — and opens on its own mode, **Gallery**, beside **Speak**,
-its one humans-only room. The mode is its things as cards; one opens the
-whole width, itself then its name and caption (fields saved on leaving, or
-plain words for somebody who may not change it), ✕ the way back. *Add
+its one humans-only room, and **Share**, its *share link*. The mode is its
+things as cards, each with the first two lines of its caption; a press
+anywhere on one opens it as big as leaves its words on screen, then its name
+and the whole caption, with ‹ and › over its margins to the one before and
+after — round from the last to the first — and the arrow keys doing the
+same. ✕ in the corner or Escape goes back to the cards, as does the Gallery
+pill pressed again. Its name and caption are words until *Change its name
+and words* in its `···` turns them into fields, saved as they are left, with
+Done to put the words back (since 2026-10-29). *Add
 pictures, movies or music* goes straight to the device's picker, one request
 a file, each saying where it has got to. *How it looks* opens the words and
 the four colours in place and closes from the same button; the studio wears
 the colours while the gallery is open, as a game's. A thing's `···` holds
-*Put it at the top*, *Move earlier*, *Move later* and *Take it out…*, which
+*Put it at the top*, *Change its name and words*, *Edit the picture*, *Put
+the original back*, *Move earlier*, *Move later* and *Take it out…*, which
 confirms because nothing brings it back. A gallery starts closed — its
 maker's — and wears no lock, since that is no news; its `···` holds Editors
 and Archive and nothing about being played. Driven in the MCP browser at

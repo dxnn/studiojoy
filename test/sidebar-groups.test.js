@@ -6,7 +6,9 @@
 // group the game that changed last comes first.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { install, all, withClass, hasClass, pressable } from './dom-stand-in.js';
+import {
+  install, all, withClass, hasClass, pressable, press,
+} from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` and the stored rail width on the
 // way in — and a real store, because what is remembered is half of this.
@@ -139,8 +141,9 @@ test('a group lists its published games first, each half newest first', () => {
 });
 
 // Your face and your name at the foot are one button: both light up, and a
-// press on either opens your settings.
-test('your avatar and your name are one button to your settings', () => {
+// press on either opens your wardrobe and turns the list to the Crew, where
+// your own row is lit.
+test('your avatar and your name are one button to your wardrobe, in the Crew', async () => {
   store.clear();
   const tree = open();
   const [who] = withClass(tree, 'who');
@@ -149,6 +152,20 @@ test('your avatar and your name are one button to your settings', () => {
   assert.ok(pressable(button));
   assert.equal(withClass(button, 'avatar')[0].textContent, 'D', 'the initial, until a head is worn');
   assert.equal(withClass(button, 'name-text')[0].textContent, 'Dann');
+
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { headers: { 'content-type': 'application/json' } });
+  try {
+    await press(button);
+  } finally {
+    globalThis.fetch = real;
+  }
+  assert.equal(S.sideTab, 'crew');
+  assert.ok(S.wardrobe, 'the wardrobe is open');
+  S.people = [{ id: 1, display_name: 'Dann', avatar: {} }, { id: 2, display_name: 'Robin', avatar: {} }];
+  const rows = withClass(renderSidebar(), 'srow');
+  assert.deepEqual(rows.filter((r) => hasClass(r, 'sel')).map((r) => withClass(r, 'hname')[0].children.at(-1).textContent), ['Dann']);
+  S.wardrobe = null;
 });
 
 // The line under a game of yours says who spoke last: You, as the thread says

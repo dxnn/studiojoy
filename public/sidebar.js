@@ -120,11 +120,16 @@ export function renderSidebar() {
     h('div', { class: 'who' },
       // Your wardrobe — your page, your alias, your joy and chips — behind
       // your face and your name, one button, so both light up and either
-      // opens it. ⚠️ Returned: it opens a place.
+      // opens it; and the list over it turns to the Crew, your own row lit,
+      // so where you are is where you are in it. ⚠️ Returned: it opens a place.
       h('button', {
         class: 'name',
         title: `Your wardrobe. Scoreboards call you ${S.me.alias}.`,
-        onclick: () => openWardrobe(),
+        onclick: () => {
+          S.sideTab = 'crew';
+          prefs.set('side-tab', 'crew');
+          return openWardrobe();
+        },
       },
       // Your avatar's head once it wears one, or hair; until then, your initial.
       S.me.avatar?.head || S.me.avatar?.hair
