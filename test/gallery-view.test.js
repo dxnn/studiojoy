@@ -1,6 +1,7 @@
-// A gallery's things, looked at (public/gallery.js): a card opens its thing
-// as big as the pane allows, with its name and all of what it says under it;
-// ‹ and › step to the one before and after, round from the end to the start;
+// A gallery's things, opened (public/gallery.js): a card opens its thing as
+// big as the pane allows, with its name and all of what it says under it —
+// as words for somebody who may only look, and for somebody who may change
+// it, straight into changing it: fields, and a picture in the photo editor.
 // Escape or ✕ goes back to the cards, where what it says is cut to two lines.
 
 import { test } from 'node:test';
@@ -9,48 +10,59 @@ import { install, withClass, press, textOf } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
+// The photo editor waits for its picture to decode; this one always does.
+globalThis.Image = class { decode() { return Promise.resolve(); } };
 
 const { S } = await import('../public/main.js');
 const { renderGalleryMode } = await import('../public/gallery.js');
 
-const thing = (id, caption = '') => ({
-  id, kind: 'image', name: `Thing ${id}`, caption, size: 10, by: 'Dann', src: `/x/${id}`,
+const thing = (id, caption = '', kind = 'image') => ({
+  id, kind, name: `Thing ${id}`, caption, size: 10, by: 'Dann', src: `/x/${id}`,
 });
 
-function inGallery() {
+function inGallery({ mine }) {
   Object.assign(S, {
-    slug: 'pics', mode: 'gallery', galleryOpen: null, galleryWords: false, galleryDesign: false,
+    slug: 'pics', mode: 'gallery', galleryOpen: null, galleryDesign: false,
     photo: null, dialog: null, menu: null,
     project: {
-      kind: 'gallery', archived: false, mine: true, open_edit: false, agents: [], messages: [],
+      kind: 'gallery', archived: false, mine, can_edit: mine, open_edit: false, agents: [], messages: [],
       gallery: {
         blurb: '', look: {}, hero_item: null, share_token: null,
-        items: [thing(1, 'A long day at the beach, with the red flag up.'), thing(2), thing(3)],
+        items: [thing(1, 'A long day at the beach, with the red flag up.'), thing(2, '', 'audio'), thing(3)],
       },
     },
   });
 }
 
-test('a card opens its thing, with its name and all of its words', () => {
-  inGallery();
-  const tree = renderGalleryMode();
-  const cards = withClass(tree, 'gallery-card');
+test('somebody who may only look opens a card to its name and all of its words', () => {
+  inGallery({ mine: false });
+  const cards = withClass(renderGalleryMode(), 'gallery-card');
   assert.equal(withClass(cards[0], 'ccap')[0].textContent, 'A long day at the beach, with the red flag up.');
   press(cards[0]);
   assert.equal(S.galleryOpen, 1);
+  assert.equal(S.photo, null, 'no editor for a reader');
   const open = renderGalleryMode();
   assert.equal(withClass(open, 'gallery-title')[0].textContent, 'Thing 1');
   assert.match(textOf(open), /red flag up/);
+  assert.equal(withClass(open, 'prev').length, 0, 'no ‹ and › any more');
 });
 
-test('‹ and › go round from one end to the other, and ✕ goes back', () => {
-  inGallery();
-  S.galleryOpen = 1;
-  press(withClass(renderGalleryMode(), 'prev')[0]);
-  assert.equal(S.galleryOpen, 3, 'before the first is the last');
-  press(withClass(renderGalleryMode(), 'next')[0]);
-  assert.equal(S.galleryOpen, 1, 'after the last is the first');
-  const close = withClass(renderGalleryMode(), 'icon').find((b) => b.textContent === '✕');
+test('an editor opens a picture straight into changing it, and ✕ goes back', async () => {
+  inGallery({ mine: true });
+  await press(withClass(renderGalleryMode(), 'gallery-card')[0]);
+  assert.equal(S.galleryOpen, 1);
+  assert.equal(S.photo?.item.id, 1, 'the photo editor is open on it');
+  S.photo = null; // the stand-in has no canvas to draw it on
+  const open = renderGalleryMode();
+  assert.equal(withClass(open, 'gallery-fields')[0].children[0].tag, 'input', 'its name is a field');
+  const close = withClass(open, 'icon').find((b) => b.textContent === '✕');
   press(close);
   assert.equal(S.galleryOpen, null);
+});
+
+test('an editor opens a song to its fields and no photo editor', async () => {
+  inGallery({ mine: true });
+  await press(withClass(renderGalleryMode(), 'gallery-card')[1]);
+  assert.equal(S.galleryOpen, 2);
+  assert.equal(S.photo, null);
 });

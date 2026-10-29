@@ -33,11 +33,17 @@ export async function startPhoto(item) {
     say('The studio could not read this picture.', true);
     return;
   }
+  // `img` is what is being edited — the picture, or a canvas once it has
+  // been cropped — and `source` the picture, for Start again.
   S.photo = {
-    item, img, turns: 0, flipX: false, flipY: false, crop: FULL(), light: 100, punch: 100, node: null,
+    item, img, source: img, turns: 0, flipX: false, flipY: false, crop: FULL(), light: 100, punch: 100, node: null,
   };
   render();
 }
+
+// A picture's own size, or a canvas's.
+const sizeOf = (img) => [img.naturalWidth || img.width, img.naturalHeight || img.height];
+const whole = (crop) => crop.w === 1 && crop.h === 1;
 
 export function stopPhoto() {
   S.photo = null;
@@ -47,7 +53,7 @@ export function stopPhoto() {
 // Flipped on the screen's axes, after the turn, so Flip always mirrors what
 // you are looking at.
 function drawn(p, scale) {
-  const { naturalWidth: iw, naturalHeight: ih } = p.img;
+  const [iw, ih] = sizeOf(p.img);
   const [w, hgt] = (p.turns % 2 ? [ih, iw] : [iw, ih]).map((n) => Math.max(1, Math.round(n * scale)));
   const c = document.createElement('canvas');
   c.width = w;
@@ -72,15 +78,21 @@ function tone(ctx, w, hgt, light, punch) {
   ctx.putImageData(data, 0, 0);
 }
 
+// The part of a canvas inside the box, at full size.
+function cut(full, crop) {
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(crop.w * full.width));
+  out.height = Math.max(1, Math.round(crop.h * full.height));
+  out.getContext('2d').drawImage(full, Math.round(crop.x * full.width), Math.round(crop.y * full.height),
+    out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+
+// What is on the screen, and nothing else: a box not yet cropped is left out.
 async function save() {
   const p = S.photo;
-  const full = drawn(p, 1);
-  const out = document.createElement('canvas');
-  out.width = Math.max(1, Math.round(p.crop.w * full.width));
-  out.height = Math.max(1, Math.round(p.crop.h * full.height));
+  const out = drawn(p, 1);
   const ctx = out.getContext('2d');
-  ctx.drawImage(full, Math.round(p.crop.x * full.width), Math.round(p.crop.y * full.height),
-    out.width, out.height, 0, 0, out.width, out.height);
   if (p.light !== 100 || p.punch !== 100) tone(ctx, out.width, out.height, p.light / 100, p.punch / 100);
   // A photo stays a JPEG; anything else comes out a PNG, which every browser
   // can write.
@@ -107,10 +119,23 @@ export function renderPhoto() {
   const box = h('div', { class: 'photo-crop' },
     ...['nw', 'ne', 'sw', 'se'].map((c) => h('span', { class: `photo-handle ${c}`, 'data-corner': c })));
   const frame = h('div', { class: 'photo-frame', onpointerdown: (e) => drag(e) }, canvas, box);
+  // Cuts the picture down to the box there and then, so what Save writes is
+  // what is on the screen. Only while there is a box to cut to.
+  const cropButton = h('button', {
+    text: 'Crop', title: 'Keep only what is in the box',
+    onclick: () => {
+      p.img = cut(drawn(p, 1), p.crop);
+      Object.assign(p, {
+        turns: 0, flipX: false, flipY: false, crop: FULL(),
+      });
+      redraw();
+    },
+  });
 
-  // The canvas only when the picture turns or flips; the rest is cheap.
+  // The canvas only when the picture turns, flips or is cropped; the rest is
+  // cheap.
   const redraw = () => {
-    const { naturalWidth: iw, naturalHeight: ih } = p.img;
+    const [iw, ih] = sizeOf(p.img);
     const src = drawn(p, Math.min(1, PREVIEW / Math.max(iw, ih)));
     canvas.width = src.width;
     canvas.height = src.height;
@@ -125,6 +150,7 @@ export function renderPhoto() {
       width: `${p.crop.w * 100}%`,
       height: `${p.crop.h * 100}%`,
     });
+    cropButton.hidden = whole(p.crop);
   };
 
   // A corner drags that corner, inside the box moves it, and anywhere else
@@ -135,8 +161,7 @@ export function renderPhoto() {
     const at = (ev) => [clamp((ev.clientX - r.left) / r.width), clamp((ev.clientY - r.top) / r.height)];
     const [x0, y0] = at(e);
     const start = { ...p.crop };
-    const whole = start.w === 1 && start.h === 1;
-    const inside = !whole && x0 > start.x && x0 < start.x + start.w && y0 > start.y && y0 < start.y + start.h;
+    const inside = !whole(start) && x0 > start.x && x0 < start.x + start.w && y0 > start.y && y0 < start.y + start.h;
     const how = e.target.dataset?.corner ?? (inside ? 'move' : 'new');
     // The corner that holds still while the other is dragged.
     const fx = how === 'new' ? x0 : how.includes('w') ? start.x + start.w : start.x;
@@ -199,16 +224,17 @@ export function renderPhoto() {
         class: 'quiet tiny', text: 'Start again',
         onclick: () => {
           Object.assign(p, {
-            turns: 0, flipX: false, flipY: false, crop: FULL(), light: 100, punch: 100,
+            img: p.source, turns: 0, flipX: false, flipY: false, crop: FULL(), light: 100, punch: 100,
           });
           for (const s of sliders) s.querySelector('input').value = '100';
           redraw();
         },
       })),
     h('div', { class: 'pad row wrap photo-tools' }, ...sliders),
-    h('p', { class: 'pad hint muted', text: 'Drag a box over the part to keep. Drag its corners to change it.' }),
+    h('p', { class: 'pad hint muted', text: 'Drag a box over the part to keep, then press Crop. Drag its corners to change it.' }),
     h('div', { class: 'photo-stage' }, frame),
     h('div', { class: 'pad row' },
+      cropButton,
       h('button', { class: 'filled', text: 'Save', onclick: () => save() }),
       h('button', { class: 'quiet', text: 'Never mind', onclick: () => { stopPhoto(); render(); } })));
   redraw();

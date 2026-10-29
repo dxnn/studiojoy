@@ -155,10 +155,6 @@ function itemMore(item) {
       onPick: () => changeGallery({ hero_item: item.id }),
     },
     hero && { text: 'Take it off the top', onPick: () => changeGallery({ hero_item: null }) },
-    !(S.galleryOpen === item.id && S.galleryWords) && {
-      text: 'Change its name and words', title: 'What it is called, and what it says under it',
-      onPick: () => { S.galleryOpen = item.id; S.galleryWords = true; render(); },
-    },
     item.kind === 'image' && S.photo?.item.id !== item.id && {
       text: 'Edit the picture', title: 'Turn it, flip it, crop it, make it lighter',
       onPick: () => { S.galleryOpen = item.id; return startPhoto(item); },
@@ -176,50 +172,39 @@ function itemMore(item) {
   ], { label: `More about ${item.name}` });
 }
 
-// Opened, one thing at a time; a thing's words are open for changing only
-// when somebody asked for that, from its ···.
-function openThing(id) {
+// Opened, one thing at a time — for somebody who may change it, straight
+// into changing it: its words as fields and a picture in the photo editor.
+function openThing(item) {
   stopPhoto();
-  S.galleryWords = false;
-  S.galleryOpen = id;
+  S.galleryOpen = item.id;
   render();
+  if (!frozen() && item.kind === 'image') return startPhoto(item);
+  return undefined;
 }
 
 function closeThing() {
   stopPhoto();
-  S.galleryWords = false;
   S.galleryOpen = null;
   render();
 }
 
-// The one before or after the open one, round from the last to the first.
-function stepThing(by) {
-  const list = items();
-  const at = list.findIndex((i) => i.id === S.galleryOpen);
-  if (at < 0 || list.length < 2) return;
-  openThing(list[(at + by + list.length) % list.length].id);
-}
-
-// Escape back to the cards, and the arrows through them, while one is open —
-// not while a dialog, a menu or the photo editor has the keys, and not while
-// somebody is typing.
+// Escape back to the cards while one is open — not while a dialog or a menu
+// has the keys, and not while somebody is typing.
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => {
-    if (S.mode !== 'gallery' || !S.galleryOpen || S.dialog || S.menu || S.photo) return;
+    if (S.mode !== 'gallery' || !S.galleryOpen || S.dialog || S.menu) return;
     if (e.target?.closest?.('input, textarea, select')) return;
     if (e.key === 'Escape') closeThing();
-    else if (e.key === 'ArrowLeft') stepThing(-1);
-    else if (e.key === 'ArrowRight') stepThing(1);
   });
 }
 
 function card(item) {
   return h('div', {
     class: 'card gallery-card',
-    title: `Open ${item.name}`,
+    title: frozen() ? `Open ${item.name}` : `Change ${item.name}`,
     onclick: (e) => {
-      if (e.target.closest('button')) return;
-      openThing(item.id);
+      if (e.target.closest('button')) return undefined;
+      return openThing(item);
     },
   },
   h('div', { class: 'cpic' }, media(item)),
@@ -232,10 +217,10 @@ function card(item) {
   }));
 }
 
-// Its name and what it says under it, as words; or, once its ··· asked for
-// it, as fields saved as they are left, with Done to put the words back.
+// Its name and what it says under it: fields saved as they are left, for
+// somebody who may change them, and words for everybody else.
 function itemWords(item) {
-  if (frozen() || !S.galleryWords) {
+  if (frozen()) {
     return [
       h('h3', { class: 'gallery-title', text: item.name }),
       item.caption ? h('p', { class: 'gallery-blurb', text: item.caption }) : null,
@@ -251,20 +236,12 @@ function itemWords(item) {
     onchange: (e) => change(`items/${item.id}`, 'PATCH', { caption: e.currentTarget.value }),
   });
   caption.value = item.caption;
-  return [name, caption, h('div', { class: 'row' }, h('button', {
-    class: 'filled tiny', text: 'Done', onclick: () => { S.galleryWords = false; render(); },
-  }))];
+  return [name, caption];
 }
 
-// One thing, as big as the pane allows: itself, ‹ and › in its margins to
-// the one before and after (round from the end to the start), then its name
-// and all of what it says. ✕ in the corner, or Escape, is the way back.
+// One thing, as big as the pane allows, then its name and all of what it
+// says. ✕ in the corner, or Escape, is the way back.
 function openItem(item) {
-  const many = items().length > 1;
-  const stepButton = (by, text, label) => h('button', {
-    class: `gallery-step ${by < 0 ? 'prev' : 'next'}`, text, title: label, 'aria-label': label,
-    onclick: () => stepThing(by),
-  });
   return h('div', { class: 'gallery-open scroll', 'data-scroll': 'gallery-open' },
     h('div', { class: 'pad row' },
       h('span', { class: 'whisper', text: `added by ${item.by} · ${sizeText(item.size)}${item.edited ? ' · edited' : ''}` }),
@@ -277,10 +254,7 @@ function openItem(item) {
     // Edited in place of where it is shown, one at a time.
     S.photo?.item.id === item.id
       ? renderPhoto()
-      : h('div', { class: `gallery-view ${item.kind}` },
-        many ? stepButton(-1, '‹', 'The one before') : null,
-        h('div', { class: `gallery-big ${item.kind}` }, media(item, { big: true })),
-        many ? stepButton(1, '›', 'The one after') : null),
+      : h('div', { class: `pad gallery-big ${item.kind}` }, media(item, { big: true })),
     h('div', { class: 'pad gallery-fields' }, itemWords(item)));
 }
 

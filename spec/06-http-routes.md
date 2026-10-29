@@ -595,17 +595,18 @@ else's, archived — and opens on its own mode, **Gallery**, beside **Speak**,
 its one humans-only room, and **Share**, its *share link*. The mode is its
 things as cards, each with the first two lines of its caption; a press
 anywhere on one opens it as big as leaves its words on screen, then its name
-and the whole caption, with ‹ and › over its margins to the one before and
-after — round from the last to the first — and the arrow keys doing the
-same. ✕ in the corner or Escape goes back to the cards, as does the Gallery
-pill pressed again. Its name and caption are words until *Change its name
-and words* in its `···` turns them into fields, saved as they are left, with
-Done to put the words back (since 2026-10-29). *Add
+and the whole caption. For somebody who may change it, the press goes
+straight into changing it: the name and caption as fields, saved as they
+are left, and a picture in the photo editor; for anybody else they are
+words. ✕ in the corner or Escape goes back to the cards, as does the Gallery
+pill pressed again. There is no stepping from one to the next here; the
+page behind the share link has that (§7). *Add
 pictures, movies or music* goes straight to the device's picker, one request
 a file, each saying where it has got to. *How it looks* opens the words and
 the four colours in place and closes from the same button; the studio wears
 the colours while the gallery is open, as a game's. A thing's `···` holds
-*Put it at the top*, *Change its name and words*, *Edit the picture*, *Put
+*Put it at the top*, *Edit the picture* (back into the photo editor after
+Save or Never mind), *Put
 the original back*, *Move earlier*, *Move later* and *Take it out…*, which
 confirms because nothing brings it back. A gallery starts closed — its
 maker's — and wears no lock, since that is no news; its `···` holds Editors
