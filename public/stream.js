@@ -12,7 +12,7 @@ import { editorsFor } from './game-types.js';
 import { ACHIEVEMENTS_FILE } from './achievements-editor.js';
 import { tweaksChanged } from './tweaks.js';
 import { achievementsChanged } from './achievements-form.js';
-import { stickToBottom } from './chats.js';
+import { stickToBottom, readChat } from './chats.js';
 import {
   refreshFiles, ICON_IMAGE, CHAT_IMAGE, HERO_IMAGE, refreshIcon,
   loadReservedImages, openFile, countVersions, saving,
@@ -53,12 +53,47 @@ export function connectStream() {
   // about anything missed while disconnected. It is also the one thing in the
   // studio that holds a connection open, so it is what says whether there is
   // one: `error` fires on the drop and on every retry after it, `open` when the
-  // studio is back and the missed events have been asked for.
+  // studio is back and the missed events have been asked for. The first open
+  // has missed nothing.
+  let dropped = false;
   stream.addEventListener('open', () => {
     setConnected(true);
-    if (S.slug) refreshFiles();
+    if (dropped) catchUp();
+    dropped = false;
   });
-  stream.addEventListener('error', () => setConnected(false));
+  stream.addEventListener('error', () => {
+    dropped = true;
+    setConnected(false);
+  });
+}
+
+// What the stream missed while it was down — a deploy restarts the studio,
+// and nothing replays the events of the gap (spec/ §9): the sidebar's marks,
+// the open game's files, and the conversation on screen — its messages, and
+// which of its helpers are still answering, so a reply that landed meanwhile
+// shows and its live row goes. A live row that hit a wall stays: coming
+// back should still say so. Exported for test/catch-up.test.js.
+export async function catchUp() {
+  await loadProjects();
+  const slug = S.slug;
+  const chat = S.chat?.id;
+  if (slug) {
+    refreshFiles();
+    const res = await api('GET', `/api/projects/${slug}${chat ? `?chat=${chat}` : ''}`);
+    if (res.ok && S.slug === slug && S.chat?.id === chat) {
+      S.project.messages = res.body.messages;
+      S.project.agents = res.body.agents;
+      S.chats = res.body.chats ?? S.chats;
+      if (res.body.gallery) S.project.gallery = res.body.gallery;
+      const live = liveMapFor(slug, chat);
+      for (const [id, entry] of live) {
+        if (!entry.error && !res.body.agents.some((a) => a.agent_id === id && a.responding)) live.delete(id);
+      }
+      // On screen is read: what landed while away is not news to anybody.
+      if (S.mode === 'chat') readChat();
+    }
+  }
+  render();
 }
 
 function mine(data) {

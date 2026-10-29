@@ -94,8 +94,7 @@ deliberately deferred.
   holds up in practice
 - replay the in-flight reply to a tab that connects mid-fire — the server
   holds the streamed text already; a reload today shows only what arrives
-  after it (spec/ §9). The other half: a tab that reconnects refetches only
-  the file tree, so a live row whose fire ended while it was away never clears
+  after it (spec/ §9)
 - ! keep watching real plans in production. The first ones read well
   (2026-09-11), which settles the card and leaves the numbers: whether the
   pieces the sizing cuts are the right size, whether `none` pieces come out

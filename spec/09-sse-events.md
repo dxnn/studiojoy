@@ -42,3 +42,12 @@ a project switch: an event for a game that is not on screen still lands in
 its buffer and paints nothing, and switching back mid-fire shows everything
 said so far. A reload is still a loss — the server has nothing to replay —
 and a reasoning trace is never persisted at all (§8).
+
+Nothing replays a gap either: a deploy restarts the studio, and every event
+of the seconds it was down is gone. So a tab whose stream comes back after a
+drop **catches up** (`catchUp` in `public/stream.js`): the project list again
+for the sidebar's marks, the open game's files, and the conversation on
+screen — its messages, its chats' marks, and which helpers are still
+answering, so a live row whose fire ended in the gap goes and a reply that
+landed in it shows. A live row that hit a wall stays. The first open after a
+load has missed nothing and asks for nothing.
