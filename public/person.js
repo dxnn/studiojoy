@@ -70,7 +70,7 @@ export function renderPerson() {
   const st = S.person;
   const d = st.data;
   const name = d?.display_name ?? S.people.find((p) => p.id === st.id)?.display_name ?? 'Somebody';
-  const pane = (...kids) => h('div', { class: `pane chat wardrobe person${S.narrowPane === 'chat' ? ' show' : ''}` },
+  const pane = (...kids) => h('div', { class: `pane chat wardrobe person-page${S.narrowPane === 'chat' ? ' show' : ''}` },
     pageBar(h('div', { class: 'title', text: `${name}’s page` }),
       d ? h('span', { class: 'wardrobe-joy', text: `${d.joy} joy · ${d.stash} chips` }) : null),
     ...kids);

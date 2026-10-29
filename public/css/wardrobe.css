@@ -95,4 +95,6 @@
 .person-game:hover { background: var(--hover); }
 .person-game .item-icon { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
 .wardrobe-title { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+/* The ✎ beside the name, not at the far end of the bar. */
+.wardrobe .bar .wardrobe-title .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wardrobe-title .alias-field { flex: 1 1 8rem; min-width: 6rem; }
