@@ -904,7 +904,9 @@ pictures are theirs until they say otherwise.
 `galleries`, one row per gallery: `project_id` PK; `blurb` (≤ 2,000, newlines
 kept); `look`, JSON of the four colours a game's `config/look.js` names
 (`primary`, `accent`, `highlight`, `deep`, each `#rrggbb`; `{}` wears the
-studio's); `hero_item`, the picture at the top or null.
+studio's); `hero_item`, the picture at the top or null; `share_token`, its
+*share link* — 128 random bits, base64url, unique — or null while it is
+shared with nobody outside the studio (§7).
 
 `gallery_items`, one row per thing shown: `id`, `project_id`, `hash` → `media`,
 `name` (≤ 60), `caption` (≤ 500), `position`, `added_by` → users, `created_at`,

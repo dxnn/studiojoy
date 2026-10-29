@@ -82,8 +82,8 @@ test('a chat project is one room and no row', () => {
 
 // None of a game's: a gallery is not played, has no tree and no editors.
 test('a gallery is itself first, then its room', () => {
-  assert.deepEqual(idsOf({ kind: 'gallery', type: null }), ['gallery', 'chat']);
-  assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak']);
+  assert.deepEqual(idsOf({ kind: 'gallery', type: null }), ['gallery', 'chat', 'share']);
+  assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak', 'Share']);
 });
 
 test('⚠️ every pill says what is behind it, because two of them do not', () => {

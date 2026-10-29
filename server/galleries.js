@@ -3,6 +3,7 @@
 // what it has instead of a tree is a list of media from the media store, in
 // the order it shows them, and its own words and colours to wear.
 
+import crypto from 'node:crypto';
 import { HttpError } from './http/respond.js';
 import { HOME_CHAT } from './db.js';
 import { createChat } from './chats.js';
@@ -57,6 +58,9 @@ export function galleryPublic(db, project) {
     blurb: g.blurb,
     look: JSON.parse(g.look),
     hero_item: g.hero_item,
+    // Everybody in the studio may read it, as they may read the gallery; only
+    // its editors make, replace or stop one.
+    share_token: g.share_token,
     items: db.prepare(`${ITEMS} ORDER BY i.position, i.id`).all(project.id)
       .map((row) => itemPublic(project.slug, row)),
   };
@@ -206,6 +210,26 @@ export function changeGallery(db, project, body) {
   if (body.order !== undefined) setOrder(db, project, body.order);
   db.prepare('UPDATE galleries SET blurb = ?, look = ?, hero_item = ? WHERE project_id = ?')
     .run(blurb, look, hero, project.id);
+}
+
+// The share link (spec/ §7): a new token, replacing any there was, or none.
+// 128 bits, as a session's — the link is the whole of the lock, so it has to
+// be as hard to guess as one.
+export function setShareLink(db, project, on) {
+  const token = on ? crypto.randomBytes(16).toString('base64url') : null;
+  db.prepare('UPDATE galleries SET share_token = ? WHERE project_id = ?').run(token, project.id);
+  return token;
+}
+
+// The gallery a link opens, or null: a token of the right shape that some
+// gallery holds now. A link replaced or stopped is nobody's.
+const TOKEN = /^[A-Za-z0-9_-]{22}$/;
+export function galleryForToken(db, token) {
+  if (!TOKEN.test(String(token ?? ''))) return null;
+  return db.prepare(
+    `SELECT p.id, p.slug, p.name FROM galleries g JOIN projects p ON p.id = g.project_id
+      WHERE g.share_token = ? AND p.kind = 'gallery'`,
+  ).get(token) ?? null;
 }
 
 // The media row behind one of this gallery's items, or null: a hash reaches

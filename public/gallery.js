@@ -240,6 +240,65 @@ function design(g) {
     ...lookFields(g.look, (look) => changeGallery({ look })));
 }
 
+// A link made, replaced (`on`) or stopped. The new one arrives with the
+// gallery, read again as every change is.
+export async function shareLink(on) {
+  const res = await api(on ? 'POST' : 'DELETE', `/api/projects/${S.slug}/gallery/link`);
+  if (!res.ok) { say(problem(res, on ? 'Could not make a link.' : 'Could not stop sharing.'), true); return; }
+  await reloadGallery();
+}
+
+// Share (spec/ §7): the gallery's secret link on the games site, which
+// anybody can open without signing in — the gallery's things, words and
+// colours, and nobody's name, nor anything said in its room. One link at a
+// time: a new one ends the old, and stopping ends it with nothing after.
+export function renderGalleryShare() {
+  const token = S.project.gallery.share_token;
+  const url = token && S.me.games_url ? `${S.me.games_url}/_g/${token}` : null;
+  const body = [];
+  if (!token) {
+    body.push(h('p', { text: 'Only people in the studio can see this gallery.' }));
+    if (!frozen()) {
+      body.push(h('p', { class: 'hint muted', text: 'Make a link to show it to somebody who is not — a grandparent, a friend. Anybody with the link can see what is in it, without signing in, and nothing else.' }));
+      body.push(h('div', { class: 'row' }, h('button', { class: 'filled', text: 'Make a link', onclick: () => shareLink(true) })));
+    }
+  } else {
+    body.push(h('p', { text: 'Anybody with this link can see the gallery, without signing in. They see what is in it, its words and its colours — not who made it, and nothing said here.' }));
+    const field = h('input', {
+      id: 'share-link', class: 'cfg-text share-url', readonly: true, 'aria-label': 'The link',
+      onfocus: (e) => e.currentTarget.select(),
+    });
+    field.value = url ?? 'This studio has no games address set, so there is no link to give.';
+    body.push(h('div', { class: 'row wrap' },
+      field,
+      url ? h('button', {
+        text: 'Copy',
+        onclick: async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            say('Copied. Paste it wherever you want to send it.');
+          } catch {
+            say('Could not copy it — press and hold the link to copy it yourself.', true);
+          }
+        },
+      }) : null,
+      url ? h('a', { href: url, target: '_blank', rel: 'noreferrer' },
+        h('button', { class: 'icon', text: 'Open', title: 'See it as they will' })) : null));
+    if (!frozen()) {
+      body.push(h('div', { class: 'row wrap' },
+        h('button', {
+          class: 'quiet tiny', text: 'Make a new link…', title: 'The link people have now stops working',
+          onclick: () => { S.dialog = { kind: 'new-link' }; render(); },
+        }),
+        h('button', {
+          class: 'quiet tiny danger', text: 'Stop sharing…',
+          onclick: () => { S.dialog = { kind: 'stop-sharing' }; render(); },
+        })));
+    }
+  }
+  return h('div', { class: 'scroll pad gallery-share', 'data-scroll': 'gallery-share' }, ...body);
+}
+
 export function renderGalleryMode() {
   const g = S.project.gallery;
   const open = items().find((i) => i.id === S.galleryOpen);

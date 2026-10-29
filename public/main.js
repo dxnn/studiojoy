@@ -33,7 +33,7 @@ import {
 } from './drawing.js';
 import { renderFilesTab } from './files-tab.js';
 import { renderPicsMode, renderHearMode } from './pics-hear.js';
-import { renderGalleryMode, wearLook } from './gallery.js';
+import { renderGalleryMode, renderGalleryShare, wearLook } from './gallery.js';
 import {
   loadHistory, loadDiff, historyNeedsLoad, keepDiffInView,
 } from './history.js';
@@ -669,7 +669,8 @@ export async function openMode(id) {
     // back every time another mode was up, in a gallery most of all, which
     // opens on itself rather than on its room.
     if (S.mode === 'chat') readChat();
-    if (S.mode === 'share') await loadShare();
+    // A gallery's Share is its link, which came with the gallery.
+    if (S.mode === 'share' && hasTree()) await loadShare();
     if (S.mode === 'versions' && historyNeedsLoad(null)) await loadHistory(null);
     // Questions is the quiz file: arriving opens it.
     if (S.mode === 'quiz' && S.open?.path !== QUIZ_FILE) await chooseFile(QUIZ_FILE);
@@ -1349,7 +1350,7 @@ export function renderModeBody() {
   if (S.mode === 'controls') return renderControlsEditor();
   if (S.mode === 'code') return renderFilesTab();
   if (S.mode === 'versions') return renderVersionsTab();
-  if (S.mode === 'share') return renderShareMode();
+  if (S.mode === 'share') return hasTree() ? renderShareMode() : renderGalleryShare();
   if (S.mode === 'gallery') return renderGalleryMode();
   return null;
 }

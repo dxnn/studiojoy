@@ -450,3 +450,63 @@ export function playersPage({
 </html>
 `;
 }
+
+// A gallery shared behind its link (spec/ §7, `/_g/<token>`): its name, its
+// picture at the top, its words, and everything in it in its order — each
+// with its name and what it says under it — in the gallery's own four
+// colours. Nobody's name and nobody's alias: a link travels further than
+// the people it was sent to. Every file is fetched through the same token,
+// so a link replaced or stopped takes its files with it. Scriptless.
+const COLOUR = /^#[0-9a-f]{6}$/i;
+const LOOK_VARS = {
+  primary: '--g-primary', accent: '--g-accent', highlight: '--g-highlight', deep: '--g-deep',
+};
+
+export function galleryPage({ token, name, blurb, look = {}, hero = null, items = [] }) {
+  const src = (hash) => `/_g/${escapeHtml(token)}/${escapeHtml(hash)}`;
+  // Checked again on the way out, though a colour is checked on the way in:
+  // it is the one value here that lands in a style rather than in text.
+  const colours = Object.entries(look)
+    .filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value))
+    .map(([role, value]) => `${LOOK_VARS[role]}: ${value};`).join(' ');
+  const media = (i) => {
+    if (i.kind === 'image') return `<img src="${src(i.hash)}" alt="${escapeHtml(i.caption || i.name)}" loading="lazy">`;
+    if (i.kind === 'video') return `<video src="${src(i.hash)}" controls playsinline preload="metadata"></video>`;
+    return `<audio src="${src(i.hash)}" controls preload="metadata"></audio>`;
+  };
+  const things = items.map((i) => `<figure class="${escapeHtml(i.kind)}">${media(i)}`
+    + `<figcaption><span class="tname">${escapeHtml(i.name)}</span>`
+    + `${i.caption ? `<span class="caption">${escapeHtml(i.caption)}</span>` : ''}</figcaption></figure>`)
+    .join('\n    ');
+
+  return `${HEAD(escapeHtml(name))}
+<meta name="robots" content="noindex, nofollow">
+<style>${DRESS}
+  :root { --g-primary: var(--cyan-hi); --g-accent: var(--red); --g-highlight: var(--gold); --g-deep: var(--bg); ${colours} }
+  body { background-color: var(--g-deep); }
+  main { max-width: 960px; }
+  .hero { margin: 26px 0 0; }
+  .hero img { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 16px; }
+  h2.gallery { margin: 22px 0 0; font-size: 30px; line-height: 1.15; color: var(--g-primary); }
+  .blurb { margin: 8px 0 0; white-space: pre-wrap; }
+  .things { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+  figure { margin: 0; border: 1px solid color-mix(in oklab, var(--g-accent) 40%, var(--border)); border-radius: 14px; background: var(--panel); overflow: hidden; }
+  figure img, figure video { display: block; width: 100%; height: auto; background: var(--panel-3); }
+  figure audio { display: block; width: calc(100% - 24px); margin: 14px 12px 0; }
+  figcaption { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; }
+  .tname { font-weight: 600; color: var(--g-primary); }
+  .caption { color: var(--text); font-size: 14px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <div class="hairline"></div>
+  <main>
+    ${hero ? `<div class="hero"><img src="${src(hero)}" alt=""></div>` : ''}
+    <h2 class="gallery">${escapeHtml(name)}</h2>
+    ${blurb ? `<p class="blurb">${escapeHtml(blurb)}</p>` : ''}
+    ${things ? `<div class="things">\n    ${things}\n    </div>` : '<p class="empty">Nothing in it yet.</p>'}
+  </main>
+</body>
+</html>
+`;
+}

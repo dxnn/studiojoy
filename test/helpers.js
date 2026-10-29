@@ -199,7 +199,7 @@ export async function setup({
 export async function startGames(fixture, opts = {}) {
   const { createGamesApp } = await import('../server/games.js');
   const handler = createGamesApp({
-    db: fixture.db, gamesDir: fixture.gamesDir, pending: fixture.pending, ...opts,
+    db: fixture.db, gamesDir: fixture.gamesDir, mediaDir: fixture.mediaDir, pending: fixture.pending, ...opts,
   });
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

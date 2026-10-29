@@ -8,7 +8,7 @@ import { serveFile } from '../http/static.js';
 import { putMedia, mediaPath } from '../media.js';
 import {
   assertRoom, addItem, nameFrom, requireItem, changeItem, removeItem, changeGallery, mediaIn,
-  editItem, restoreItem,
+  editItem, restoreItem, setShareLink,
 } from '../galleries.js';
 import { requireProject } from './helpers.js';
 
@@ -107,6 +107,25 @@ export function galleryRoutes(r) {
     requireAuth(ctx);
     const project = requireGallery(ctx, { write: true });
     changeGallery(ctx.db, project, await readJson(ctx.req));
+    changed(ctx, project);
+    noContent(ctx.res);
+  });
+
+  // The share link (spec/ §7): a POST makes one, replacing any there was —
+  // the old link is a 404 from now — and a DELETE stops sharing. Editors
+  // only, as any change to the gallery is.
+  r.post('/api/projects/:slug/gallery/link', (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    const token = setShareLink(ctx.db, project, true);
+    changed(ctx, project);
+    json(ctx.res, 201, { share_token: token });
+  });
+
+  r.delete('/api/projects/:slug/gallery/link', (ctx) => {
+    requireAuth(ctx);
+    const project = requireGallery(ctx, { write: true });
+    setShareLink(ctx.db, project, false);
     changed(ctx, project);
     noContent(ctx.res);
   });

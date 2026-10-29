@@ -74,7 +74,8 @@ see into and organise.
 2. The media store and its backup (`npm run backup` copies new media).
 3. The gallery kind: tab, uploads, items, design, authors, chat. Built
    2026-10-27 (spec/ §3, §6). A gallery starts closed and wears no lock.
-4. The share page on the games origin.
+4. The share page on the games origin. Built 2026-10-29 (spec/ §7): the
+   gallery's Share pill. It names nobody, not even by alias.
 5. `collection_art` into *The studio's collection*; the shelf reads galleries.
 6. Linked galleries, `Duplicate…` to a gallery, stored assets and
    `MAX_FILE_BYTES` as config (the client learns it from the server).

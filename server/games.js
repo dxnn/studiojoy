@@ -17,8 +17,9 @@ import {
   UNLOCKS_PER_MINUTE, MAX_UNLOCK_BODY_BYTES,
 } from './achievements.js';
 // What this listener borrows from the studio's modules is pure and narrow: a
-// function over headers, the password verifiers and lockouts, and the player
-// half of accounts. Nothing here can resolve a *studio* session.
+// function over headers, the password verifiers and lockouts, the player
+// half of accounts, and a gallery read by its share token. Nothing here can
+// resolve a *studio* session.
 import { clientIp, hasTree } from './routes/helpers.js';
 import {
   normalizeEmail, verifyPassword, verifyAgainstDummy, parseCookies,
@@ -28,10 +29,12 @@ import {
   PLAYER_COOKIE, createPlayerSession, deletePlayerSession, playerForToken,
   playerCookie, clearedPlayerCookie, createSignup,
 } from './players.js';
-import { catalogPage, playersPage } from './catalog.js';
+import { catalogPage, playersPage, galleryPage } from './catalog.js';
 import { joyOf, joyOn } from './joy.js';
 import { gearBytes } from './gear.js';
 import { sendPicture } from './routes/gear.js';
+import { galleryForToken, galleryPublic, mediaIn } from './galleries.js';
+import { mediaPath } from './media.js';
 
 const ENTRY_FILE = 'index.html';
 // Login and sign-up bodies: three short strings.
@@ -63,7 +66,7 @@ const FEATURED_COUNT = 4;
 const DEFAULT_PUBLIC_DIR = path.resolve(import.meta.dirname, '..', 'public');
 
 export function createGamesApp({
-  db, gamesDir, pending = null, scoreRate, signupRate, unlockRate,
+  db, gamesDir, mediaDir = null, pending = null, scoreRate, signupRate, unlockRate,
   trustProxy = false, secureCookies = false,
   publicDir = DEFAULT_PUBLIC_DIR,
   emailLockout = createLockout(DEFAULT_EMAIL_LOCKOUT),
@@ -458,6 +461,44 @@ export function createGamesApp({
     const bytes = gearBytes(db, Number(ctx.params.id));
     if (!bytes) throw new HttpError(404, 'not found');
     sendPicture(ctx, bytes);
+  });
+
+  // A gallery shared behind its link (galleries.js, spec/ §7): the page and
+  // its files, both through a token some gallery holds now, so a link that
+  // was replaced or stopped is a plain 404 for the page and every file at
+  // once — and a hash alone reaches nothing, as it reaches nothing in the
+  // studio. No cookie is read and nothing is written. no-store everywhere:
+  // the link is the lock, and a cached copy would outlive it.
+  r.get('/_g/:token', (ctx) => {
+    const gallery = galleryForToken(db, ctx.params.token);
+    if (!gallery) throw new HttpError(404, 'not found');
+    const g = galleryPublic(db, gallery);
+    ctx.res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return sendPage(ctx, galleryPage({
+      token: ctx.params.token,
+      name: gallery.name,
+      blurb: g.blurb,
+      look: g.look,
+      hero: g.items.find((i) => i.id === g.hero_item)?.hash ?? null,
+      items: g.items.map(({
+        hash, kind, name, caption,
+      }) => ({
+        hash, kind, name, caption,
+      })),
+    }));
+  });
+
+  r.get('/_g/:token/:hash', async (ctx) => {
+    const gallery = galleryForToken(db, ctx.params.token);
+    const media = gallery && mediaIn(db, gallery, ctx.params.hash);
+    if (!media || !mediaDir) throw new HttpError(404, 'not found');
+    // `sandbox` as in the studio: nothing a browser runs got into the store,
+    // and this is the lock in case anything ever does (server/media.js).
+    await serveFile(ctx.req, ctx.res, mediaPath(mediaDir, media), {
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': 'sandbox',
+      'X-Robots-Tag': 'noindex, nofollow',
+    });
   });
 
   // What a game has in assets/, live from disk, so a game can find its own

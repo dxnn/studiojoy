@@ -34,6 +34,11 @@
 .gallery-fields { display: flex; flex-direction: column; gap: 8px; }
 .gallery-fields textarea { width: 100%; }
 
+/* Share: the link, wide enough to read, and what changes it. */
+.gallery-share { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.gallery-share p { margin: 0; }
+.gallery-share .share-url { flex: 1 1 18rem; min-width: 0; font-family: var(--mono); font-size: 13px; }
+
 /* The picture editor (photo-editor.js): the picture as big as fits, the crop
    box over it with the rest dimmed, a handle at each corner. The frame is the
    picture's own size, so the box's percentages are the picture's. */

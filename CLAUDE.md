@@ -148,9 +148,11 @@ walk into, each paid for once already.
   Unquoted, a path with an accent comes back escaped and matches nothing.
 - The games listener never reads the `session` cookie and serves nothing but
   static files, the catalog, the wrapper, a live listing of each game's
-  `assets/`, the scoreboard and achievement routes, and gear's pictures
-  (`/_gear/:id`, for the makers' avatars on the catalog). It exists to be a
-  separate origin (spec/ §7).
+  `assets/`, the scoreboard and achievement routes, gear's pictures
+  (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
+  shared behind its link (`/_g/<token>`, the token looked up on every
+  request, so a replaced link is a 404 for every file at once). It exists to
+  be a separate origin (spec/ §7).
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
@@ -588,8 +590,10 @@ specified:
   store** (`MEDIA_DIR`, by sha256, never deleted, backed up by `npm run
   backup`), named, captioned, ordered, a hero, words and four colours — with
   a game's authors, open flag, archiving and one humans-only room. Their own
-  sidebar tab. Steps 4–6 of the plan are still to come: the share link, the
-  studio collection moved into one, games linking to them. Driven in the MCP
+  sidebar tab. The **share link** is built (2026-10-29): the gallery's Share
+  pill makes a secret link on the games origin, and a new one ends the old
+  (spec/ §7). Steps 5–6 of the plan are still to come: the studio collection
+  moved into one, games linking to them. Driven in the MCP
   browser at 1280 and 390; never on a finger, never a real movie. A picture
   in one is edited in the **photo editor** (2026-10-29: turn, flip, crop,
   Light, Punch; the first bytes kept for *Put the original back*), driven in

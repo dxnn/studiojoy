@@ -581,6 +581,11 @@ export function openDb(dbPath) {
   // brighter — so *Put the original back* has somewhere to go back to. Null
   // until it is edited, and again once it is put back (server/galleries.js).
   addColumnIfMissing(db, 'gallery_items', 'original_hash', 'TEXT REFERENCES media');
+  // A gallery's share link (server/galleries.js): 128 random bits, base64url,
+  // or null while it is shared with nobody outside the studio. Replaced whole
+  // by *Make a new link*, so the old one is a 404 from that moment.
+  addColumnIfMissing(db, 'galleries', 'share_token', 'TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_galleries_share ON galleries (share_token)');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
   // On, any account in the studio may change this project; off, only its

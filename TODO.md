@@ -141,7 +141,6 @@ deliberately deferred.
   game's own `{ flash: true }` or `{ video: … }` line, carried through a save
   untouched — so a game like qiby-fam-days gets its editor and *Try this
   scene* back (decided 2026-10-04)
-- share a gallery behind a link on the games origin (ideas/galleries.md, 4)
 - ⚠️ move `collection_art` into *The studio's collection* gallery and make the
   shelf read galleries — only once the media store's backup has run
   (ideas/galleries.md, 5)

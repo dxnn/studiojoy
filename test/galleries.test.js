@@ -31,7 +31,9 @@ test('a gallery is a project with no tree and one room for its people', async ()
     assert.equal(made.chats[0].bots, false);
 
     const res = await app.client.json('GET', '/api/projects/pics');
-    assert.deepEqual(res.body.gallery, { blurb: '', look: {}, hero_item: null, items: [] });
+    assert.deepEqual(res.body.gallery, {
+      blurb: '', look: {}, hero_item: null, share_token: null, items: [],
+    });
     assert.deepEqual(res.body.files, []);
     assert.equal(res.body.play_url, null);
     assert.equal(fs.existsSync(path.join(app.gamesDir, 'pics')), false);
@@ -220,6 +222,64 @@ test('a person past their share of the store is told so', async () => {
     assert.equal(res.status, 409);
     assert.match(res.body.error, /1 GB/);
   } finally {
+    await app.close();
+  }
+});
+
+test('a shared gallery opens behind its link on the games origin, and nowhere else', async () => {
+  const app = await setup();
+  const games = await startGames(app);
+  try {
+    await signIn(app);
+    await gallery(app);
+    await gallery(app, 'other');
+    const up = await upload(app.client, 'pics', PNG, 'Sandcastle.png');
+    await app.client.json('PATCH', '/api/projects/pics/items/' + up.body.id, { body: { caption: 'Mine <b>is</b> big' } });
+    await app.client.json('PATCH', '/api/projects/pics/gallery', { body: { look: { deep: '#102030' } } });
+    const other = await upload(app.client, 'other', MP3, 'secret.mp3');
+
+    const made = await app.client.json('POST', '/api/projects/pics/gallery/link');
+    assert.equal(made.status, 201);
+    const token = made.body.share_token;
+    assert.match(token, /^[A-Za-z0-9_-]{22}$/);
+    assert.equal((await app.client.json('GET', '/api/projects/pics')).body.gallery.share_token, token);
+
+    const page = await games.client.get(`/_g/${token}`);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    const html = await page.text();
+    assert.match(html, /Sandcastle/);
+    assert.match(html, /Mine &lt;b&gt;is&lt;\/b&gt; big/, 'a caption is text, never markup');
+    assert.match(html, /--g-deep: #102030/);
+    assert.doesNotMatch(html, /Dann/, 'nobody\'s name');
+
+    const file = await games.client.get(`/_g/${token}/${up.body.hash}`);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get('content-security-policy'), 'sandbox');
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), PNG);
+    // Another gallery's file through this link reaches nothing.
+    assert.equal((await games.client.get(`/_g/${token}/${other.body.hash}`)).status, 404);
+    assert.equal((await games.client.get('/_g/not-a-real-token-at-all')).status, 404);
+
+    // A new link: the old one is gone, page and files alike.
+    const again = await app.client.json('POST', '/api/projects/pics/gallery/link');
+    assert.notEqual(again.body.share_token, token);
+    assert.equal((await games.client.get(`/_g/${token}`)).status, 404);
+    assert.equal((await games.client.get(`/_g/${token}/${up.body.hash}`)).status, 404);
+    assert.equal((await games.client.get(`/_g/${again.body.share_token}`)).status, 200);
+
+    // Stopped: nothing at all.
+    assert.equal((await app.client.json('DELETE', '/api/projects/pics/gallery/link')).status, 204);
+    assert.equal((await games.client.get(`/_g/${again.body.share_token}`)).status, 404);
+
+    // Only an editor makes one.
+    const robin = app.newClient();
+    await signIn(app, { client: robin, email: 'robin@example.com', displayName: 'Robin' });
+    assert.equal((await robin.json('POST', '/api/projects/pics/gallery/link')).status, 403);
+  } finally {
+    await games.close();
     await app.close();
   }
 });

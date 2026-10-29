@@ -76,6 +76,7 @@ const studio = http.createServer(createApp({
 const games = http.createServer(createGamesApp({
   db,
   gamesDir,
+  mediaDir,
   pending,
   trustProxy: process.env.TRUST_PROXY === '1',
   secureCookies: process.env.NODE_ENV === 'production',

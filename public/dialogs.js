@@ -37,7 +37,7 @@ import { WORLD_FILE, discardWorld, saveWorld } from './world-form.js';
 import { LEVEL_FILE, discardLevel, saveLevel } from './level-form.js';
 import { renderShelfDialog, artCredit, asPng } from './story-guide.js';
 import { ACHIEVEMENTS_FILE } from './achievements-editor.js';
-import { reloadGallery } from './gallery.js';
+import { reloadGallery, shareLink } from './gallery.js';
 import { discardAchievements, saveAchievements } from './achievements-form.js';
 
 /* Render: dialogs -------------------------------------------------------- */
@@ -1448,6 +1448,22 @@ export function dialogFor(d) {
           if (!res.ok) say(problem(res, 'Could not take it out.'), true);
           await reloadGallery();
         },
+      })));
+  }
+
+  // A gallery's link, replaced or stopped (gallery.js, Share): both end the
+  // link people already have, which is the thing to say before it happens.
+  if (d.kind === 'new-link' || d.kind === 'stop-sharing') {
+    const renew = d.kind === 'new-link';
+    return wrap(renew ? 'Make a new link?' : 'Stop sharing this gallery?',
+      h('p', {
+        text: renew
+          ? 'The link you have now stops working, for everybody you sent it to. Only people you send the new one to can open it.'
+          : 'The link stops working, for everybody you sent it to. Only people in the studio can see the gallery again.',
+      }),
+      h('div', { class: 'actions' }, cancel, h('button', {
+        class: 'danger', text: renew ? 'Make a new link' : 'Stop sharing',
+        onclick: async () => { close(); await shareLink(renew); },
       })));
   }
 

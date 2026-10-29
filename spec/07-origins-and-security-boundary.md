@@ -60,6 +60,19 @@ test walks every answer this origin gives about people and looks for the
 name in each (`test/alias.test.js`). `robots.txt` asks every crawler to stay
 out, since an unlinked hostname is in certificate logs all the same.
 
+⚠️ **A gallery shared behind its link** (§3, `galleries.share_token`) is the
+one thing this origin serves that is not a game's or the studio's own: the
+page at `/_g/<token>` and each of its files at `/_g/<token>/<hash>`. The
+token is the whole of the lock — 128 random bits, as a session's — so both
+routes look it up on every request and a link replaced by *Make a new link*
+or ended by *Stop sharing* is a plain 404 for the page and every file at
+once. A hash reaches a file only through a gallery that shows it now, as in
+the studio. No cookie is read and nothing is written. The page wears the
+catalog's two headers, `no-store` and `X-Robots-Tag: noindex, nofollow`;
+the files `no-store` and `CSP: sandbox`, since a cached copy would outlive
+the link. It names nobody — not a name, not an alias: a link travels
+further than the people it was sent to.
+
 ⚠️ Nor is the cookie scoped to the game that is open. Every game shares this
 origin, so game A can post to game B's board as its player — and no credential
 kept in the browser could have been scoped either, since game A could as well
