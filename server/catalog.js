@@ -456,7 +456,10 @@ export function playersPage({
 // with its name and what it says under it — in the gallery's own four
 // colours. Nobody's name and nobody's alias: a link travels further than
 // the people it was sent to. Every file is fetched through the same token,
-// so a link replaced or stopped takes its files with it. Scriptless.
+// so a link replaced or stopped takes its files with it. A card opens its
+// thing big, as the studio's does: ‹ and › round from end to start, Escape
+// or ✕ back. The card's words are cut to two lines by CSS alone, so the
+// viewer reads all of them back out of the card.
 const COLOUR = /^#[0-9a-f]{6}$/i;
 const LOOK_VARS = {
   primary: '--g-primary', accent: '--g-accent', highlight: '--g-highlight', deep: '--g-deep',
@@ -469,15 +472,19 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
   const colours = Object.entries(look)
     .filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value))
     .map(([role, value]) => `${LOOK_VARS[role]}: ${value};`).join(' ');
+  // On a card, a still: no controls, since the whole card is the button.
   const media = (i) => {
-    if (i.kind === 'image') return `<img src="${src(i.hash)}" alt="${escapeHtml(i.caption || i.name)}" loading="lazy">`;
-    if (i.kind === 'video') return `<video src="${src(i.hash)}" controls playsinline preload="metadata"></video>`;
-    return `<audio src="${src(i.hash)}" controls preload="metadata"></audio>`;
+    if (i.kind === 'image') return `<img src="${src(i.hash)}" alt="" loading="lazy">`;
+    if (i.kind === 'video') return `<video src="${src(i.hash)}#t=0.1" muted playsinline preload="metadata"></video>`;
+    return '<span class="note">♪</span>';
   };
-  const things = items.map((i) => `<figure class="${escapeHtml(i.kind)}">${media(i)}`
-    + `<figcaption><span class="tname">${escapeHtml(i.name)}</span>`
-    + `${i.caption ? `<span class="caption">${escapeHtml(i.caption)}</span>` : ''}</figcaption></figure>`)
+  const kind = (k) => (['image', 'video'].includes(k) ? k : 'audio');
+  const things = items.map((i) => `<button type="button" class="thing" data-kind="${kind(i.kind)}" data-src="${src(i.hash)}">`
+    + `<span class="pic">${media(i)}</span>`
+    + `<span class="tname">${escapeHtml(i.name)}</span>`
+    + `${i.caption ? `<span class="caption">${escapeHtml(i.caption)}</span>` : ''}</button>`)
     .join('\n    ');
+  const step = (dir, text, label) => `<button type="button" class="step ${dir}" aria-label="${label}" title="${label}">${text}</button>`;
 
   return `${HEAD(escapeHtml(name))}
 <meta name="robots" content="noindex, nofollow">
@@ -489,13 +496,43 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
   .hero img { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 16px; }
   h2.gallery { margin: 22px 0 0; font-size: 30px; line-height: 1.15; color: var(--g-primary); }
   .blurb { margin: 8px 0 0; white-space: pre-wrap; }
-  .things { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
-  figure { margin: 0; border: 1px solid color-mix(in oklab, var(--g-accent) 40%, var(--border)); border-radius: 14px; background: var(--panel); overflow: hidden; }
-  figure img, figure video { display: block; width: 100%; height: auto; background: var(--panel-3); }
-  figure audio { display: block; width: calc(100% - 24px); margin: 14px 12px 0; }
-  figcaption { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; }
-  .tname { font-weight: 600; color: var(--g-primary); }
-  .caption { color: var(--text); font-size: 14px; white-space: pre-wrap; }
+  .things { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+  .thing {
+    display: flex; flex-direction: column; gap: 2px; padding: 0 0 12px; text-align: left; font-weight: 400; color: var(--text);
+    border: 1px solid color-mix(in oklab, var(--g-accent) 40%, var(--border)); border-radius: 14px; background: var(--panel); overflow: hidden;
+  }
+  .thing:hover { background: var(--panel); color: var(--text); border-color: var(--g-primary); }
+  .pic { display: grid; place-items: center; aspect-ratio: 4 / 3; min-height: 0; overflow: hidden; margin-bottom: 8px; background: var(--panel-3); }
+  .pic img, .pic video { width: 100%; height: 100%; object-fit: cover; }
+  .pic .note { margin: 0; font-size: 48px; color: var(--g-accent); }
+  .tname { padding: 0 14px; font-weight: 600; color: var(--g-primary); }
+  .caption {
+    padding: 0 14px; font-size: 14px; white-space: pre-wrap;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* One thing, opened: as big as leaves its name and words on screen under
+     it, ‹ and › over its edges so a phone loses no width to them. */
+  dialog.view {
+    width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 56px 16px 24px;
+    border: none; background: var(--g-deep); color: var(--text); overflow-y: auto;
+  }
+  dialog.view::backdrop { background: rgba(8, 6, 16, 0.65); }
+  .view .stage { position: relative; display: flex; justify-content: center; max-width: 1100px; margin: 0 auto; }
+  .view .stage img, .view .stage video { max-width: 100%; max-height: max(240px, calc(100dvh - 220px)); border-radius: 14px; }
+  .view .stage audio { width: 100%; max-width: 520px; margin: 40px 60px; }
+  .view .words { max-width: 760px; margin: 14px auto 0; }
+  .view h3 { margin: 0; font-size: 22px; color: var(--g-primary); }
+  .view .vcaption { margin: 6px 0 0; white-space: pre-wrap; }
+  .view .close { position: fixed; top: 12px; right: 12px; }
+  .view .step {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
+    width: 44px; height: 44px; padding: 0; border: none; border-radius: 50%;
+    background: oklch(0 0 0 / 0.5); color: #fff; font-size: 28px; line-height: 1;
+  }
+  .view .step:hover { background: oklch(0 0 0 / 0.7); color: #fff; }
+  .view .prev { left: 6px; }
+  .view .next { right: 6px; }
 </style>
 </head>
 <body>
@@ -506,6 +543,48 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
     ${blurb ? `<p class="blurb">${escapeHtml(blurb)}</p>` : ''}
     ${things ? `<div class="things">\n    ${things}\n    </div>` : '<p class="empty">Nothing in it yet.</p>'}
   </main>
+
+  <dialog class="view" aria-label="One thing in the gallery">
+    <button type="button" class="close quiet" aria-label="Back to the gallery" title="Back to the gallery (Escape)">✕</button>
+    <div class="stage">
+      ${items.length > 1 ? step('prev', '‹', 'The one before') : ''}
+      <div class="big"></div>
+      ${items.length > 1 ? step('next', '›', 'The one after') : ''}
+    </div>
+    <div class="words"><h3 class="vname"></h3><p class="vcaption"></p></div>
+  </dialog>
+
+  <script>
+    const things = [...document.querySelectorAll('.thing')];
+    const view = document.querySelector('dialog.view');
+    const big = view.querySelector('.big');
+    let at = 0;
+    function show(i) {
+      at = (i + things.length) % things.length;
+      const card = things[at];
+      const kind = card.dataset.kind;
+      const el = document.createElement(kind === 'image' ? 'img' : kind);
+      el.src = card.dataset.src;
+      if (kind === 'image') el.alt = card.querySelector('.tname').textContent;
+      else el.controls = true;
+      if (kind === 'video') el.playsInline = true;
+      big.replaceChildren(el);
+      view.querySelector('.vname').textContent = card.querySelector('.tname').textContent;
+      view.querySelector('.vcaption').textContent = card.querySelector('.caption')?.textContent ?? '';
+      if (!view.open) view.showModal();
+    }
+    things.forEach((card, i) => card.addEventListener('click', () => show(i)));
+    view.querySelector('.prev')?.addEventListener('click', () => show(at - 1));
+    view.querySelector('.next')?.addEventListener('click', () => show(at + 1));
+    view.querySelector('.close').addEventListener('click', () => view.close());
+    // Escape is the dialog's own. Closing empties it, which stops a song.
+    view.addEventListener('close', () => big.replaceChildren());
+    view.addEventListener('keydown', (e) => {
+      if (things.length < 2 || e.target.closest('video, audio')) return;
+      if (e.key === 'ArrowLeft') show(at - 1);
+      if (e.key === 'ArrowRight') show(at + 1);
+    });
+  </script>
 </body>
 </html>
 `;

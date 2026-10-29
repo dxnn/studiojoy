@@ -254,6 +254,9 @@ test('a shared gallery opens behind its link on the games origin, and nowhere el
     assert.match(html, /Mine &lt;b&gt;is&lt;\/b&gt; big/, 'a caption is text, never markup');
     assert.match(html, /--g-deep: #102030/);
     assert.doesNotMatch(html, /Dann/, 'nobody\'s name');
+    // Each card is the button that opens its thing, through the same token.
+    assert.match(html, new RegExp(`<button type="button" class="thing" data-kind="image" data-src="/_g/${token}/${up.body.hash}">`));
+    assert.match(html, /<dialog class="view"/);
 
     const file = await games.client.get(`/_g/${token}/${up.body.hash}`);
     assert.equal(file.status, 200);

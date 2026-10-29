@@ -70,7 +70,9 @@ once. A hash reaches a file only through a gallery that shows it now, as in
 the studio. No cookie is read and nothing is written. The page wears the
 catalog's two headers, `no-store` and `X-Robots-Tag: noindex, nofollow`;
 the files `no-store` and `CSP: sandbox`, since a cached copy would outlive
-the link. It names nobody — not a name, not an alias: a link travels
+the link. Its cards open as the studio's do — one thing big in a dialog,
+its name and all its words under it, ‹ and › round from end to start,
+Escape or ✕ back — from a few lines of the page's own script. It names nobody — not a name, not an alias: a link travels
 further than the people it was sent to.
 
 ⚠️ Nor is the cookie scoped to the game that is open. Every game shares this
