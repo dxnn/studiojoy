@@ -111,7 +111,7 @@ export function addItem(db, project, user, media, name, now = new Date().toISOSt
 
 // A line of text a person typed: trimmed, capped, and free of the characters
 // that make words read as something else. Newlines only where `lines` says.
-function words(value, field, max, { lines = false, empty = true } = {}) {
+export function words(value, field, max, { lines = false, empty = true } = {}) {
   if (typeof value !== 'string') throw new HttpError(400, `${field} must be a string`);
   const text = value.trim();
   if (!empty && !text) throw new HttpError(400, `${field} must not be empty`);
@@ -151,7 +151,7 @@ function setOrder(db, project, order) {
   order.forEach((id, position) => move.run(position, id));
 }
 
-function readLook(look) {
+export function readLook(look) {
   if (look === null || typeof look !== 'object' || Array.isArray(look)) {
     throw new HttpError(400, 'look must be an object');
   }

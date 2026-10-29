@@ -8,6 +8,7 @@ import {
 import { attachAgent, readMark } from './chats.js';
 import { avatarHead } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
+import { openPerson } from './person.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 
 /* Render: sidebar --------------------------------------------------------- */
@@ -117,19 +118,13 @@ export function renderSidebar() {
           : S.sideTab === 'galleries' ? gameRows(matches, 'gallery')
             : crewRows(matches)),
     h('div', { class: 'who' },
-      // Your own settings — the alias, and your joy and chips — behind your
-      // face and your name, one button, so both light up and either opens
-      // them. Asked again on the way in, since joy is earned on the games
-      // site while the studio sits open.
+      // Your wardrobe — your page, your alias, your joy and chips — behind
+      // your face and your name, one button, so both light up and either
+      // opens it. ⚠️ Returned: it opens a place.
       h('button', {
         class: 'name',
-        title: `Your settings. Scoreboards call you ${S.me.alias}.`,
-        onclick: async () => {
-          const res = await api('GET', '/api/me');
-          if (res.ok) Object.assign(S.me, { joy: res.body.joy, stash: res.body.stash });
-          S.dialog = { kind: 'me' };
-          render();
-        },
+        title: `Your wardrobe. Scoreboards call you ${S.me.alias}.`,
+        onclick: () => openWardrobe(),
       },
       // Your avatar's head once it wears one, or hair; until then, your initial.
       S.me.avatar?.head || S.me.avatar?.hair
@@ -350,13 +345,13 @@ function crewRows(matches) {
     people.length
       ? people.map((p) => {
         const you = p.id === S.me.id;
-        // Their face, and on a click the whole of them — with the way to say
-        // something to them, which is what a click here used to do.
-        return h('div', { class: 'srow' },
+        // Their face, and on a click their page (person.js) — yours being
+        // your wardrobe, where it is changed. ⚠️ Returned: it opens a place.
+        return h('div', { class: `srow${S.person?.id === p.id || (you && S.wardrobe) ? ' sel' : ''}` },
           h('button', {
             class: 'hname',
-            title: you ? 'You — your avatar' : `${p.display_name}'s avatar`,
-            onclick: () => { S.dialog = { kind: 'person', id: p.id }; render(); },
+            title: you ? 'You — your wardrobe' : `${p.display_name}’s page`,
+            onclick: () => (you ? openWardrobe() : openPerson(p.id)),
           }, avatarHead(you ? S.me.avatar : p.avatar), h('span', { text: p.display_name })),
           you ? h('span', { class: 'tag', text: 'you' }) : null);
       })

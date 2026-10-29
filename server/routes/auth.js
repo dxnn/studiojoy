@@ -9,6 +9,9 @@ import {
 import { setAlias } from '../alias.js';
 import { joyOf, stashOf } from '../joy.js';
 import { avatarOf } from '../gear.js';
+import {
+  personPage, readYourPage, writeYourPage, yourPage,
+} from '../people.js';
 import { clientIp } from './helpers.js';
 
 export function authRoutes(r) {
@@ -90,6 +93,13 @@ export function authRoutes(r) {
     })));
   });
 
+  // One person's page (server/people.js): theirs to look at, everybody in the
+  // studio's to read — joy and chips included, which is what the page is for.
+  r.get('/api/users/:id', (ctx) => {
+    requireAuth(ctx);
+    json(ctx.res, 200, personPage(ctx.db, Number(ctx.params.id)));
+  });
+
   r.get('/api/me', (ctx) => {
     const user = requireAuth(ctx);
     // The same cookie again, with its 400 days counted from now: the studio
@@ -117,18 +127,28 @@ export function authRoutes(r) {
       stash: stashOf(ctx.db, user.id),
       // What your avatar wears (server/gear.js).
       avatar: avatarOf(ctx.db, user.id),
+      // What your page says and wears (server/people.js).
+      ...yourPage(ctx.db, user.id),
       games_url: ctx.gamesUrl,
     });
   });
 
-  // Your own settings: today only the alias. ⚠️ Here and in the admin panel,
-  // and nowhere on the games origin — a route there would be one any game's
-  // code could call with a signed-in player's cookie attached (spec/ §7), so
-  // a player without the studio asks an admin instead.
+  // Your own settings: the alias, and what your page says and wears, each
+  // changed only when sent. ⚠️ Here and in the admin panel, and nowhere on
+  // the games origin — a route there would be one any game's code could call
+  // with a signed-in player's cookie attached (spec/ §7), so a player without
+  // the studio asks an admin instead.
   r.patch('/api/me', async (ctx) => {
     const user = requireAuth(ctx);
     const body = await readJson(ctx.req);
-    if (body.alias === undefined) throw new HttpError(400, 'nothing to change');
-    json(ctx.res, 200, { alias: setAlias(ctx.db, user, body.alias) });
+    if (body.alias === undefined && body.about === undefined && body.look === undefined) {
+      throw new HttpError(400, 'nothing to change');
+    }
+    // All or nothing: the words are checked, then the alias is set — the one
+    // thing that can be refused for being somebody else's — then the words
+    // are written.
+    const page = readYourPage(body);
+    const alias = body.alias === undefined ? user.alias : setAlias(ctx.db, user, body.alias);
+    json(ctx.res, 200, { alias, ...writeYourPage(ctx.db, user.id, page) });
   });
 }

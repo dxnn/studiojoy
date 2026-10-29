@@ -25,6 +25,26 @@ const LOOK_NAMES = {
   primary: 'Main colour', accent: 'Second colour', highlight: 'Bright colour', deep: 'Background',
 };
 
+// The four colour boxes and the way back to the studio's, saved through
+// `save(look)` as each is left — a gallery's, and a person's page
+// (wardrobe.js) the same way.
+export function lookFields(look, save) {
+  const colour = (role) => {
+    const box = h('input', {
+      type: 'color', 'aria-label': LOOK_NAMES[role],
+      onchange: (e) => save({ ...look, [role]: e.currentTarget.value }),
+    });
+    box.value = look[role] ?? STUDIO_LOOK[role];
+    return h('label', { class: 'gallery-colour' }, box, h('span', { text: LOOK_NAMES[role] }));
+  };
+  return [
+    h('div', { class: 'row wrap' }, LOOK_ROLES.map(colour)),
+    Object.keys(look).length ? h('button', {
+      class: 'quiet tiny', text: 'Use the studio’s colours', onclick: () => save({}),
+    }) : null,
+  ];
+}
+
 const items = () => S.project?.gallery?.items ?? [];
 
 // Read again after any change, by anybody (the stream's `gallery.changed`).
@@ -201,21 +221,9 @@ function design(g) {
     onchange: (e) => changeGallery({ blurb: e.currentTarget.value }),
   });
   blurb.value = g.blurb;
-  const colour = (role) => {
-    const box = h('input', {
-      type: 'color', 'aria-label': LOOK_NAMES[role],
-      onchange: (e) => changeGallery({ look: { ...g.look, [role]: e.currentTarget.value } }),
-    });
-    box.value = g.look[role] ?? STUDIO_LOOK[role];
-    return h('label', { class: 'gallery-colour' }, box, h('span', { text: LOOK_NAMES[role] }));
-  };
   return h('div', { class: 'pad gallery-design' },
     blurb,
-    h('div', { class: 'row wrap' }, LOOK_ROLES.map(colour)),
-    Object.keys(g.look).length ? h('button', {
-      class: 'quiet tiny', text: 'Use the studio’s colours',
-      onclick: () => changeGallery({ look: {} }),
-    }) : null);
+    ...lookFields(g.look, (look) => changeGallery({ look })));
 }
 
 export function renderGalleryMode() {

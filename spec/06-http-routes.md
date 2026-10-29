@@ -16,11 +16,12 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 |---|---|---|---|
 | POST | `/api/login` | `{email, password}` | set cookie, return user |
 | POST | `/api/logout` | — | delete session, clear cookie |
-| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash` and `avatar` (`{hair, head, body, legs}`, a gear id or null each) |
-| PATCH | `/api/me` | `{alias}` | your own settings — only the alias so far, through `setAlias` (§3); a refusal is a 400 saying why. Opened from your own face and name in the sidebar's bottom row, one button (*Your settings*). ⚠️ No twin on the games origin (§7) |
+| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash`, `avatar` (`{hair, head, body, legs}`, a gear id or null each), and your page's `about` and `look` |
+| PATCH | `/api/me` | `{alias?, about?, look?}` | your own settings, each changed only when sent, all or nothing: the alias through `setAlias` (§3), `about` ≤ 500 characters with newlines, `look` the four colours replaced whole as a *gallery*'s are. A refusal is a 400 saying why. Changed in the *wardrobe*. ⚠️ No twin on the games origin (§7) |
+| GET | `/api/users/:id` | — | somebody's *person page*: `{id, display_name, about, look, avatar, joy, stash, made, owned}` — `made` and `owned` the gear they made and the gear they bought, each as the wardrobe lists it. Never an address. 404 for nobody, somebody removed, or a player without the studio |
 | PUT | `/api/me/avatar` | `{hair?, head?, body?, legs?}` | what your avatar wears: each a piece of gear you own, of that slot, or null for the bare shape; a slot left out stays as it is. 404 for a piece you do not own, 400 for one of another slot. Answers the avatar |
 | GET | `/api/users` | — | everyone in the studio: `{id, display_name, avatar}` only |
-| GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, owned, mine}], wearing, joy, price, made_this_week, makes_a_week}` |
+| GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, owned, mine}], wearing, joy, stash, price, made_this_week, makes_a_week}` |
 | GET | `/api/gear/:id/picture` | — | a piece's PNG, cached `immutable`: a piece never changes once made |
 | POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past three this week (since Monday, UTC) |
 | POST | `/api/gear/:id/buy` | — | 20 joy for a piece somebody else made, spent to nobody: 201 `{joy}` left; 409 when it is yours already or the joy is short |
@@ -59,10 +60,17 @@ are what you wear, else somebody's piece for that place at random, else
 the bare shape, and pressing one tries the next piece for that place,
 everybody's in turn and the bare shape last (since 2026-10-05). A piece is its maker's for nothing and
 everybody else's for 20 joy, which is spent to nobody; no approval. The
-**wardrobe** is the centre pane at `/wardrobe`, reached from the Crew tab:
-wear and take off what you own, draw a piece, buy one. A crew row is the
-person's head and name, and opens their whole avatar with *Say something to
-them*, which is what pressing the row used to do. Every person's message in
+**wardrobe** is the centre pane at `/wardrobe`, and your own page: named
+*‹alias›’s wardrobe*, with ✎ to change the alias in place; your joy and
+chips beside it and what they are under it; what you say about yourself,
+and *How your page looks* — four colours, as a gallery has — which the page
+wears; then wear and take off what you own, your published games, and gear
+in the order it is yours: made, bought, to buy. Reached from your face and
+name in the sidebar's foot and from your own crew row. Everybody else's crew
+row opens their **person page** at `/people/<id>` (`public/person.js`),
+*‹name›’s page*: their words, in their colours, their avatar, joy and chips,
+the games they have published as links out to the games site, and the gear
+they made and bought (since 2026-10-29; it was a dialog). Every person's message in
 a chat has their head beside the name; your own head replaces your initial
 once you wear a head or hair. A head shown alone is the square at the top of
 the figure, 48×48, its hair around it, in a box half as big again as the face

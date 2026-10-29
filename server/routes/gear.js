@@ -5,7 +5,7 @@ import {
   GEAR_PRICE, MAKES_A_WEEK, MAX_GEAR_BYTES,
   avatarOf, buyGear, gearBytes, listGear, madeThisWeek, makeGear, wearGear,
 } from '../gear.js';
-import { joyOf } from '../joy.js';
+import { joyOf, stashOf } from '../joy.js';
 
 // The wardrobe (server/gear.js, spec.md §6): every piece of gear, making one,
 // buying one, and wearing what is yours. Studio routes, so studio accounts
@@ -18,6 +18,7 @@ export function gearRoutes(r) {
       gear: listGear(ctx.db, user.id),
       wearing: avatarOf(ctx.db, user.id),
       joy: joyOf(ctx.db, user.id),
+      stash: stashOf(ctx.db, user.id),
       price: GEAR_PRICE,
       made_this_week: madeThisWeek(ctx.db, user.id),
       makes_a_week: MAKES_A_WEEK,

@@ -68,7 +68,7 @@ test('you set your own alias in the studio, and an admin can set anybody\'s', as
 
   const set = await app.client.json('PATCH', '/api/me', { body: { alias: 'Captain' } });
   assert.equal(set.status, 200);
-  assert.deepEqual(set.body, { alias: 'Captain' });
+  assert.deepEqual(set.body, { alias: 'Captain', about: '', look: {} });
   assert.equal((await app.client.json('GET', '/api/me')).body.alias, 'Captain');
 
   const own = await app.client.json('PATCH', '/api/me', { body: { alias: 'Dann' } });

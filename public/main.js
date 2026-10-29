@@ -46,6 +46,7 @@ import {
 import { renderProblems, renderMoments, resetGameNodes } from './telemetry.js';
 import { renderPlayerControls, renderRobotNote, settlePlayer } from './preview-player.js';
 import { renderWardrobe, openWardrobe, closeWardrobe } from './wardrobe.js';
+import { renderPerson, openPerson, closePerson } from './person.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
 import { connectStream, liveMapFor, pendingMapFor } from './stream.js';
@@ -214,10 +215,15 @@ export const S = {
   // The wardrobe (wardrobe.js), while it is the centre pane — no game open —
   // or null: {drawing, data}.
   wardrobe: null,
+  // Somebody's page (person.js), while it is the centre pane, or null:
+  // {id, data, gone}.
+  person: null,
   // A gallery's thing open full width (gallery.js), by id, and whether How
-  // it looks is open over its cards.
+  // it looks is open over its cards; and its picture being edited
+  // (photo-editor.js), or null.
   galleryOpen: null,
   galleryDesign: false,
+  photo: null,
   autoscroll: true,
   narrowPane: 'chat',
   sidebar: prefs.get('sidebar', 'open') !== 'closed',
@@ -700,6 +706,7 @@ async function homeMode() {
 // can be read against each other.
 function urlNow() {
   if (S.wardrobe) return '/wardrobe';
+  if (S.person) return `/people/${S.person.id}`;
   if (!S.slug) return '/';
   const q = new URLSearchParams();
   // What the centre shows. A mode other than the chat, and what it is about —
@@ -849,9 +856,14 @@ const followUrl = () => {
       if (!S.wardrobe) await openWardrobe();
       return;
     }
+    const person = Number(location.pathname.match(/^\/people\/(\d+)$/)?.[1]);
+    if (person) {
+      if (S.person?.id !== person) await openPerson(person);
+      return;
+    }
     const slug = slugFromUrl();
     const view = viewFromUrl();
-    if (slug && slug === S.slug && !S.wardrobe) await applyView(view);
+    if (slug && slug === S.slug && !S.wardrobe && !S.person) await applyView(view);
     else await openProject(slug, { view });
   }));
   return following;
@@ -927,8 +939,10 @@ export function nearQuota() {
 // Wrap the call in urlAs('replace', …) when it is not a navigation.
 export async function openProject(slug, { view = null } = {}) {
   // Wherever this goes, it is out of the wardrobe — and a piece half drawn
-  // there goes with it, before anything below asks the canvas to save.
+  // there goes with it, before anything below asks the canvas to save. Out of
+  // somebody's page too.
   closeWardrobe();
+  closePerson();
   // Half-typed text belongs to the game it was typed in, so it is parked
   // here on the way out and put back on the way in.
   if (S.slug) S.unsent.set(S.slug, composerBox.value);
@@ -1441,7 +1455,7 @@ export function render() {
     style: LOOK_ROLES
       .filter((name) => S.look[name])
       .map((name) => `--look-${name}:${S.look[name]}`).join(';'),
-  }, head, renderSidebar(), S.wardrobe ? renderWardrobe() : renderChat());
+  }, head, renderSidebar(), S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : renderChat());
   root.append(app);
 
   // At the top, where the banner is at the bottom: this one is not a thing

@@ -2,13 +2,19 @@
 // head, a body and legs — and the gear to dress it in. Wear what you own; buy
 // what other people made, for joy; and draw new pieces, three a week, in the
 // pixel editor's gear mode, where every tool stays inside the slot's shape.
-// Opened from the Crew tab, and at /wardrobe, so it is a place you can go
-// back to.
+// It is also your own page (person.js), the one place it is changed: your
+// alias, what you say about yourself and the colours it wears, and your joy
+// and chips. Opened from your face and name in the sidebar's foot, from your
+// row in the Crew tab, and at /wardrobe, so it is a place you can go back to.
 
 import { h } from './dom.js';
 import {
-  S, render, api, send, say, openProject, prefs, urlAs, problem,
+  S, render, api, send, say, openProject, urlAs, problem,
 } from './main.js';
+import {
+  pageBar, publishedBy, gameLinks, openPerson,
+} from './person.js';
+import { lookFields } from './gallery.js';
 import {
   SLOTS, FIGURE_STYLE, hasShape, placeStyle,
 } from './gear-shapes.js';
@@ -33,24 +39,43 @@ const DRAW_WORDS = {
 export async function openWardrobe() {
   // Leaving the game and arriving here are one step, so one Back undoes it.
   await urlAs('hold', () => openProject(null));
-  S.wardrobe = { drawing: null, data: null };
+  S.wardrobe = {
+    drawing: null, data: null, alias: null, looks: false,
+  };
   S.narrowPane = 'chat';
+  // Your page wears your colours, as somebody else's wears theirs.
+  S.look = { ...(S.me.look ?? {}) };
   await loadWardrobe();
 }
 
 export async function loadWardrobe() {
   const res = await api('GET', '/api/gear');
   if (!S.wardrobe) return;
-  if (res.ok) S.wardrobe.data = res.body;
-  else say(problem(res, 'Could not open the wardrobe.'), true);
+  if (res.ok) {
+    S.wardrobe.data = res.body;
+    Object.assign(S.me, { joy: res.body.joy, stash: res.body.stash });
+  } else say(problem(res, 'Could not open the wardrobe.'), true);
   render();
 }
 
-// Leaving: a piece half drawn is let go with the wardrobe.
+// Leaving: a piece half drawn is let go with the wardrobe, and so are its
+// colours.
 export function closeWardrobe() {
   if (!S.wardrobe) return;
   S.wardrobe = null;
+  S.look = {};
   if (S.draw?.gear) { S.draw = null; S.palette = null; }
+}
+
+// Your alias, words or colours: one door (PATCH /api/me), and what it
+// answers is what the page shows.
+async function changeMe(body) {
+  const res = await api('PATCH', '/api/me', body);
+  if (!res.ok) { say(problem(res, 'Could not change that.'), true); return false; }
+  Object.assign(S.me, res.body);
+  S.look = { ...res.body.look };
+  render();
+  return true;
 }
 
 async function wear(slot, id) {
@@ -154,20 +179,80 @@ const piece = (g, ...after) => h('div', { class: 'gear-piece' },
   h('span', { class: 'hint muted', text: g.mine ? 'by you' : `by ${g.maker}` }),
   ...after);
 
+async function saveAlias() {
+  if (!await changeMe({ alias: S.wardrobe.alias })) return;
+  S.wardrobe.alias = null;
+  say(`Every scoreboard calls you ${S.me.alias} now.`);
+}
+
+// Your alias as the page's name, and ✎ to change it in place: the field
+// opens where the name was, and the same row puts it back.
+function titleRow(st) {
+  if (st.alias === null) {
+    return h('div', { class: 'wardrobe-title' },
+      h('div', { class: 'title', text: `${S.me.alias}’s wardrobe` }),
+      h('button', {
+        class: 'icon tiny', text: '✎', title: 'Change your alias — the name every scoreboard shows',
+        'aria-label': 'Change your alias',
+        onclick: () => {
+          st.alias = S.me.alias ?? '';
+          render();
+          document.getElementById('alias-field')?.focus();
+        },
+      }));
+  }
+  const field = h('input', {
+    id: 'alias-field', class: 'alias-field', maxlength: '24', 'aria-label': 'Your alias',
+    oninput: (e) => { st.alias = e.currentTarget.value; },
+    onkeydown: (e) => {
+      if (e.key === 'Enter') saveAlias();
+      if (e.key === 'Escape') { st.alias = null; render(); }
+    },
+  });
+  field.value = st.alias;
+  return h('div', { class: 'wardrobe-title' }, field,
+    h('button', { class: 'filled tiny', text: 'Save', onclick: () => saveAlias() }),
+    h('button', { class: 'quiet tiny', text: 'Never mind', onclick: () => { st.alias = null; render(); } }));
+}
+
+// What the page says and wears: your words, saved as they are left and held
+// while typed so a background render cannot take them, and the four colours
+// behind a button that opens them under it.
+function yourPage(st) {
+  const about = h('textarea', {
+    id: 'about-me', rows: 3, maxlength: 500, 'aria-label': 'About you',
+    placeholder: 'A few words about you, for everybody in the studio to read',
+    oninput: (e) => { st.about = e.currentTarget.value; },
+    onchange: async (e) => { if (await changeMe({ about: e.currentTarget.value })) st.about = undefined; },
+  });
+  about.value = st.about ?? S.me.about ?? '';
+  return h('section', { class: 'gallery-design' },
+    about,
+    h('div', { class: 'row wrap' },
+      h('button', {
+        class: `quiet tiny${st.looks ? ' on' : ''}`,
+        text: st.looks ? 'Done with how it looks' : 'How your page looks',
+        title: 'The colours everybody sees your page in',
+        onclick: () => { st.looks = !st.looks; render(); },
+      }),
+      h('a', {
+        class: 'hint', href: `/people/${S.me.id}`,
+        onclick: (e) => { e.preventDefault(); return openPerson(S.me.id); },
+        text: 'See it as everybody does',
+      })),
+    st.looks ? lookFields(S.me.look ?? {}, (look) => changeMe({ look })) : null);
+}
+
 export function renderWardrobe() {
   const st = S.wardrobe;
   const data = st.data;
-  // The centre pane's own shell, as the studio with no game open has it: the
-  // bar, and on a phone the way back to the list.
-  const head = h('div', { class: 'bar' },
-    h('button', { class: 'quiet only-narrow', text: '☰ Games', onclick: () => { S.narrowPane = 'games'; render(); } }),
-    !S.sidebar && h('button', {
-      class: 'icon only-wide', text: '☰', title: 'Show games and helpers',
-      onclick: () => { S.sidebar = true; prefs.set('sidebar', 'open'); render(); },
+  const pane = (...kids) => h('div', { class: `pane chat wardrobe${S.narrowPane === 'chat' ? ' show' : ''}` },
+    pageBar(titleRow(st), data ? h('span', { class: 'wardrobe-joy', text: `${data.joy} joy · ${data.stash} chips` }) : null),
+    st.alias === null ? null : h('p', {
+      class: 'pad hint muted',
+      text: 'Every scoreboard shows your alias instead of your name, and the games site never says your name at all. Anything but your real name — and nobody else can have the same one.',
     }),
-    h('div', { class: 'title', text: 'Your wardrobe' }),
-    data ? h('span', { class: 'wardrobe-joy', text: `${data.joy} joy` }) : null);
-  const pane = (...kids) => h('div', { class: `pane chat wardrobe${S.narrowPane === 'chat' ? ' show' : ''}` }, head, ...kids);
+    ...kids);
 
   if (st.drawing) {
     const { slot } = st.drawing;
@@ -198,6 +283,8 @@ export function renderWardrobe() {
   if (!data) return pane(h('p', { class: 'pad hint muted', text: 'Opening the wardrobe…' }));
 
   const yours = data.gear.filter((g) => g.owned);
+  const made = yours.filter((g) => g.mine);
+  const bought = yours.filter((g) => !g.mine);
   const theirs = data.gear.filter((g) => !g.owned);
   const left = data.makes_a_week - data.made_this_week;
 
@@ -217,33 +304,44 @@ export function renderWardrobe() {
         : h('span', { class: 'hint muted', text: 'Nothing yet — draw one, or buy one below.' }));
   };
 
+  const games = publishedBy(S.me.id);
+  // The gear in the order it is yours: what you made, what you bought, and
+  // then what you could buy.
   const body = h('div', { class: 'scroll wardrobe-body', 'data-scroll': 'wardrobe' },
+    yourPage(st),
+    h('p', {
+      class: 'hint muted',
+      text: 'Joy comes from earning achievements in published games — your own too. Chips are yours to put on your own games’ achievements, under Smell: each chip is one joy for everybody who earns it. Ten more chips come every Monday, and your stash holds 50.',
+    }),
     h('section', { class: 'wardrobe-you' },
       avatarFigure(data.wearing, { size: 'big' }),
       h('div', { class: 'col' }, ...SLOTS.map(wearRow))),
 
+    games.length ? h('section', {}, h('h3', { text: 'Games you have published' }), gameLinks(games)) : null,
+
     h('section', {},
-      h('h3', { text: 'Make something' }),
+      h('h3', { text: 'Gear you made' }),
+      made.length ? h('div', { class: 'gear-grid' }, ...made.map((g) => piece(g))) : null,
       left > 0
         ? h('div', { class: 'row wrap' },
           ...SLOTS.map((slot) => h('button', { text: DRAW_WORDS[slot], onclick: () => startDrawing(slot) })),
           h('span', { class: 'hint muted', text: `${left} more this week — yours for nothing, and everybody else's to buy for ${data.price} joy` }))
         : h('p', { class: 'hint muted', text: `You have made ${data.makes_a_week} this week. More on Monday.` })),
 
+    bought.length
+      ? h('section', {},
+        h('h3', { text: 'Gear you bought' }),
+        h('div', { class: 'gear-grid' }, ...bought.map((g) => piece(g))))
+      : null,
+
     h('section', {},
-      h('h3', { text: 'Everybody\'s gear' }),
+      h('h3', { text: 'Gear to buy' }),
       theirs.length
         ? h('div', { class: 'gear-grid' }, ...theirs.map((g) => piece(g,
           data.joy >= data.price
             ? h('button', { class: 'quiet tiny', text: `Buy for ${data.price} joy`, onclick: () => buy(g) })
             : h('span', { class: 'hint muted', text: `${data.price} joy` }))))
-        : h('p', { class: 'hint muted', text: 'Nothing here you do not already have — yet.' })),
-
-    yours.length
-      ? h('section', {},
-        h('h3', { text: 'Yours' }),
-        h('div', { class: 'gear-grid' }, ...yours.map((g) => piece(g))))
-      : null);
+        : h('p', { class: 'hint muted', text: 'Nothing here you do not already have — yet.' })));
 
   return pane(body);
 }

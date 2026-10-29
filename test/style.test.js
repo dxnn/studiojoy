@@ -100,8 +100,7 @@ const GOLD_TEXT = new Map([
   ['.tokens button.link:hover:not(:disabled)', 'the token count itself, under the pointer'],
   ['.commit .meta .sha', 'a version, mixed toward muted'],
   ['.ach-joy', 'the joy an achievement gives whoever earns it'],
-  ['.me-joy', 'your own joy and chips'],
-  ['.wardrobe-joy', 'your joy, in the wardrobe'],
+  ['.wardrobe-joy', 'joy and chips, in the wardrobe and on somebody’s page'],
 ]);
 
 test('gold paints a number and nothing else', () => {

@@ -124,10 +124,12 @@ export function createApp({
   const sendIndex = (ctx) => serveFile(ctx.req, ctx.res, path.join(publicDir, 'index.html'));
 
   // Client-side routing: every entry point serves the same shell — the studio,
-  // a game, and the wardrobe (public/wardrobe.js).
+  // a game, the wardrobe (public/wardrobe.js) and a person's page
+  // (public/person.js).
   r.get('/', sendIndex);
   r.get('/p/:slug', sendIndex);
   r.get('/wardrobe', sendIndex);
+  r.get('/people/:id', sendIndex);
 
   r.get('/*path', async (ctx) => {
     const rel = ctx.params.path;

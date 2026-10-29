@@ -573,6 +573,10 @@ export function openDb(dbPath) {
   addColumnIfMissing(db, 'users', 'wear_body', 'INTEGER REFERENCES gear');
   addColumnIfMissing(db, 'users', 'wear_legs', 'INTEGER REFERENCES gear');
   addColumnIfMissing(db, 'users', 'wear_hair', 'INTEGER REFERENCES gear');
+  // What a person says about themselves at the top of their page, and the
+  // four colours it wears — a gallery's two, for a person (server/people.js).
+  addColumnIfMissing(db, 'users', 'about', "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, 'users', 'look', "TEXT NOT NULL DEFAULT '{}'");
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
   // On, any account in the studio may change this project; off, only its

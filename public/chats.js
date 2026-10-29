@@ -45,35 +45,6 @@ export const marked = (row) => Boolean(row.mentions || row.unread);
 // name with no letters or digits in it, which cannot be written as one at all.
 export const handleFor = (name) => (name ?? '').trim().split(/\s+/)[0].replace(/[^A-Za-z0-9_-]/g, '');
 
-// Clicking somebody in the Crew list points what you are typing at them.
-export function mentionPerson(person) {
-  // The Crew tab is reachable with no game open and with somebody else's
-  // Building on screen, and the row lights up either way — so it answers
-  // rather than going dead under the pointer.
-  if (!canTalk()) { say('Open a chat you can write in first, then click a name.'); return; }
-  const handle = handleFor(person.display_name);
-  // A name with no letters or digits in it cannot be written as one token, so
-  // there is nothing honest to insert.
-  if (!handle) {
-    say(`${person.display_name} cannot be called by name — that name has no letters or digits in it.`, true);
-    return;
-  }
-
-  const box = composerBox;
-  const at = box.selectionStart ?? box.value.length;
-  const before = box.value.slice(0, at);
-  const after = box.value.slice(at);
-  // A space either side unless there already is one: dropped mid-sentence, an
-  // @name run into the word before it is not a mention at all.
-  const lead = before && !/\s$/.test(before) ? ' ' : '';
-  const tail = after.startsWith(' ') ? '' : ' ';
-  box.value = `${before}${lead}@${handle}${tail}${after}`;
-  const caret = before.length + lead.length + handle.length + 1 + tail.length;
-  box.focus();
-  box.setSelectionRange(caret, caret);
-  if (S.slug) S.unsent.set(S.slug, box.value);
-}
-
 /* The @ menu ---------------------------------------------------------------
 
    Type an @ and the studio offers everybody this message could reach, the way

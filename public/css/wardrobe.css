@@ -77,5 +77,22 @@
   .avatar-figure.context { width: 60px; border-width: 4px; }
 }
 
-/* Somebody's whole avatar, in their dialog. */
-.person-figure { display: flex; justify-content: center; padding: 8px 0 4px; }
+/* Somebody's page (person.js) and yours, the wardrobe: what they say about
+   themselves at the top, and the games they have published as links out to
+   the games site. */
+.person-about { white-space: pre-wrap; margin: 0; font-size: 15px; }
+.person-games { display: flex; flex-wrap: wrap; gap: 8px; }
+.person-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--look-primary, var(--text));
+  text-decoration: none;
+}
+.person-game:hover { background: var(--hover); }
+.person-game .item-icon { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
+.wardrobe-title { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.wardrobe-title .alias-field { flex: 1 1 8rem; min-width: 6rem; }

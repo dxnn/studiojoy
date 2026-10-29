@@ -14,6 +14,8 @@ epoch milliseconds. Counter columns reset on UTC date boundaries.
 | `alias` | TEXT, unique `COLLATE NOCASE` | what every scoreboard shows and the only name the games origin says; `Alias <id>` until somebody picks one (`server/alias.js`) |
 | `chips_week` | TEXT | the Monday (UTC, `YYYY-MM-DD`) of the last week whose chips this person has been given; null until the first time anything reads their stash (`ledger`, below) |
 | `wear_hair`, `wear_head`, `wear_body`, `wear_legs` | INTEGER → gear | what this person's avatar wears in each slot, or null for the bare shape — for hair, nothing (`gear`, below) |
+| `about` | TEXT NOT NULL DEFAULT '' | what this person says about themselves at the top of their *person page*, ≤ 500 characters (`server/people.js`) |
+| `look` | TEXT NOT NULL DEFAULT '{}' | the four colours their page wears, as JSON — a *gallery*'s `look`, for a person |
 | `created_at` | TEXT NOT NULL | |
 
 A row here is an account, and it comes in two kinds: with `studio_access = 1`
@@ -26,8 +28,8 @@ player.
 ⚠️ **The alias is the account's public name, and the name never crosses.**
 Every account is made holding `Alias <id>` (`fillDefaultAliases`, at both
 places a row is made and on every boot); ids are never reused, so that is
-unique by construction. A person changes theirs from their own name in the
-studio's sidebar (`PATCH /api/me`), an admin anybody's in the panel — so a
+unique by construction. A person changes theirs in their wardrobe
+(`PATCH /api/me`), an admin anybody's in the panel — so a
 player, who has no studio, asks an admin — and both go through one door,
 `setAlias`, which refuses: nothing, more than 24 characters (a board row's
 width), the control and format characters names refuse, the person's own

@@ -15,10 +15,8 @@ import {
   problem,
 } from './main.js';
 import {
-  syncAttached, attachAgent, createChat, mentionPerson,
+  syncAttached, attachAgent, createChat,
 } from './chats.js';
-import { avatarFigure } from './avatar.js';
-import { openWardrobe } from './wardrobe.js';
 import {
   openFile, afterClose, saveOpenFile, saveAndClose, createFile, renameFile, duplicateFile,
   deleteFile, setAuthors, setOpenEdit, setPublished, copyFileTo, addLibrary, LIBRARY_DIR,
@@ -1237,58 +1235,6 @@ export function dialogFor(d) {
       box,
       h('div', { class: 'actions' },
         h('button', { class: 'filled', text: 'Done', onclick: close })));
-  }
-
-  // Somebody in the crew, from their row: their avatar, whole (avatar.js),
-  // and the two things to do about it — say something to them, or, for you,
-  // go and change it.
-  if (d.kind === 'person') {
-    const you = d.id === S.me.id;
-    const person = you ? S.me : S.people.find((p) => p.id === d.id);
-    const done = h('button', { class: 'quiet', text: 'Close', onclick: close });
-    if (!person) {
-      return wrap('Not here any more', h('p', { text: 'They are not in the studio now.' }), h('div', { class: 'actions' }, done));
-    }
-    return wrap(person.display_name,
-      h('div', { class: 'person-figure' }, avatarFigure(person.avatar, { size: 'big' })),
-      h('div', { class: 'actions' },
-        done,
-        you
-          ? h('button', { class: 'filled', text: 'Change it in your wardrobe', onclick: () => { close(); return openWardrobe(); } })
-          : h('button', { class: 'filled', text: `Say something to ${person.display_name}`, onclick: () => { close(); mentionPerson(person); } })));
-  }
-
-  // Your own settings, from your name in the sidebar's bottom row: your joy
-  // and chips (server/joy.js), and the alias — the name every scoreboard
-  // shows, and the only one the games site ever says. A player without the
-  // studio has no way here, and asks an admin — a route on the games site
-  // would be one any game could call.
-  if (d.kind === 'me') {
-    const alias = h('input', { maxlength: '24' });
-    alias.value = S.me.alias ?? '';
-    const err = h('p', { class: 'error' });
-    return wrap('Your settings',
-      h('p', { class: 'me-joy', text: `${S.me.joy ?? 0} joy · ${S.me.stash ?? 0} chips` }),
-      h('p', {
-        class: 'hint muted',
-        text: 'Joy comes from earning achievements in published games — your own too. Chips are yours to put on your own games’ achievements, under Smell: each chip is one joy for everybody who earns it. Ten more chips come every Monday, and your stash holds 50.',
-      }),
-      h('label', { text: 'Your alias' }), alias,
-      h('p', {
-        class: 'hint muted',
-        text: 'Every scoreboard shows this instead of your name, and the games site never says your name at all. Anything but your real name — and nobody else can have the same one.',
-      }),
-      err,
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: 'Save',
-        onclick: async () => {
-          const res = await api('PATCH', '/api/me', { alias: alias.value });
-          if (!res.ok) { err.textContent = problem(res, 'Could not change it.'); return; }
-          S.me.alias = res.body.alias;
-          close();
-          say(`Every scoreboard calls you ${res.body.alias} now.`);
-        },
-      })));
   }
 
   // Publishing is one click away in the bar, so the button there is a status

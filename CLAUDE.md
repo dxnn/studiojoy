@@ -510,15 +510,17 @@ specified:
   **joy**, its editors too, and is topped up when it gives more (2026-10-05):
   a bounty, inflationary on purpose. Gold on the achievement,
   the toast (achievements library v3, so the sweep carries it), the catalog
-  card's *joy to earn* and beside your alias; your settings show both. Driven
+  card's *joy to earn* and beside your alias; the wardrobe shows both. Driven
   in the MCP browser end to end.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
   mode inside its shape — a mask no tool paints outside — three a person a
   week, the maker's for nothing, everybody else's for 20 joy spent to nobody.
-  The **wardrobe** is the centre pane at `/wardrobe`, from the Crew tab; a
-  crew row opens a person's whole avatar; heads in chat and the sidebar; the
-  catalog card shows each game's maker. Driven in the MCP browser end to end
+  The **wardrobe** is the centre pane at `/wardrobe` and your own page —
+  alias, words, colours, joy and chips — from your name in the sidebar's foot
+  or your crew row; anybody else's row opens their **person page** at
+  `/people/<id>` (2026-10-29, not yet driven in a browser); heads in chat and
+  the sidebar; the catalog card shows each game's maker. Driven in the MCP browser end to end
   at 1280 and 390, never on a finger. **Hair** (2026-10-13) is a fourth
   piece: the figure's whole 48×92 box, no mask, the rest of the figure over
   it as a faint outline while it is drawn, behind everything, so every figure
