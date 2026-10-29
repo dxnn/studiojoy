@@ -148,6 +148,9 @@
   cursor: pointer;
   font-weight: 400;
 }
+/* A published game, first in its group: a faint wash of the studio's cyan —
+   never gold, which is for numbers — under the open game's stronger one. */
+.item.published { background: color-mix(in oklab, var(--accent) 8%, transparent); }
 .item:hover:not(:disabled) { background: var(--hover); color: inherit; }
 /* The open game is the loudest row in the pane: primary edges down both sides,
    a surface solid enough to sit forward of the list, a hairline all the way

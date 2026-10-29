@@ -694,9 +694,10 @@ and the other three are open until you shut them. ⚠️ **A filter opens every
 group and takes the headings' controls away**: a filter that hides a match
 behind a shut heading is a filter that lies, and there is nothing left for
 the control to do. A group with nothing in it is still absent entirely.
-Within a group, the game that changed last comes first (`updated_at`, §3): a
-write to its tree or a change to its row, never a message — a busy chat is
-not a changed game. A `files.changed` from any game moves that game's row as
+Within a group, the *published* games come first, under a faint wash of the
+studio's cyan, then the rest; in each half the game that changed last comes
+first (`updated_at`, §3): a write to its tree or a change to its row, never a
+message — a busy chat is not a changed game. A `files.changed` from any game moves that game's row as
 it lands, on the tab's own clock; a `project.updated` refetches the list
 (§9). The line under a game's name still follows its newest message, and
 says who it is from first (`preview_from`, worded by `lastSaid`): *You*, a

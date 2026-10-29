@@ -120,6 +120,24 @@ test('each group lists the most recently changed first', () => {
   assert.deepEqual(names(tree), ['bomb', 'tank', 'kart', 'pipe', 'maze']);
 });
 
+// Published games come first in their group, faintly lit, and each half keeps
+// its own most-recent-first order.
+test('a group lists its published games first, each half newest first', () => {
+  store.clear();
+  const at = (day) => `2026-09-0${day}T12:00:00.000Z`;
+  const tree = open({
+    projects: [
+      game('tank', { mine: true, updated_at: at(4) }),
+      game('bomb', { mine: true, published: true, updated_at: at(1) }),
+      game('kite', { mine: true, published: true, updated_at: at(3) }),
+      game('sled', { mine: true, updated_at: at(2) }),
+    ],
+  });
+  assert.deepEqual(names(tree), ['kite', 'bomb', 'tank', 'sled']);
+  const lit = withClass(tree, 'item').filter((n) => hasClass(n, 'published'));
+  assert.equal(lit.length, 2);
+});
+
 // Your face and your name at the foot are one button: both light up, and a
 // press on either opens your settings.
 test('your avatar and your name are one button to your settings', () => {

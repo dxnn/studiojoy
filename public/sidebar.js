@@ -198,11 +198,13 @@ const GAME_GROUPS = [
 // above it and the rail's width.
 const groupOpen = (group) => prefs.get(`group-${group.id}`, group.shut ? 'closed' : 'open') === 'open';
 
-// Within a group, the game that changed last comes first: a write to its tree
-// or a change to its row, never a message (`updated_at`, spec/ §3) — the
-// stream moves it as writes land. Ties keep the server's order, newest made
-// first.
-const byUpdated = (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at);
+// Within a group, the published games first and then the rest, and in each
+// half the game that changed last comes first: a write to its tree or a
+// change to its row, never a message (`updated_at`, spec/ §3) — the stream
+// moves it as writes land. Ties keep the server's order, newest made first.
+// Exported for test/sidebar-groups.test.js.
+export const byUpdated = (a, b) => Number(Boolean(b.published)) - Number(Boolean(a.published))
+  || Date.parse(b.updated_at) - Date.parse(a.updated_at);
 
 // The heading over a group. With a filter typed it is a plain label and every
 // group is open: a filter that hides a match is a filter that lies, and a
@@ -233,10 +235,12 @@ function gameRows(matches, kind = 'game') {
   // is nothing you may do to this one.
   const games = { live: all.filter((p) => !p.archived), archived: all.filter((p) => p.archived) };
   const row = (p) => h('button', {
-    class: `item${p.slug === S.slug ? ' active' : ''}${p.archived ? ' archived' : ''}`,
-    title: p.mine
+    class: `item${p.slug === S.slug ? ' active' : ''}${p.archived ? ' archived' : ''}`
+      + `${p.published && !p.archived ? ' published' : ''}`,
+    title: (p.mine
       ? p.name
-      : `${p.name} — ${p.authors.map((a) => a.display_name).join(', ') || 'Nobody'}`,
+      : `${p.name} — ${p.authors.map((a) => a.display_name).join(', ') || 'Nobody'}`)
+      + (p.published ? ' (published)' : ''),
     onclick: () => { S.narrowPane = 'chat'; openProject(p.slug); },
   },
   h('div', { class: 'item-name' },
