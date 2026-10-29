@@ -220,7 +220,8 @@ export async function countVersions() {
 // `then` is the file to open once this one is out of the way, so choosing
 // another file in the list asks the same question rather than throwing the
 // work away silently. Now that every picture opens ready to draw on, that
-// stray click is a great deal easier to make.
+// stray click is a great deal easier to make. It can also be where to go
+// instead — leaving a mode closes its file the same way (openMode).
 export function closeOpenFile(then = null) {
   if (!S.open) return;
   if (S.open.dirty) {
@@ -235,15 +236,21 @@ export function closeOpenFile(then = null) {
   // to be waiting for the open too. Back is one — it renders when this
   // settles, and a render that lands after it has already finished writes the
   // wrong address.
-  if (then) return openFile(then);
+  if (typeof then === 'string') return openFile(then);
   flushPalette();
   S.open = null;
   S.draw = null;
   S.drawRefused = null;
   S.sound = null;
   S.soundRefused = null;
+  if (then) return then();
   render();
+  return undefined;
 }
+
+// What the close question does once it is answered: open the next file, or
+// go where the person was going.
+export const afterClose = (then) => (typeof then === 'string' ? openFile(then) : then?.());
 
 // Choosing a file from anywhere at all — the list, a path in a diff, the
 // header of one file's versions. Through closeOpenFile so unsaved work in the

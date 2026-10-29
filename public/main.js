@@ -650,12 +650,12 @@ export function placeMenu(button, menu) {
 // on the way there would write the mode's address without what it is about.
 // ⚠️ The promise goes all the way up to the onclick (see syncUrl).
 export async function openMode(id) {
-  // The pill you are on, pressed again, is the way back to the list without
-  // the bar's ✕: the open file closes and the mode stays. Not under Questions
-  // or Controls, where the file is the mode and there is nothing to go back to.
-  if (S.open && modeOf(id) === S.mode && !['quiz', 'controls'].includes(S.mode)) {
-    return closeOpenFile();
-  }
+  if ((modeOf(id) ?? 'chat') === S.mode) return homeMode();
+  // Leaving a mode closes its file, through the question the ✕ asks: answer
+  // it no and you stay where you were. A file is a mode's, never a game's —
+  // left open behind another, it was read again on every change to it, and
+  // said so from under a chat when the studio could not be reached.
+  if (S.open) return closeOpenFile(() => openMode(id));
   await urlAs('hold', async () => {
     showMode(id);
     if (S.mode === 'share') await loadShare();
@@ -664,6 +664,30 @@ export async function openMode(id) {
     if (S.mode === 'quiz' && S.open?.path !== QUIZ_FILE) await chooseFile(QUIZ_FILE);
     if (S.mode === 'controls') await openControls();
   });
+  render();
+}
+
+// ⚠️ The pill you are on, pressed again, is the way back to how that mode
+// opens, with nothing in it chosen (spec/ §17): no file, no gallery thing, no
+// diff, no verb, the first scene, no point or body picked. Questions and
+// Touch are a file each, so there the file stays and only what is chosen in
+// it goes.
+async function homeMode() {
+  const editor = editorShowing();
+  if (editor?.home) editor.home();
+  else editor?.applyView?.(null);
+  if (S.open && !['quiz', 'controls'].includes(S.mode)) await closeOpenFile();
+  S.galleryOpen = null;
+  S.galleryDesign = false;
+  S.photo = null;
+  S.controlsVerb = null;
+  S.controlsKey = null;
+  S.receipt = null;
+  S.pieceOpen = null;
+  if (S.mode === 'versions' && (S.diff || S.historyPath)) {
+    S.diff = null;
+    await loadHistory(null);
+  }
   render();
 }
 
@@ -760,6 +784,10 @@ async function applyView({
   // leaves it alone; the chat mode's chat is the address's, else the one the
   // project opens on.
   const want = modeOf(mode) ?? 'chat';
+  // Back out of a mode closes its file too — unless there is unsaved text in
+  // it, which is never thrown away without the question, and a Back cannot
+  // stop to ask one. It waits behind until its mode comes back.
+  if (S.open && want !== S.mode && !S.open.dirty) await closeOpenFile();
   if (want === 'chat') {
     const wanted = chat === null || chat === undefined ? S.chats[0]?.id : Number(chat);
     if (wanted && wanted !== S.chat?.id) await openChat(wanted);

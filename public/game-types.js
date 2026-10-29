@@ -63,6 +63,8 @@ import { S } from './main.js';
 //   reset()        the game is being left: its state, and anything cached
 //   view / applyView(v)  the one thing it adds to the address — a scene —
 //                  and landing on it; `applyView(null)` is the first
+//   home()         its pill pressed while on it: nothing chosen (main.js,
+//                  homeMode); without one, `applyView(null)` stands in
 //   viewParam      that thing's name in the studio's address, when it is not
 //                  `scene`: the level editor's is `level`. Never the game's —
 //                  Try puts the preview there through State (tryFrom)
@@ -143,6 +145,7 @@ export const GAME_TYPES = {
       park: () => parkTrack(),
       changed: () => trackChanged(),
       reset: () => { S.track = null; },
+      home: () => { if (S.track) S.track.selected = null; },
     }],
   },
   knockdown: {
@@ -157,6 +160,7 @@ export const GAME_TYPES = {
       park: () => parkWorld(),
       changed: () => worldChanged(),
       reset: () => { S.world = null; },
+      home: () => { if (S.world) S.world.selected = null; },
     }],
   },
   rollball: {

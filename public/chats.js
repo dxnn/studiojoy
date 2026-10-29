@@ -11,6 +11,7 @@ import {
 import { liveMapFor, pendingMapFor, applyMessage } from './stream.js';
 import { keepShot } from './telemetry.js';
 import { withEmoji } from './shortcodes.js';
+import { closeOpenFile } from './files.js';
 
 /* Being called by name ----------------------------------------------------- */
 
@@ -305,6 +306,9 @@ export async function openChat(id) {
   // one already behind the editor included, which is why the early return
   // below still paints.
   const fromEditor = S.mode !== 'chat';
+  // A notification or a mention can bring you here from a file: it closes on
+  // the way, as leaving its mode by a pill closes it (main.js, openMode).
+  if (fromEditor && S.open) return closeOpenFile(() => openChat(id));
   showMode('chat');
   if (!S.project || id === S.chat?.id) {
     // Coming out from behind the editor is opening the chat: what called you

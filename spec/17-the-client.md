@@ -172,6 +172,20 @@ because there a missing `?chat=` is the address talking. `openProject`'s own
 leaves parked story edits where the reader was while a followed address
 resets to the first scene.
 
+⚠️ **The pill you are on, pressed again, goes back to how its mode opens**,
+with nothing in it chosen: no open file, no gallery thing, no diff, no verb,
+the first scene, no point or body picked (`homeMode`, `main.js`; an editor's
+`home` hook, else its `applyView(null)`). Questions and Touch are a file
+each, so there the file stays. A new mode, or a new kind of thing to choose
+in one, is cleared there too, or the pill stops being the way home.
+
+⚠️ **A file belongs to its mode.** Leaving the mode by a pill, by a
+notification into a chat, or by Back closes it — through the question the ✕
+asks, so unsaved text is never lost; Back cannot stop to ask one, and leaves
+unsaved text waiting behind instead. Left open behind the chat, a file was
+re-read on every change to it, and a failed re-read said so from under a
+conversation that had nothing to do with it (reported 2026-10-29).
+
 ### Overlapping work
 
 ⚠️ Opening a file is several awaits long — bytes, then for a picture a decode
@@ -197,7 +211,11 @@ If-Match and the next one is refused.
 
 ⚠️ Nothing calls `fetch` directly. `send()` does, and answers with status 0
 instead of throwing when there is no connection, so every `if (!res.ok)`
-already written covers a dead network. A failed request also sets
+already written covers a dead network. A proxy's 502, 503 or 504 page counts
+as no connection too — the studio's own refusals are JSON — and every failure
+is worded by `problem(res, 'Could not …')`: the studio's own words when it
+answered, else "Check your network connection or try again soon (could not
+…)" when it could not be reached. A failed request also sets
 `S.connected = false`, which paints a pill at the top of the window until the
 **stream** reopens — the SSE is the only thing holding a connection open, so
 it is what says whether there is one. A banner would have timed out and left

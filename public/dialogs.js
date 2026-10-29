@@ -20,7 +20,7 @@ import {
 import { avatarFigure } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
 import {
-  openFile, saveOpenFile, saveAndClose, createFile, renameFile, duplicateFile,
+  openFile, afterClose, saveOpenFile, saveAndClose, createFile, renameFile, duplicateFile,
   deleteFile, setAuthors, setOpenEdit, setPublished, copyFileTo, addLibrary, LIBRARY_DIR,
   shareArt, unshareArt, RESERVED_IMAGES, DRESSING,
 } from './files.js';
@@ -1580,7 +1580,7 @@ export function dialogFor(d) {
             S.drawRefused = null;
             S.dialog = null;
             render();
-            if (d.then) await openFile(d.then);
+            await afterClose(d.then);
           },
         }),
         // The way out that keeps the work, in the place the question is asked
