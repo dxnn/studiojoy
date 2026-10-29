@@ -12,7 +12,7 @@
 
 import { h } from './dom.js';
 import {
-  S, send, say, render, frozen, prefs, encodePath,
+  S, send, say, render, frozen, prefs, encodePath, problem,
 } from './main.js';
 import {
   parseConfigFile, literalFor, spliceValue, isConfigPath,
@@ -168,12 +168,12 @@ async function saveTweaks() {
   const tweaks = stored();
   for (const [path, fileTweaks] of Object.entries(tweaks.list)) {
     const res = await send(`/api/projects/${S.slug}/files/${encodePath(path)}`);
-    if (!res.ok) { say(`Could not read ${path} to save the tweaks into it.`, true); return; }
+    if (!res.ok) { say(problem(res, `Could not read ${path} to save the tweaks into it.`), true); return; }
     const text = tweakedText(await res.text(), fileTweaks);
     const put = await send(`/api/projects/${S.slug}/files/${encodePath(path)}`, {
       method: 'PUT', headers: { 'content-type': 'text/plain' }, body: text,
     });
-    if (!put.ok) { say(`Could not save the tweaks into ${path}.`, true); return; }
+    if (!put.ok) { say(problem(put, `Could not save the tweaks into ${path}.`), true); return; }
   }
   keep(S.slug, { list: {}, live: {} });
   settlePlayer();

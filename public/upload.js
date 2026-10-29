@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { MAX_SIDE } from './pixel-editor.js';
 import {
-  S, send, say, render, sizeText, encodePath, NO_CONNECTION,
+  S, send, say, render, sizeText, encodePath, problem,
 } from './main.js';
 import { refreshFiles, openFile, RESERVED_IMAGES } from './files.js';
 
@@ -154,7 +154,7 @@ export async function writeFiles(plan) {
     });
     if (!res.ok) {
       const parsed = await res.json().catch(() => null);
-      failure = uploadProblem(res.status, path, parsed?.error);
+      failure = uploadProblem(res, path, parsed?.error);
       // Whatever stopped this one stops the rest, and a banner per file would
       // bury the reason.
       break;
@@ -182,13 +182,12 @@ export async function uploadFiles(plan) {
 // The server's limits are exact and in bytes; the same fact has to arrive in
 // words. Which cap was hit doesn't change what you'd do about it, so both
 // 409s read the same. Anything unmapped keeps the server's own sentence.
-function uploadProblem(status, path, error) {
-  if (status === 0) return NO_CONNECTION;
-  if (status === 413) {
+function uploadProblem(res, path, error) {
+  if (res.status === 413) {
     return `${path} is too big to add. One file can be up to ${MAX_UPLOAD_MB} MB.`;
   }
-  if (status === 409) return `There is no room for ${path} — this game is full.`;
-  return error ?? `Could not add ${path}.`;
+  if (res.status === 409) return `There is no room for ${path} — this game is full.`;
+  return problem(res, error ?? `Could not add ${path}.`);
 }
 
 // Measured before the dialog opens rather than inside it: the dialog's whole

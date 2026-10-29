@@ -2,7 +2,7 @@
 // diff, a restore of a single file, and a whole-tree rollback.
 
 import {
-  S, api, say, render,
+  S, api, say, render, problem,
 } from './main.js';
 import { refreshFiles, openFile } from './files.js';
 
@@ -60,7 +60,7 @@ export async function loadDiff(sha, { goTo = false } = {}) {
 export async function restore(sha, path) {
   const res = await api('POST', `/api/projects/${S.slug}/restore`, { sha, path });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not bring that version back.', true);
+    say(problem(res, 'Could not bring that version back.'), true);
     return;
   }
   S.previewNonce += 1;
@@ -77,7 +77,7 @@ export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export async function rollback(sha) {
   const res = await api('POST', `/api/projects/${S.slug}/rollback`, { sha });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not bring that version back.', true);
+    say(problem(res, 'Could not bring that version back.'), true);
     return;
   }
   S.previewNonce += 1;

@@ -411,7 +411,7 @@ export const agentName = (id) => S.project?.agents.find((a) => a.agent_id === id
 
 export const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
 
-export const NO_CONNECTION = 'Could not reach the studio. Check the connection and try again.';
+export const NO_CONNECTION = 'Check your network connection or try again soon.';
 
 // ⚠️ `fetch` does not answer when there is no connection — it throws. A dropped
 // wifi, a closed lid, the server restarting mid-request: every one of those
@@ -430,28 +430,49 @@ export function setConnected(on) {
   render();
 }
 
+const UNREACHED = () => ({
+  ok: false,
+  status: 0,
+  headers: new Headers(),
+  text: async () => '',
+  blob: async () => new Blob(),
+  json: async () => null,
+});
+
+// What a proxy in front of the studio answers with while the studio restarts:
+// a page of its own, never the JSON every refusal of the studio's is. The
+// studio's own 502 and 503 (a microhelper's) keep their words.
+const GATEWAY = new Set([502, 503, 504]);
+
 export async function send(url, opts) {
+  let res;
   try {
     // The one place `fetch` is named. Everywhere else calls this.
-    return await fetch(url, opts);
+    res = await fetch(url, opts);
   } catch {
     // Evidence, not a guess: this request did not reach the studio. Clearing it
     // again is the stream's job — it is the connection that knows.
     setConnected(false);
-    return {
-      ok: false,
-      status: 0,
-      headers: new Headers(),
-      text: async () => '',
-      blob: async () => new Blob(),
-      json: async () => null,
-    };
+    return UNREACHED();
   }
+  // Not the studio either, but the stream is not told: a proxy timing out one
+  // long upload says nothing about the connection, and a banner set here
+  // would wait for a reconnect that never comes.
+  if (GATEWAY.has(res.status) && !res.headers.get('content-type')?.includes('application/json')) {
+    return UNREACHED();
+  }
+  return res;
 }
 
-// What to tell somebody, when a route's own message would be a guess. No
-// connection is never the file's fault, so it never reads like it.
-export const problem = (res, fallback) => (res.status === 0 ? NO_CONNECTION : fallback);
+// What to tell somebody a request failed with: the studio's own words when it
+// answered, else what was being tried. When it could not be reached at all,
+// that comes first and what was being tried rides along in brackets — the
+// trouble is the connection, never the file.
+export function problem(res, fallback) {
+  if (res.status !== 0) return res.body?.error ?? fallback;
+  const what = fallback.replace(/\.$/, '');
+  return `${NO_CONNECTION.replace(/\.$/, '')} (${what.charAt(0).toLowerCase()}${what.slice(1)})`;
+}
 
 export async function api(method, path, body) {
   const opts = { method, headers: {} };
@@ -811,7 +832,7 @@ export async function start() {
   const me = await api('GET', '/api/me');
   // A studio that cannot be reached is not a studio you are signed out of, and
   // the sign-in form on its own says the wrong thing.
-  if (me.status === 0) S.authError = NO_CONNECTION;
+  if (me.status === 0) S.authError = problem(me, 'Could not load the studio.');
   if (me.ok) {
     S.me = me.body;
     await Promise.all([loadProjects(), loadAgents(), loadPeople()]);
@@ -929,7 +950,7 @@ export async function openProject(slug, { view = null } = {}) {
   let res = await api('GET', `/api/projects/${slug}${wanted ? `?chat=${wanted}` : ''}`);
   if (res.status === 404 && wanted) res = await api('GET', `/api/projects/${slug}`);
   if (!res.ok) {
-    say(res.status === 404 ? 'That game does not exist.' : 'Could not open that game.', true);
+    say(res.status === 404 ? 'That game does not exist.' : problem(res, 'Could not open that game.'), true);
     return;
   }
   S.slug = slug;
@@ -1045,7 +1066,7 @@ function renderAuth() {
       await start();
       return;
     }
-    S.authError = res.body?.error ?? 'Could not sign in.';
+    S.authError = problem(res, 'Could not sign in.');
     render();
   };
 

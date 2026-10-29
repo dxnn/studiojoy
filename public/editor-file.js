@@ -5,7 +5,16 @@
 // 409 being somebody else's save). What each does with the model, the
 // selection and the parked copy stays its own.
 
-import { S, send, say, render, NO_CONNECTION, encodePath } from './main.js';
+import { S, send, say, render, problem, encodePath } from './main.js';
+
+// A file that could not be read has not grown past anything: its editor says
+// why in a sentence of its own — the connection, as often as not — rather
+// than inside the one that blames the file.
+export const unreadState = (res, file) => ({ grown: problem(res, `Could not read ${file}.`), unread: true });
+
+export const grownLine = (st, file, editor) => (st.unread
+  ? st.grown
+  : `${file} has grown past the ${editor} editor — ${st.grown}.`);
 
 // `parse(text)` is the editor's model reader: `{ ok: true, … }`, or
 // `{ ok: false, reason }` when the file has grown past it. The answer is
@@ -17,9 +26,7 @@ export async function readEditorFile(slug, file, parse) {
   }
   const res = await send(`/api/projects/${slug}/files/${encodePath(file)}`);
   if (S.slug !== slug) return null;
-  if (!res.ok) {
-    return { state: { grown: res.status === 0 ? NO_CONNECTION : `the studio could not read ${file}` } };
-  }
+  if (!res.ok) return { state: unreadState(res, file) };
   const text = await res.text();
   if (S.slug !== slug) return null;
   const read = parse(text);
@@ -46,7 +53,7 @@ export async function writeEditorFile(file, text, {
     return null;
   }
   if (!res.ok) {
-    say(res.status === 0 ? NO_CONNECTION : (body?.error ?? `Could not save the ${noun}.`), true);
+    say(problem(res, body?.error ?? `Could not save the ${noun}.`), true);
     return null;
   }
   return body.etag;

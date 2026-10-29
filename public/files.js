@@ -5,7 +5,7 @@
 
 import {
   S, api, say, send, render, showMode, frozen, loadProjects, encodePath,
-  problem, NO_CONNECTION, hasTree,
+  problem, hasTree,
 } from './main.js';
 import {
   isDrawable, startDrawing, flushPalette, saveDrawing,
@@ -341,7 +341,7 @@ export async function createFile(path) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    say(body?.error ?? 'Could not make that file.', true);
+    say(problem(res, body?.error ?? 'Could not make that file.'), true);
     return;
   }
   await refreshFiles();
@@ -410,7 +410,7 @@ export async function renameFile(from, to) {
   if (!to || to === from) return;
   const res = await api('POST', `/api/projects/${S.slug}/files/move`, { from, to });
   if (!res.ok) {
-    say(res.body?.error ?? `Could not rename ${from}.`, true);
+    say(problem(res, `Could not rename ${from}.`), true);
     return;
   }
   S.previewNonce += 1;
@@ -433,7 +433,7 @@ export async function duplicateFile(from, to) {
   if (!to || to === from) return;
   const res = await api('POST', `/api/projects/${S.slug}/files/duplicate`, { from, to });
   if (!res.ok) {
-    say(res.body?.error ?? `Could not duplicate ${from}.`, true);
+    say(problem(res, `Could not duplicate ${from}.`), true);
     return;
   }
   S.previewNonce += 1;
@@ -449,7 +449,7 @@ export async function duplicateFile(from, to) {
 export async function deleteFile(path) {
   const res = await api('DELETE', `/api/projects/${S.slug}/files/${encodePath(path)}`);
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not delete that file.', true);
+    say(problem(res, 'Could not delete that file.'), true);
     return false;
   }
   if (S.open?.path === path) S.open = null;
@@ -464,7 +464,7 @@ export async function deleteFile(path) {
 export async function setOpenEdit(open) {
   const res = await api('POST', `/api/projects/${S.slug}/open`, { open_edit: open });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not change that.', true);
+    say(problem(res, 'Could not change that.'), true);
     return;
   }
   S.project.open_edit = open;
@@ -483,7 +483,7 @@ export async function setAuthors(method, userId) {
     : `/api/projects/${S.slug}/authors/${userId}`;
   const res = await api(method, path, method === 'POST' ? { user_id: userId } : undefined);
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not change who can edit this.', true);
+    say(problem(res, 'Could not change who can edit this.'), true);
     return;
   }
   S.project.authors = res.body.authors;
@@ -496,7 +496,7 @@ export async function setAuthors(method, userId) {
 export async function setPublished(published) {
   const res = await api('POST', `/api/projects/${S.slug}/publish`, { published });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not change that.', true);
+    say(problem(res, 'Could not change that.'), true);
     return;
   }
   S.project.published = published;
@@ -512,7 +512,7 @@ export async function copyFileTo(slug, from, to) {
     from_slug: S.slug, from_path: from, to_path: to,
   });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not copy that file.', true);
+    say(problem(res, 'Could not copy that file.'), true);
     return;
   }
   const game = S.projects.find((p) => p.slug === slug);
@@ -525,7 +525,7 @@ export async function copyFileTo(slug, from, to) {
 export async function addLibrary(name) {
   const res = await api('POST', `/api/projects/${S.slug}/libraries`, { name });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not add that library.', true);
+    say(problem(res, 'Could not add that library.'), true);
     return;
   }
   await refreshFiles();
@@ -538,7 +538,7 @@ export async function addLibrary(name) {
 export async function shareArt(path, { kind, name, who }) {
   const read = await send(`/api/projects/${S.slug}/files/${encodePath(path)}`);
   if (!read.ok) {
-    say(read.status === 0 ? NO_CONNECTION : `Could not read ${path}.`, true);
+    say(problem(read, `Could not read ${path}.`), true);
     return;
   }
   const q = new URLSearchParams({ kind, name, ...(who ? { who } : {}) });
@@ -549,7 +549,7 @@ export async function shareArt(path, { kind, name, who }) {
   });
   if (!res.ok) {
     const parsed = await res.json().catch(() => null);
-    say(res.status === 0 ? NO_CONNECTION : (parsed?.error ?? 'Could not share that picture.'), true);
+    say(problem(res, parsed?.error ?? 'Could not share that picture.'), true);
     return;
   }
   dropArtIndex();
@@ -561,7 +561,7 @@ export async function shareArt(path, { kind, name, who }) {
 export async function unshareArt(art) {
   const res = await api('DELETE', `/api/collection/${art.id}`);
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not take that picture out.', true);
+    say(problem(res, 'Could not take that picture out.'), true);
     return;
   }
   dropArtIndex();

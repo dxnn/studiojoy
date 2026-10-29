@@ -6,7 +6,7 @@
 
 import { h } from './dom.js';
 import {
-  S, api, say, render, composerBox, canTalk, showMode, prefs, frozen,
+  S, api, say, render, composerBox, canTalk, showMode, prefs, frozen, problem,
 } from './main.js';
 import { liveMapFor, pendingMapFor, applyMessage } from './stream.js';
 import { keepShot } from './telemetry.js';
@@ -257,7 +257,7 @@ export async function attachAgent(agent) {
     agent_id: agent.id, chatty: true,
   });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not add that helper.', true);
+    say(problem(res, 'Could not add that helper.'), true);
     return;
   }
   S.project.agents.push({
@@ -276,7 +276,7 @@ export async function detachAgent(a) {
     'DELETE', `/api/projects/${S.slug}/chats/${S.chat.id}/agents/${a.agent_id}`,
   );
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not take that helper out.', true);
+    say(problem(res, 'Could not take that helper out.'), true);
     return;
   }
   S.project.agents = S.project.agents.filter((x) => x.agent_id !== a.agent_id);
@@ -289,7 +289,7 @@ export async function toggleChatty(a) {
     { chatty: !a.chatty },
   );
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not change that helper.', true);
+    say(problem(res, 'Could not change that helper.'), true);
     return;
   }
   a.chatty = !a.chatty;
@@ -317,7 +317,7 @@ export async function openChat(id) {
   }
   const res = await api('GET', `/api/projects/${S.slug}?chat=${id}`);
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not open that chat.', true);
+    say(problem(res, 'Could not open that chat.'), true);
     return;
   }
   // Who is in the room is about to change, and the menu is a list of them.
@@ -339,7 +339,7 @@ export async function openChat(id) {
 export async function createChat(name) {
   const res = await api('POST', `/api/projects/${S.slug}/chats`, { name });
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not make that chat.', true);
+    say(problem(res, 'Could not make that chat.'), true);
     return false;
   }
   S.chats.push(res.body);
@@ -418,7 +418,7 @@ async function post(slug, chatId, localId, text) {
   }
   map.get(localId).status = 'failed';
   render();
-  say(res.body?.error ?? 'Could not send that.', true);
+  say(problem(res, 'Could not send that.'), true);
 }
 
 // `:wave:` becomes 👋 here, before the bubble goes on screen, so what shows

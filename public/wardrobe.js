@@ -7,7 +7,7 @@
 
 import { h } from './dom.js';
 import {
-  S, render, api, send, say, openProject, prefs, urlAs,
+  S, render, api, send, say, openProject, prefs, urlAs, problem,
 } from './main.js';
 import {
   SLOTS, FIGURE_STYLE, hasShape, placeStyle,
@@ -42,7 +42,7 @@ export async function loadWardrobe() {
   const res = await api('GET', '/api/gear');
   if (!S.wardrobe) return;
   if (res.ok) S.wardrobe.data = res.body;
-  else say(res.body?.error ?? 'Could not open the wardrobe.', true);
+  else say(problem(res, 'Could not open the wardrobe.'), true);
   render();
 }
 
@@ -55,7 +55,7 @@ export function closeWardrobe() {
 
 async function wear(slot, id) {
   const res = await api('PUT', '/api/me/avatar', { [slot]: id });
-  if (!res.ok) { say(res.body?.error ?? 'Could not put that on.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not put that on.'), true); return; }
   S.me.avatar = res.body;
   if (S.wardrobe?.data) S.wardrobe.data.wearing = res.body;
   // The crew list and the chat draw everybody from it, you included.
@@ -65,7 +65,7 @@ async function wear(slot, id) {
 
 async function buy(piece) {
   const res = await api('POST', `/api/gear/${piece.id}/buy`);
-  if (!res.ok) { say(res.body?.error ?? 'Could not buy that.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not buy that.'), true); return; }
   S.me.joy = res.body.joy;
   say(`“${piece.name}” is yours.`);
   await loadWardrobe();
@@ -141,7 +141,7 @@ async function makeIt() {
     method: 'POST', headers: { 'content-type': 'image/png' }, body,
   });
   const answer = await res.json().catch(() => null);
-  if (!res.ok) { say(answer?.error ?? 'Could not make that.', true); return; }
+  if (!res.ok) { say(problem(res, answer?.error ?? 'Could not make that.'), true); return; }
   stopDrawing();
   say(`“${answer.name}” is in the wardrobe — yours, and everybody else's to buy.`);
   await loadWardrobe();

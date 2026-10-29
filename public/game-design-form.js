@@ -6,7 +6,7 @@
 
 import { h } from './dom.js';
 import {
-  S, send, api, say, render, frozen, urlAs, openProject, encodePath,
+  S, send, api, say, render, frozen, urlAs, openProject, encodePath, problem,
 } from './main.js';
 import { openFile } from './files.js';
 import { editorsFor } from './game-types.js';
@@ -65,7 +65,7 @@ async function answer(card, value) {
   });
   S.design.busy = false;
   if (!res.ok) {
-    say('Could not save that answer.', true);
+    say(problem(res, 'Could not save that answer.'), true);
   } else {
     Object.assign(S.design, { text, asking: null, other: false, draft: null });
   }
@@ -87,7 +87,7 @@ async function makeIt() {
   const res = await api('POST', `/api/projects/${S.slug}/design`, pick);
   if (!res.ok) {
     S.design.making = false;
-    say(res.body?.error ?? 'Could not make it.', true);
+    say(problem(res, 'Could not make it.'), true);
     render();
     return;
   }

@@ -21,7 +21,7 @@ export async function loadScores() {
 
 async function toggleScores(on) {
   const res = await api('PATCH', `/api/projects/${S.slug}`, { scores_on: on });
-  if (!res.ok) { say(res.body?.error ?? 'Could not change the scoreboard.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not change the scoreboard.'), true); return; }
   S.project.scores_on = on;
   render();
 }

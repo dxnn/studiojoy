@@ -6,7 +6,7 @@
 
 import { h } from './dom.js';
 import {
-  S, render, api, send, say, frozen, more, sizeText,
+  S, render, api, send, say, frozen, more, sizeText, problem,
 } from './main.js';
 import { LOOK_ROLES } from './drawing.js';
 
@@ -48,7 +48,7 @@ export function wearLook() {
 
 async function change(path, method, body) {
   const res = await api(method, `/api/projects/${S.slug}/${path}`, body);
-  if (!res.ok) say(res.body?.error ?? 'Could not change that.', true);
+  if (!res.ok) say(problem(res, 'Could not change that.'), true);
   else await reloadGallery();
   return res.ok;
 }
@@ -72,7 +72,7 @@ async function upload(files) {
     });
     if (!res.ok) {
       const body = await res.json().catch(() => null);
-      say(`${file.name}: ${body?.error ?? 'could not add it.'}`, true);
+      say(`${file.name}: ${problem(res, body?.error ?? 'could not add it.')}`, true);
       continue;
     }
     added += 1;

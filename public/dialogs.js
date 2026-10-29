@@ -12,6 +12,7 @@ import {
 } from './upload.js';
 import {
   S, api, say, send, render, urlAs, openProject, loadProjects, loadAgents, frozen, encodePath,
+  problem,
 } from './main.js';
 import {
   syncAttached, attachAgent, createChat, mentionPerson,
@@ -210,7 +211,7 @@ export function dialogFor(d) {
             ? { name: name.value.trim(), kind, design: true }
             : { name: name.value.trim(), kind };
           const res = await api('POST', '/api/projects', body);
-          if (!res.ok) { err.textContent = res.body?.error ?? 'Could not make that.'; return; }
+          if (!res.ok) { err.textContent = problem(res, 'Could not make that.'); return; }
           close();
           await loadProjects();
           // The answer says which conversation to open on — the human-only
@@ -236,7 +237,7 @@ export function dialogFor(d) {
         class: 'filled', text: 'Rename',
         onclick: async () => {
           const res = await api('PATCH', `/api/projects/${S.slug}`, { name: name.value.trim() });
-          if (!res.ok) { say(res.body?.error ?? 'Could not rename it.', true); return; }
+          if (!res.ok) { say(problem(res, 'Could not rename it.'), true); return; }
           close();
           await loadProjects();
           // Reopening the game you are already in is not somewhere new to go
@@ -267,7 +268,7 @@ export function dialogFor(d) {
           const res = await api('POST', `/api/projects/${S.slug}/archive`);
           close();
           if (!res.ok) {
-            say(res.body?.error ?? 'Could not archive it.', true);
+            say(problem(res, 'Could not archive it.'), true);
             return;
           }
           // Said now rather than learnt from the refetch: the way out of a
@@ -944,7 +945,7 @@ export function dialogFor(d) {
       let blob = d.file ?? null;
       if (!blob) {
         const res = await send(`/api/projects/${S.slug}/files/${encodePath(d.path)}`);
-        if (!res.ok) { note.textContent = 'The studio could not read this picture.'; return; }
+        if (!res.ok) { note.textContent = problem(res, 'The studio could not read this picture.'); return; }
         blob = await res.blob();
       }
       const bitmap = await createImageBitmap(blob).catch(() => null);
@@ -1282,7 +1283,7 @@ export function dialogFor(d) {
         class: 'filled', text: 'Save',
         onclick: async () => {
           const res = await api('PATCH', '/api/me', { alias: alias.value });
-          if (!res.ok) { err.textContent = res.body?.error ?? 'Could not change it.'; return; }
+          if (!res.ok) { err.textContent = problem(res, 'Could not change it.'); return; }
           S.me.alias = res.body.alias;
           close();
           say(`Every scoreboard calls you ${res.body.alias} now.`);
@@ -1469,7 +1470,7 @@ export function dialogFor(d) {
           if (!called) return;
           close();
           const res = await api('PATCH', `/api/projects/${S.slug}/chats/${d.chat.id}`, { name: called });
-          if (!res.ok) say(res.body?.error ?? 'Could not rename that chat.', true);
+          if (!res.ok) say(problem(res, 'Could not rename that chat.'), true);
         },
       })));
   }
@@ -1498,7 +1499,7 @@ export function dialogFor(d) {
           close();
           if (S.galleryOpen === d.item.id) S.galleryOpen = null;
           const res = await api('DELETE', `/api/projects/${S.slug}/items/${d.item.id}`);
-          if (!res.ok) say(res.body?.error ?? 'Could not take it out.', true);
+          if (!res.ok) say(problem(res, 'Could not take it out.'), true);
           await reloadGallery();
         },
       })));
@@ -1554,7 +1555,7 @@ export function dialogFor(d) {
         onclick: async () => {
           const body = { name: name.value.trim() };
           const res = await api('POST', `/api/projects/${S.slug}/fork`, body);
-          if (!res.ok) { err.textContent = res.body?.error ?? 'Could not copy that.'; return; }
+          if (!res.ok) { err.textContent = problem(res, 'Could not copy that.'); return; }
           close();
           await loadProjects();
           await openProject(res.body.slug);
@@ -1692,7 +1693,7 @@ export function dialogFor(d) {
             const res = editing
               ? await api('PATCH', `/api/agents/${d.agent.id}`, body)
               : await api('POST', '/api/agents', body);
-            if (!res.ok) { err.textContent = res.body?.error ?? 'Could not save that helper.'; return; }
+            if (!res.ok) { err.textContent = problem(res, 'Could not save that helper.'); return; }
             close();
             await loadAgents();
             syncAttached();

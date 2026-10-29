@@ -23,7 +23,7 @@ import {
 import { h, inspector, fieldRow } from './dom.js';
 import { S, render, say, frozen, more } from './main.js';
 import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile } from './editor-file.js';
+import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
 import { planCanvas } from './plan-canvas.js';
 import { tryFrom } from './preview-player.js';
 
@@ -234,7 +234,7 @@ export function renderLevelEditor() {
   if (st.missing) return note(h('p', { text: `There is no ${LEVEL_FILE} in this game, so there is no level to paint here.` }));
   if (st.grown) {
     return note(
-      h('p', { text: `${LEVEL_FILE} has grown past the level editor — ${st.grown}.` }),
+      h('p', { text: grownLine(st, LEVEL_FILE, 'level') }),
       h('p', {}, h('button', { class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(LEVEL_FILE) })),
     );
   }

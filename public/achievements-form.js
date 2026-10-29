@@ -23,11 +23,11 @@ import {
 } from './achievements-editor.js';
 import { h, icon } from './dom.js';
 import {
-  S, render, send, say, api, frozen, encodePath, NO_CONNECTION,
+  S, render, send, say, api, frozen, encodePath, problem,
 } from './main.js';
 import { momentsFor } from './telemetry.js';
 import { chooseFile, refreshFiles } from './files.js';
-import { writeEditorFile } from './editor-file.js';
+import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
 import { askForAchievements } from './chats.js';
 
 // The way to a game's first achievements, beside the form and in the empty
@@ -75,9 +75,7 @@ export async function loadAchievements() {
   const res = await send(`/api/projects/${slug}/files/${encodePath(ACHIEVEMENTS_FILE)}`);
   if (S.slug !== slug) return;
   if (!res.ok) {
-    S.achievements = {
-      grown: res.status === 0 ? NO_CONNECTION : `the studio could not read ${ACHIEVEMENTS_FILE}`,
-    };
+    S.achievements = unreadState(res, ACHIEVEMENTS_FILE);
     return;
   }
   const text = await res.text();
@@ -239,7 +237,7 @@ export async function loadCounts(slug) {
 // Chips from the stash onto one achievement, for good (server/joy.js).
 async function putChips(slug, a, chips) {
   const res = await api('POST', `/api/projects/${slug}/achievements/${encodePath(a.id)}/chips`, { chips });
-  if (!res.ok) { say(res.body?.error ?? NO_CONNECTION, true); return; }
+  if (!res.ok) { say(problem(res, 'Could not put chips on that achievement.'), true); return; }
   const have = counts.get(slug);
   if (have) {
     have.joy.set(a.id, res.body.joy);
@@ -259,7 +257,7 @@ export function renderAchievementsTab() {
       h('p', {
         text: st.missing
           ? `${st.grown} — npm run sweep gives it one.`
-          : `${ACHIEVEMENTS_FILE} has grown past the achievements editor — ${st.grown}.`,
+          : grownLine(st, ACHIEVEMENTS_FILE, 'achievements'),
       }),
       st.missing ? null : h('p', {}, h('button', {
         class: 'link', text: 'Show the text', onclick: () => chooseFile(ACHIEVEMENTS_FILE),

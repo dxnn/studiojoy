@@ -27,10 +27,10 @@ import {
 import { titleWords, withTitleWords, WORDS_FILE } from './story-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
 import {
-  S, render, send, say, frozen, encodePath, commitNow, more, NO_CONNECTION, prefs,
+  S, render, send, say, frozen, encodePath, commitNow, more, problem, prefs,
 } from './main.js';
 import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile } from './editor-file.js';
+import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
 import { createPictureAt } from './drawing.js';
 import { tryFrom } from './preview-player.js';
 import {
@@ -196,7 +196,7 @@ async function saveWords(st) {
     return false;
   }
   if (!res.ok) {
-    say(res.status === 0 ? NO_CONNECTION : (body?.error ?? `Could not save ${WORDS_FILE}.`), true);
+    say(problem(res, body?.error ?? `Could not save ${WORDS_FILE}.`), true);
     return false;
   }
   if (S.adventure === st) {
@@ -491,7 +491,7 @@ async function putInExample() {
   const files = [];
   for (const file of example.uses) {
     const res = await send(`${ART}/${file}`);
-    if (!res.ok) { say(`Could not read ${file}.`, true); return; }
+    if (!res.ok) { say(problem(res, `Could not read ${file}.`), true); return; }
     files.push({ path: `${lands[file.split('/')[0]]}/${file.split('/').pop()}`, body: await res.blob() });
   }
   for (const item of example.items ?? []) {
@@ -666,7 +666,7 @@ export function renderAdventureEditor() {
   }
   if (st.grown) {
     return note(
-      h('p', { text: `${ADVENTURE_FILE} has grown past the adventure editor — ${st.grown}.` }),
+      h('p', { text: grownLine(st, ADVENTURE_FILE, 'adventure') }),
       h('p', {}, h('button', {
         class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(ADVENTURE_FILE),
       })),

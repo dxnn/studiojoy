@@ -8,7 +8,7 @@ import {
   S, render, prefs, isChat, hasTree, agentName, urlAs, openProject,
   composerBox, sendComposer, send, api, say, sizeText,
   openMode, showMode, renderModeBody, frozen, canTalk, nearQuota,
-  more, placeMenu,
+  more, placeMenu, problem,
 } from './main.js';
 import { toolLabel, thinkingFor } from './stream.js';
 import { loadDiff, loadHistory, historyNeedsLoad } from './history.js';
@@ -124,7 +124,7 @@ async function toggleReceipt(msg) {
     return;
   }
   const res = await send(`/api/messages/${msg.id}/receipt`);
-  if (!res.ok) { say('Could not read what this reply was given.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not read what this reply was given.'), true); return; }
   const { breakdown, prompt_held: promptHeld } = await res.json();
   S.receipt = { id: msg.id, breakdown, promptHeld };
   render();
@@ -243,7 +243,7 @@ async function loadWorking(msg, kept) {
   kept.loading = true;
   const res = await send(`/api/messages/${msg.id}/working`);
   kept.loading = false;
-  if (!res.ok) { say('Could not read what this helper said on the way.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not read what this helper said on the way.'), true); return; }
   kept.text = await res.text();
   render();
 }
@@ -290,7 +290,7 @@ async function toggleReaction(msg, emoji) {
     // Put it back the way it was — only your own reaction can have moved.
     applyReactionDelta(msg, { emoji, ...me, action: action === 'add' ? 'remove' : 'add' });
     render();
-    say(res.body?.error ?? 'The reaction did not go through.', true);
+    say(problem(res, 'The reaction did not go through.'), true);
   }
 }
 
@@ -420,12 +420,12 @@ const piecesLeft = (pieces) => pieces
 async function savePlan(msg, patch) {
   const res = await api('PATCH', `/api/plans/${msg.id}`, patch);
   // The card follows plan.update; nothing to paint here.
-  if (!res.ok) say(res.body?.error ?? 'Could not change the plan.', true);
+  if (!res.ok) say(problem(res, 'Could not change the plan.'), true);
 }
 
 async function buildPlan(msg) {
   const res = await api('POST', `/api/plans/${msg.id}/build`);
-  if (!res.ok) say(res.body?.error ?? 'Could not start building.', true);
+  if (!res.ok) say(problem(res, 'Could not start building.'), true);
 }
 
 // One line of the card. Done: the tick, the title, the files it changed, its
@@ -502,7 +502,7 @@ async function openPiece(id) {
   const res = await send(`/api/messages/${id}`);
   if (!res.ok) {
     S.pieceOpen = null;
-    say('Could not open that piece.', true);
+    say(problem(res, 'Could not open that piece.'), true);
     return;
   }
   S.pieceOpen = { id, msg: await res.json() };
@@ -652,7 +652,7 @@ async function cancelLive(agentId, entry, button) {
   if (!res.ok && res.status !== 409) {
     entry.cancelling = false;
     button.hidden = false;
-    say(res.body?.error ?? 'Could not cancel it.', true);
+    say(problem(res, 'Could not cancel it.'), true);
   }
 }
 
@@ -705,7 +705,7 @@ function helperGap() {
 // game is reopened so every control it froze comes back.
 async function unarchiveProject() {
   const res = await api('POST', `/api/projects/${S.slug}/unarchive`);
-  if (!res.ok) { say(res.body?.error ?? 'Could not unarchive it.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not unarchive it.'), true); return; }
   S.project.archived = false;
   // Unarchiving the game you are already in is not somewhere new to go Back
   // from, even though it changes what the bar offers.

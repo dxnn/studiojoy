@@ -24,7 +24,7 @@ import {
   S, render, send, say, frozen, encodePath, more,
 } from './main.js';
 import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile } from './editor-file.js';
+import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
 import { planCanvas } from './plan-canvas.js';
 import { tryFrom } from './preview-player.js';
 
@@ -296,7 +296,7 @@ export function renderTrackEditor() {
   if (st.missing) return note(h('p', { text: `There is no ${TRACK_FILE} in this game, so there is no track to draw here.` }));
   if (st.grown) {
     return note(
-      h('p', { text: `${TRACK_FILE} has grown past the track editor — ${st.grown}.` }),
+      h('p', { text: grownLine(st, TRACK_FILE, 'track') }),
       h('p', {}, h('button', { class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(TRACK_FILE) })),
     );
   }

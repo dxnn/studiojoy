@@ -31,7 +31,7 @@ import {
 } from './story-editor.js';
 import { h } from './dom.js';
 import {
-  S, render, prefs, say, send, api, loadMe,
+  S, render, prefs, say, send, api, loadMe, problem,
 } from './main.js';
 import { createPictureAt } from './drawing.js';
 import { writeFiles } from './upload.js';
@@ -206,7 +206,7 @@ async function asked(from, what, body) {
   const res = await api('POST', `/api/projects/${S.slug}/story/${what}`, body);
   for (const el of fields) el.disabled = false;
   if (S.me?.daily_tokens) loadMe();
-  if (!res.ok) say(res.body?.error ?? 'The studio could not do that just now.', true);
+  if (!res.ok) say(problem(res, 'The studio could not do that just now.'), true);
   return res;
 }
 
@@ -353,7 +353,7 @@ async function putInExample() {
   const files = [];
   for (const file of example.uses) {
     const res = await send(`${ART}/${file}`);
-    if (!res.ok) { say(`Could not read ${file}.`, true); return; }
+    if (!res.ok) { say(problem(res, `Could not read ${file}.`), true); return; }
     files.push({ path: landing(file), body: await res.blob() });
   }
   const text = await send(`${ART}/${example.story}`).then((r) => (r.ok ? r.text() : null));

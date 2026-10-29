@@ -3,7 +3,7 @@
 // and the admin panel's writes go through studioChange, which is the one
 // call every change in it makes so each ends with the same refreshed numbers.
 
-import { S, api, say, render } from './main.js';
+import { S, api, say, render, problem } from './main.js';
 
 export async function loadPeople() {
   const res = await api('GET', '/api/users');
@@ -18,7 +18,7 @@ export async function loadPeople() {
 export async function loadStudio() {
   const res = await api('GET', '/api/admin/studio');
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not read the studio settings.', true);
+    say(problem(res, 'Could not read the studio settings.'), true);
     return false;
   }
   S.admin = res.body;
@@ -30,7 +30,7 @@ export async function loadStudio() {
 export async function studioChange(method, path, body) {
   const res = await api(method, `/api/admin${path}`, body);
   if (!res.ok) {
-    say(res.body?.error ?? 'Could not do that.', true);
+    say(problem(res, 'Could not do that.'), true);
     return false;
   }
   await loadStudio();

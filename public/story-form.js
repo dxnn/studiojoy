@@ -27,10 +27,10 @@ import {
 } from './story-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
 import {
-  S, render, send, say, frozen, encodePath, commitNow, more, NO_CONNECTION,
+  S, render, send, say, frozen, encodePath, commitNow, more, problem,
 } from './main.js';
 import { refreshFiles, chooseFile } from './files.js';
-import { writeEditorFile } from './editor-file.js';
+import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
 import { createPictureAt } from './drawing.js';
 import { renderGuide, artCredit } from './story-guide.js';
 import { tryFrom } from './preview-player.js';
@@ -164,7 +164,7 @@ export async function loadStory() {
   ]);
   if (S.slug !== slug) return;
   if (!res.ok) {
-    S.story = { grown: res.status === 0 ? NO_CONNECTION : `the studio could not read ${STORY_FILE}` };
+    S.story = unreadState(res, STORY_FILE);
     return;
   }
   const text = await res.text();
@@ -289,7 +289,7 @@ async function saveWords(st) {
     return false;
   }
   if (!res.ok) {
-    say(res.status === 0 ? NO_CONNECTION : (body?.error ?? `Could not save ${WORDS_FILE}.`), true);
+    say(problem(res, body?.error ?? `Could not save ${WORDS_FILE}.`), true);
     return false;
   }
   if (S.story === st) {
@@ -474,7 +474,7 @@ export function renderStoryEditor() {
   }
   if (st.grown) {
     return note(
-      h('p', { text: `${STORY_FILE} has grown past the story editor — ${st.grown}.` }),
+      h('p', { text: grownLine(st, STORY_FILE, 'story') }),
       h('p', {}, h('button', {
         class: 'link', text: 'Open it under Taste', onclick: () => chooseFile(STORY_FILE),
       })),

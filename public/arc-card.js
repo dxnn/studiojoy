@@ -10,7 +10,7 @@
 
 import { h } from './dom.js';
 import {
-  S, api, say, render, prefs, frozen, more, isChat,
+  S, api, say, render, prefs, frozen, more, isChat, problem,
 } from './main.js';
 import { arcFor, checks } from './arc.js';
 import { askBuilder } from './chats.js';
@@ -20,7 +20,7 @@ const folded = () => prefs.get(key(), 'open') === 'closed';
 
 async function setStage(stage) {
   const res = await api('POST', `/api/projects/${S.slug}/stage`, { stage });
-  if (!res.ok) { say(res.body?.error ?? 'Could not change that.', true); return; }
+  if (!res.ok) { say(problem(res, 'Could not change that.'), true); return; }
   S.project.stage = stage;
   render();
 }
