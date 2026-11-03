@@ -94,6 +94,11 @@ const listenFailed = (label, envVar) => (err) => {
   }
   process.exit(1);
 };
+// No limit on how long a request may take, so a big movie on a phone's
+// connection is not cut off at Node's five minutes — a gallery's files have
+// no size cap (spec/ §10). The 60 s for the headers to arrive still holds.
+// Only the studio: the games origin takes no uploads.
+studio.requestTimeout = 0;
 studio.on('error', listenFailed('studio', 'PORT'));
 games.on('error', listenFailed('games', 'GAMES_PORT'));
 

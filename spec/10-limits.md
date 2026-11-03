@@ -71,7 +71,9 @@ everybody else.
   game's tree holds in git, and the store is not git. An upload is bounded
   by the uploader's 1 GB alone, and stopped mid-stream where it passes it
   (`roomFor`, §4), counted on whoever added each thing. 500 things a
-  gallery.
+  gallery. Nor a cap on how long it takes: the studio's listener has
+  `requestTimeout = 0` (Node's default would cut a request off at five
+  minutes); the 60 s for its headers still holds.
 - Sign-up: 5 / 10 min / IP; name ≤ 100 chars and control-free, password
   6–200 chars, email ≤ 254; body 1 KB, as is `/_login`'s.
 - Player sessions: 90 days, cookie `Max-Age` and row age both.
