@@ -15,7 +15,11 @@ import {
 } from '../server/compress.js';
 import { setup, signIn, startGames, scratchDir } from './helpers.js';
 
-const JPEG = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]);
+// Shaped enough for clean.js to follow: a JFIF, one scan of `n` bytes, the end.
+const JPEG = (n) => Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 7]), Buffer.from('JFIF\0', 'latin1'),
+  Buffer.from([0xff, 0xda, 0, 2]), Buffer.alloc(n, 7), Buffer.from([0xff, 0xd9]),
+]);
 const MP4 = (n) => Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypisom'), Buffer.alloc(n, 3)]);
 
 // A JPEG's EXIF block with one tag, Orientation, in either byte order.
@@ -97,9 +101,11 @@ test('a big photo is shown compressed, its original a link away, here and behind
 
     const [item] = await items(app);
     assert.equal(item.compressed, true);
-    assert.equal(item.shown.size, 1004);
+    assert.equal(item.shown.size, JPEG(1000).length);
     assert.equal(item.src, `/api/projects/pics/media/${item.shown.hash}`);
-    assert.deepEqual(item.original, { hash: up.body.hash, size: 10004, src: `/api/projects/pics/media/${up.body.hash}` });
+    assert.deepEqual(item.original, {
+      hash: up.body.hash, size: JPEG(10000).length, src: `/api/projects/pics/media/${up.body.hash}`, clean: true,
+    });
     assert.equal((await app.client.get(item.src)).status, 200);
     assert.equal((await app.client.get(item.original.src)).status, 200);
 

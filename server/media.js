@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { finished } from 'node:stream/promises';
 import { HttpError } from './http/respond.js';
+import { cleanFile } from './clean.js';
 
 // No size cap of its own: the store is not git, so a file is as big as it is
 // (MAX_FILE_BYTES is a cap on what goes in a game's tree, never here).
@@ -64,9 +65,14 @@ export function mediaPath(mediaDir, { hash, mime }) {
 // to a file under `tmp/` while they are hashed and counted, and only a whole,
 // recognised file is given its name: a dropped upload or a refused one leaves
 // nothing behind. Past `room` bytes it is refused with `full`, as soon as it
-// gets there — the uploader's quota, not a cap on the file. Returns the
+// gets there — the uploader's quota, not a cap on the file. ⚠️ Made clean
+// before it is named (server/clean.js), so a photo's GPS never lands in the
+// store: a picture always, a movie or a song with `tools` (ffmpeg). `clean`
+// says the bytes are clean already — ffmpeg's own copies. Returns the
 // media's row.
-export async function putMedia(db, mediaDir, source, { room = Infinity, full } = {}) {
+export async function putMedia(db, mediaDir, source, {
+  room = Infinity, full, tools = null, clean = false,
+} = {}) {
   const tmpDir = path.join(mediaDir, 'tmp');
   fs.mkdirSync(tmpDir, { recursive: true });
   const tmp = path.join(tmpDir, crypto.randomBytes(8).toString('hex'));
@@ -97,15 +103,40 @@ export async function putMedia(db, mediaDir, source, { room = Infinity, full } =
     throw err;
   }
 
-  const row = { hash: hash.digest('hex'), mime, size };
+  let digest = hash.digest('hex');
+  let isClean = clean;
+  if (!isClean) {
+    try {
+      isClean = await cleanFile(tmp, mime, tools);
+    } catch (err) {
+      fs.rmSync(tmp, { force: true });
+      throw err;
+    }
+    // Cleaning may have changed the bytes, and with them their name.
+    if (isClean) {
+      size = fs.statSync(tmp).size;
+      digest = await hashFile(tmp);
+    }
+  }
+
+  const row = { hash: digest, mime, size, clean: isClean ? 1 : 0 };
   const final = mediaPath(mediaDir, row);
   fs.mkdirSync(path.dirname(final), { recursive: true });
   // Already stored is the whole point: the same bytes are kept once.
   if (fs.existsSync(final)) fs.rmSync(tmp);
   else fs.renameSync(tmp, final);
-  db.prepare('INSERT OR IGNORE INTO media (hash, mime, size, created_at) VALUES (?, ?, ?, ?)')
-    .run(row.hash, row.mime, row.size, new Date().toISOString());
+  // The same bytes found clean later are clean from then on.
+  db.prepare(
+    `INSERT INTO media (hash, mime, size, created_at, clean) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (hash) DO UPDATE SET clean = MAX(clean, excluded.clean)`,
+  ).run(row.hash, row.mime, row.size, new Date().toISOString(), row.clean);
   return row;
+}
+
+async function hashFile(file) {
+  const hash = crypto.createHash('sha256');
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
 }
 
 function sniffOrRefuse(head) {

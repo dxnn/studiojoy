@@ -42,8 +42,10 @@ export function galleryRoutes(r) {
       // Not destroyed when putMedia stops reading: that would tear down the
       // socket before a 413 or a 415 could be written, and the person would
       // be told the connection dropped instead of why (server/http/body.js).
+      // Made clean before it is stored — a movie's by ffmpeg, so the answer
+      // waits the second or two that copying it takes (server/clean.js).
       media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }), {
-        room: roomFor(ctx.db, user), full: FULL,
+        room: roomFor(ctx.db, user), full: FULL, tools: ctx.compressor?.tools,
       });
     } catch (err) {
       ctx.req.pause();
@@ -78,7 +80,7 @@ export function galleryRoutes(r) {
     let media;
     try {
       media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }), {
-        room: roomFor(ctx.db, user) + item.size, full: FULL,
+        room: roomFor(ctx.db, user) + item.size, full: FULL, tools: ctx.compressor?.tools,
       });
     } catch (err) {
       ctx.req.pause();

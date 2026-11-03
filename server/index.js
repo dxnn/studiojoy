@@ -13,6 +13,7 @@ import { createOrchestrator } from './agents/orchestrator.js';
 import { DEFAULT_DAILY_TOKEN_BUDGET } from './budget.js';
 import { pushConfig } from './push.js';
 import { findTools, startCompressing } from './compress.js';
+import { cleanGalleries } from './galleries.js';
 
 const apiKey = process.env.DEEPSEEK_API_KEY;
 if (!apiKey) {
@@ -53,9 +54,15 @@ const llm = createDeepSeek({
 const orchestrator = createOrchestrator({
   db, broker, mutex, pending, llm, gamesDir, dailyTokenBudget,
 });
-// Optional: without ffmpeg a gallery shows every file as it was added.
+// Optional: without ffmpeg a gallery shows every file as it was added, and a
+// movie keeps its metadata. Files stored before cleaning are cleaned first,
+// in the background, and then whatever is left to compress is.
 const ffmpegTools = await findTools();
-const compressor = startCompressing({ db, mediaDir, broker, tools: ffmpegTools });
+const cleaning = cleanGalleries(db, mediaDir, ffmpegTools)
+  .catch((err) => console.error(`cleaning the galleries: ${err.message}`));
+const compressor = startCompressing({
+  db, mediaDir, broker, tools: ffmpegTools, after: cleaning,
+});
 
 // Two listeners, one process, deliberately separate origins (spec.md §7):
 // game code written by an LLM must not be able to reach the studio's cookie.

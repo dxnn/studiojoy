@@ -347,7 +347,7 @@ const MIGRATIONS = [
 
   // One row per file in the media store (server/media.js): its bytes are on
   // disk under MEDIA_DIR, named by `hash`, and never change. The row is what
-  // says which kind it is without opening it.
+  // says which kind it is without opening it. `clean` is added below.
   `CREATE TABLE IF NOT EXISTS media (
     hash TEXT PRIMARY KEY,
     mime TEXT NOT NULL,
@@ -596,6 +596,10 @@ export function openDb(dbPath) {
   // by *Make a new link*, so the old one is a 404 from that moment.
   addColumnIfMissing(db, 'galleries', 'share_token', 'TEXT');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_galleries_share ON galleries (share_token)');
+  // A media known to carry no metadata (server/clean.js): only a clean
+  // original is offered behind a share link. Everything stored before is
+  // not known to be, and is cleaned at boot (galleries.js, cleanGalleries).
+  addColumnIfMissing(db, 'media', 'clean', 'INTEGER NOT NULL DEFAULT 0');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
   // On, any account in the studio may change this project; off, only its

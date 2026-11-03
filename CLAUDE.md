@@ -604,6 +604,9 @@ specified:
   is the file's **compressed** copy, the **original** a link away
   (`server/compress.js`, spec/ §4, 2026-11-03) — real ffmpeg 9 on this
   laptop, never yet the server's older apt one, never a real phone's file.
+  ⚠️ Every file is made **clean** before the store names it
+  (`server/clean.js`): no EXIF, GPS or tags — a picture in plain JS, a movie
+  by ffmpeg — so only a clean original is offered behind a share link.
 - Typing an `@` in the composer opens the menu of everybody it could reach,
   people over helpers, filtered by the server's own rule (§6). ⚠️ It reads its
   keys before the composer does, or Enter sends half a sentence.

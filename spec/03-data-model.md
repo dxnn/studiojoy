@@ -918,6 +918,12 @@ and leaves the media, which the store never deletes. At most 500 a gallery;
 1 GB a person, summed over the items they added, so the same bytes added
 twice count twice. A compressed copy counts against nobody: the server made it.
 
+`media.clean` is 1 for a media known to carry no metadata (§4,
+`server/clean.js`) — every picture since 2026-11-03, a movie or a song when
+ffmpeg copied it, and every compressed copy — and 0 for one stored before, or
+with no ffmpeg to clean it. Only a clean original is offered or served behind
+a share link (§7).
+
 `compressed`, one row per media ffmpeg has been asked about (§4,
 `server/compress.js`): `hash` → `media`, the bytes compressed;
 `compressed_hash` → `media`, the **compressed** copy, or null when it was not

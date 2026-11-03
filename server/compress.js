@@ -19,6 +19,9 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { putMedia, mediaPath, kindOf } from './media.js';
+import { exifOrientation } from './clean.js';
+
+export { exifOrientation };
 
 export const KEEP = 0.5;
 const PICTURE_SIDE = 2048;
@@ -58,37 +61,9 @@ export async function findTools(env = process.env) {
   return a.code === 0 && b.code === 0 ? { ffmpeg, ffprobe, run } : null;
 }
 
-// A JPEG's EXIF Orientation, 1 to 8, or 1. Read here rather than left to
-// ffmpeg, which turns a photo by it in some versions and not in others.
-export function exifOrientation(buf) {
-  let at = 2;
-  while (at + 4 <= buf.length && buf[at] === 0xff) {
-    const marker = buf[at + 1];
-    const len = buf.readUInt16BE(at + 2);
-    if (marker === 0xe1 && buf.toString('latin1', at + 4, at + 10) === 'Exif\0\0') {
-      const t = at + 10;
-      const le = buf.toString('latin1', t, t + 2) === 'II';
-      const u16 = (o) => (le ? buf.readUInt16LE(o) : buf.readUInt16BE(o));
-      const u32 = (o) => (le ? buf.readUInt32LE(o) : buf.readUInt32BE(o));
-      const ifd = t + u32(t + 4);
-      if (ifd + 2 > buf.length) return 1;
-      for (let n = 0, count = u16(ifd); n < count; n += 1) {
-        const entry = ifd + 2 + n * 12;
-        if (entry + 12 > buf.length) return 1;
-        if (u16(entry) === 0x0112) {
-          const value = u16(entry + 8);
-          return value >= 1 && value <= 8 ? value : 1;
-        }
-      }
-      return 1;
-    }
-    if (marker === 0xda) return 1;
-    at += 2 + len;
-  }
-  return 1;
-}
-
-// What turns a photo upright for each Orientation.
+// What turns a photo upright for each Orientation — read by clean.js rather
+// than left to ffmpeg, which turns a photo by it in some versions and not in
+// others.
 const TURN = {
   2: 'hflip', 3: 'hflip,vflip', 4: 'vflip', 5: 'transpose=0', 6: 'transpose=1', 7: 'transpose=3', 8: 'transpose=2',
 };
@@ -174,7 +149,7 @@ export async function compressOne(db, mediaDir, tools, hash, now = () => new Dat
       } else if (how.always || fs.statSync(tmp).size <= media.size * KEEP) {
         // Through the store's own door, so what ffmpeg wrote is sniffed like
         // any upload before it is given a name.
-        made = await putMedia(db, mediaDir, fs.createReadStream(tmp));
+        made = await putMedia(db, mediaDir, fs.createReadStream(tmp), { clean: true });
       }
     } finally {
       fs.rmSync(tmp, { force: true });
@@ -187,9 +162,13 @@ export async function compressOne(db, mediaDir, tools, hash, now = () => new Dat
 
 // The one queue: every gallery file not tried yet, from the boot onwards, and
 // each new one as it is added. A file done is announced to every gallery
-// showing it, which reads itself again. With no tools, it does nothing.
-export function startCompressing({ db, mediaDir, broker, tools }) {
-  let chain = Promise.resolve();
+// showing it, which reads itself again. With no tools, it does nothing. The
+// boot's files wait for `after` — the boot's cleaning, which moves items onto
+// new bytes — so nothing is compressed twice.
+export function startCompressing({
+  db, mediaDir, broker, tools, after = null,
+}) {
+  let chain = Promise.resolve(after).catch(() => {});
   const waiting = new Set();
   const announce = (hash) => {
     const slugs = db.prepare(
@@ -208,10 +187,19 @@ export function startCompressing({ db, mediaDir, broker, tools }) {
     return chain;
   };
   if (tools) {
-    const untried = db.prepare(
-      `SELECT DISTINCT i.hash FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash WHERE c.hash IS NULL`,
-    ).all();
-    for (const { hash } of untried) queue(hash);
+    chain = chain.then(() => {
+      const untried = db.prepare(
+        `SELECT DISTINCT i.hash FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash WHERE c.hash IS NULL`,
+      ).all();
+      for (const { hash } of untried) queue(hash);
+    });
   }
-  return { queue, idle: () => chain };
+  // Settled once nothing is left, including what was queued while waiting.
+  const idle = async () => {
+    for (let seen = null; seen !== chain;) {
+      seen = chain;
+      await seen;
+    }
+  };
+  return { queue, idle, tools };
 }

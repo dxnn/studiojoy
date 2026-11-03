@@ -67,10 +67,13 @@ token is the whole of the lock — 128 random bits, as a session's — so both
 routes look it up on every request and a link replaced by *Make a new link*
 or ended by *Stop sharing* is a plain 404 for the page and every file at
 once. A hash reaches a file only through a gallery that shows it now, as in
-the studio — an item's own bytes, its compressed copy, or its original,
-which the viewer's *Original* link opens. ⚠️ So whoever has the link can have
-the original, a phone's EXIF and its GPS with it; the compressed copy that
-is shown carries no metadata (§4). No cookie is read and nothing is written. The page wears the
+the studio — but less (`sharedMediaIn`): what the page shows, and the
+original, which the viewer's *Original* link opens, ⚠️ only when it is
+**clean** (§4, `media.clean`). Every picture is cleaned before it is stored
+and every movie and song is when there is ffmpeg, so a phone's GPS reaches
+nobody through a link; a movie added with no ffmpeg keeps its metadata, and
+behind the link its original is neither offered nor served. What is shown is
+served whatever it is — it is the page. No cookie is read and nothing is written. The page wears the
 catalog's two headers, `no-store` and `X-Robots-Tag: noindex, nofollow`;
 the files `no-store` and `CSP: sandbox`, since a cached copy would outlive
 the link. Its cards open as the studio's do — one thing big in a dialog,

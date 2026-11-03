@@ -84,6 +84,26 @@ galleries are its first user.
   recognised file is renamed to its name — a refusal or a dropped upload
   leaves nothing. A name already there is the same bytes, so nothing is
   replaced.
+- ⚠️ **Made clean before it is named** (`server/clean.js`, since
+  2026-11-03): everything a camera or an app wrote about a file — EXIF, GPS,
+  XMP, IPTC, comments, tags — taken off, and nothing it looks or sounds like
+  touched, so a phone's location never lands in the store. A JPEG keeps its
+  JFIF, its ICC colour profile, Adobe's colour flag and its Orientation,
+  rewritten as an EXIF of that one tag; every scan is kept byte for byte
+  (tables between a progressive JPEG's scans included), and whatever follows
+  the end — a phone's second picture, with an EXIF of its own — goes. A PNG
+  keeps the chunks that draw it, an APNG's included; a WebP loses its EXIF
+  and XMP chunks and the flags that announced them. All three in plain JS,
+  no ffmpeg; a GIF is clean as it comes. A movie or a song needs ffmpeg:
+  its first picture and first sound copied, not re-encoded, into a file of
+  the same kind with nothing else (`-c copy -map_metadata -1`), which drops a
+  phone's location and timecode tracks and keeps its rotation — during the
+  upload, a second or two for a big movie, so the store never holds the
+  located one. With no ffmpeg a movie is kept as it came, `clean = 0`. A
+  picture this cannot follow is kept as it came too. At boot, every file a
+  gallery shows that is not clean is put through the same door and its items
+  moved onto the clean bytes (`cleanGalleries`), its compressed copy with
+  it; the old bytes stay, as below, but nothing reaches them.
 - **Compressed copies** (`server/compress.js`, since 2026-11-03): with ffmpeg
   on the server (`FFMPEG`, else the PATH; ffprobe beside it, or `FFPROBE`),
   every file added to a gallery is offered to it after the upload has
@@ -99,7 +119,7 @@ galleries are its first user.
   with ffmpeg's own turning off (`-noautorotate`), because some ffmpeg
   versions turn a JPEG by it and others do not; a movie's rotation ffmpeg
   applies the same in every version. Every copy is written with no metadata
-  (`-map_metadata -1`), so a phone's GPS stays in the original alone. With no
+  (`-map_metadata -1`) and stored as clean. With no
   ffmpeg nothing is compressed and everything else is as it was; at boot,
   every gallery file not yet tried is queued, so a studio that gains ffmpeg
   catches up by itself.

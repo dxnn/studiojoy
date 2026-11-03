@@ -33,7 +33,7 @@ import { catalogPage, playersPage, galleryPage } from './catalog.js';
 import { joyOf, joyOn } from './joy.js';
 import { gearBytes } from './gear.js';
 import { sendPicture } from './routes/gear.js';
-import { galleryForToken, galleryPublic, mediaIn } from './galleries.js';
+import { galleryForToken, galleryPublic, sharedMediaIn } from './galleries.js';
 import { mediaPath } from './media.js';
 
 const ENTRY_FILE = 'index.html';
@@ -483,14 +483,15 @@ export function createGamesApp({
       items: g.items.map(({
         kind, name, caption, shown, original,
       }) => ({
-        kind, name, caption, shown, original: original && { hash: original.hash, size: original.size },
+        // ⚠️ Only a clean original: one that is not may say where it was made.
+        kind, name, caption, shown, original: original?.clean ? { hash: original.hash, size: original.size } : null,
       })),
     }));
   });
 
   r.get('/_g/:token/:hash', async (ctx) => {
     const gallery = galleryForToken(db, ctx.params.token);
-    const media = gallery && mediaIn(db, gallery, ctx.params.hash);
+    const media = gallery && sharedMediaIn(db, gallery, ctx.params.hash);
     if (!media || !mediaDir) throw new HttpError(404, 'not found');
     // `sandbox` as in the studio: nothing a browser runs got into the store,
     // and this is the lock in case anything ever does (server/media.js).

@@ -4,10 +4,11 @@
 // the order it shows them, and its own words and colours to wear.
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { HttpError } from './http/respond.js';
-import { HOME_CHAT } from './db.js';
+import { HOME_CHAT, tx } from './db.js';
 import { createChat } from './chats.js';
-import { kindOf } from './media.js';
+import { kindOf, putMedia, mediaPath } from './media.js';
 import { forbiddenCharKind } from './util/text.js';
 
 export const MAX_ITEMS = 500;
@@ -32,7 +33,8 @@ export function startGallery(db, projectId, now = new Date().toISOString()) {
 // With its compressed copy (server/compress.js), when ffmpeg made one, and
 // its original: the bytes it was added with, which an edit never replaces.
 const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name,
-    cm.hash AS c_hash, cm.mime AS c_mime, cm.size AS c_size, om.hash AS o_hash, om.size AS o_size
+    cm.hash AS c_hash, cm.mime AS c_mime, cm.size AS c_size, om.hash AS o_hash, om.size AS o_size,
+    om.clean AS o_clean
   FROM gallery_items i
   JOIN media m ON m.hash = i.hash
   JOIN users u ON u.id = i.added_by
@@ -64,8 +66,11 @@ const itemPublic = (slug, row) => {
     src: url(shown.hash),
     shown,
     compressed: row.c_hash !== null,
-    // A link to it whenever it is not what is shown.
-    original: row.o_hash === shown.hash ? null : { hash: row.o_hash, size: row.o_size, src: url(row.o_hash) },
+    // A link to it whenever it is not what is shown. Only a clean one is
+    // offered behind the share link (server/clean.js).
+    original: row.o_hash === shown.hash ? null : {
+      hash: row.o_hash, size: row.o_size, src: url(row.o_hash), clean: row.o_clean === 1,
+    },
     edited: row.original_hash !== null,
   };
 };
@@ -259,3 +264,46 @@ export const mediaIn = (db, project, hash) => db.prepare(
       SELECT 1 FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash
        WHERE i.project_id = ? AND m.hash IN (i.hash, i.original_hash, c.compressed_hash))`,
 ).get(hash, project.id) ?? null;
+
+// ⚠️ Behind the share link, less (spec/ §7): what the page shows, and the
+// original only when it is clean — a movie added with no ffmpeg keeps where
+// it was filmed, and the link travels further than the studio does.
+export const sharedMediaIn = (db, project, hash) => db.prepare(
+  `SELECT m.* FROM media m
+    WHERE m.hash = ? AND EXISTS (
+      SELECT 1 FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash
+       WHERE i.project_id = ? AND (m.hash = COALESCE(c.compressed_hash, i.hash)
+          OR (m.clean = 1 AND m.hash = COALESCE(i.original_hash, i.hash))))`,
+).get(hash, project.id) ?? null;
+
+// Everything a gallery shows that is not known to be clean, made clean and
+// its items moved onto the clean bytes — at boot, for files stored before
+// cleaning was (spec/ §4). The old bytes stay where they are, since the store
+// never deletes, but nothing reaches them any more. Their compressed copy
+// comes along: the same picture, so nothing is made again. A movie or a song
+// waits for ffmpeg.
+export async function cleanGalleries(db, mediaDir, tools) {
+  const dirty = db.prepare(
+    `SELECT m.* FROM media m WHERE m.clean = 0
+        AND EXISTS (SELECT 1 FROM gallery_items i WHERE m.hash IN (i.hash, i.original_hash))`,
+  ).all();
+  for (const media of dirty) {
+    if (!media.mime.startsWith('image/') && !tools) continue;
+    let fresh;
+    try {
+      fresh = await putMedia(db, mediaDir, fs.createReadStream(mediaPath(mediaDir, media)), { tools });
+    } catch (err) {
+      console.error(`clean ${media.hash.slice(0, 12)}: ${err.message}`);
+      continue;
+    }
+    if (fresh.hash === media.hash || !fresh.clean) continue;
+    tx(db, () => {
+      db.prepare('UPDATE gallery_items SET hash = ? WHERE hash = ?').run(fresh.hash, media.hash);
+      db.prepare('UPDATE gallery_items SET original_hash = ? WHERE original_hash = ?').run(fresh.hash, media.hash);
+      db.prepare(
+        `INSERT OR IGNORE INTO compressed (hash, compressed_hash, made_at)
+         SELECT ?, compressed_hash, made_at FROM compressed WHERE hash = ?`,
+      ).run(fresh.hash, media.hash);
+    });
+  }
+}

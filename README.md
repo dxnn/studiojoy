@@ -92,7 +92,9 @@ what you are working on.
   [pm2](https://pm2.keymetrics.io).
 - Optional: **ffmpeg** (`sudo apt install ffmpeg`). With it, galleries show a
   compressed copy of a big photo, movie, GIF or WAV, the original a link
-  away; without it, everything is shown as it was added.
+  away, and a movie's location and tags are taken off as it is added (a
+  photo's always are); without it, everything is shown as it was added and a
+  movie keeps what its camera wrote.
 
 ## Try it on your own machine first
 
