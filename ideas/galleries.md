@@ -55,9 +55,9 @@ see into and organise.
   MP4, WebM; MP3, M4A, OGG, WAV. Never SVG (it carries script). No
   transcoding — no ffmpeg. An iPhone `.mov` plays in Safari and often not in
   Chrome; untested.
-- Caps: an image 10 MB, a track 30 MB, a movie 200 MB; 1 GB of media per
-  person, counted on the uploader, stored assets included. Uploads stream to
-  disk, never buffered.
+- No cap on a file — 10 MB is git's, and the store is not git (2026-11-03).
+  1 GB of media per person, counted on the uploader, stored assets included,
+  and found out mid-stream. Uploads stream to disk, never buffered.
 - `serveFile` answers Range with 206, or iOS Safari plays no `<video>`.
 - The standard set and big set show on the shelf as two read-only galleries,
   never in the Galleries tab. The shelf becomes: pick a gallery, then a

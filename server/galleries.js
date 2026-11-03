@@ -84,15 +84,17 @@ export const usedBy = (db, userId) => db.prepare(
     WHERE i.added_by = ?`,
 ).get(userId).n;
 
-// Asked before an upload is read and again once its size is known: the first
-// so a full gallery costs nobody a 200 MB wait, the second because only the
-// bytes say how big it was.
-export function assertRoom(db, project, user, adding = 0) {
+export const FULL = 'that would be more than the 1 GB you can put into galleries — take something out first';
+
+// What is left of somebody's 1 GB: an upload is stopped mid-stream past it
+// (putMedia's `room`), since no file has a size cap of its own.
+export const roomFor = (db, user) => QUOTA_BYTES - usedBy(db, user.id);
+
+// Asked before an upload is read: a full gallery costs nobody a long wait.
+export function assertRoom(db, project, user) {
   const n = db.prepare('SELECT COUNT(*) AS n FROM gallery_items WHERE project_id = ?').get(project.id).n;
   if (n >= MAX_ITEMS) throw new HttpError(409, `a gallery holds at most ${MAX_ITEMS} things`);
-  if (usedBy(db, user.id) + adding > QUOTA_BYTES) {
-    throw new HttpError(409, 'you have put 1 GB into galleries already — take something out first');
-  }
+  if (roomFor(db, user) <= 0) throw new HttpError(409, FULL);
 }
 
 // What a file was called, as the thing's name: no extension, and something
@@ -138,13 +140,11 @@ export function changeItem(db, project, item, body) {
 // A picture edited in the studio (public/photo-editor.js): the thing shows
 // the new bytes, and the first bytes it ever showed are kept beside it. Only
 // a picture, and only for a picture — a movie or a song is not edited here.
-// Counted against the quota as what it shows now, the way every thing is.
-export function editItem(db, project, user, item, media) {
+// Counted against the quota as what it shows now, the way every thing is:
+// the route gives putMedia the room this one's old bytes leave.
+export function editItem(db, project, item, media) {
   if (item.kind !== 'image') throw new HttpError(409, 'only a picture can be edited');
   if (kindOf(media.mime) !== 'image') throw new HttpError(415, 'an edited picture has to be a picture');
-  if (usedBy(db, user.id) - item.size + media.size > QUOTA_BYTES) {
-    throw new HttpError(409, 'you have put 1 GB into galleries already — take something out first');
-  }
   db.prepare('UPDATE gallery_items SET original_hash = COALESCE(original_hash, hash), hash = ? WHERE id = ?')
     .run(media.hash, item.id);
   return oneItem(db, project, item.id);

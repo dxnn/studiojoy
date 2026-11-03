@@ -78,8 +78,8 @@ galleries are its first user.
   browser would run, out of it, and an iPhone's HEIC (an `ftyp` whose brand
   is not a movie's) from being kept as a movie nothing plays. The extension
   is the sniffed kind's, so serving it is `serveFile` as for any file.
-- Caps by kind, found out mid-stream: a picture 10 MB, a song or a sound
-  30 MB, a movie 200 MB (§10).
+- No cap on a file: the per-file 10 MB above is git's. An upload is stopped
+  mid-stream only where it passes the uploader's 1 GB (§10).
 - The bytes stream to `tmp/` while hashed and counted, and only a whole,
   recognised file is renamed to its name — a refusal or a dropped upload
   leaves nothing. A name already there is the same bytes, so nothing is

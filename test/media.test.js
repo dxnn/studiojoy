@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { Readable } from 'node:stream';
 import { openDb } from '../server/db.js';
-import { sniff, putMedia, mediaPath, copyNewMedia, CAPS } from '../server/media.js';
+import { sniff, putMedia, mediaPath, copyNewMedia } from '../server/media.js';
 import { mimeForPath } from '../server/http/static.js';
 import { scratchDir } from './helpers.js';
 
@@ -72,24 +72,19 @@ test('a refused file leaves nothing behind', async () => {
     putMedia(db, dir, Readable.from([pad(bytes('<svg>'))])),
     (err) => err.status === 415,
   );
-  // An image over its cap, found out mid-stream rather than after.
-  async function* big() {
-    yield PNG;
-    for (let n = 0; n <= CAPS.image; n += 1024 * 1024) yield Buffer.alloc(1024 * 1024);
-  }
-  await assert.rejects(putMedia(db, dir, Readable.from(big())), (err) => err.status === 413 && /picture/.test(err.message));
   assert.deepEqual(fs.readdirSync(dir), ['tmp']);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'tmp')), []);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM media').get().n, 0);
 });
 
-test('a movie may be bigger than a picture', async () => {
+// The store is not git: a picture over a game file's 10 MB is kept whole.
+test('a file is as big as it is', async () => {
   const db = openDb(':memory:');
   const dir = scratchDir('media');
-  const movie = Buffer.concat([MP4, Buffer.alloc(CAPS.image)]);
-  const row = await putMedia(db, dir, Readable.from([movie]));
-  assert.equal(row.mime, 'video/mp4');
-  assert.equal(fs.statSync(mediaPath(dir, row)).size, movie.length);
+  const big = Buffer.concat([PNG, Buffer.alloc(11 * 1024 * 1024)]);
+  const row = await putMedia(db, dir, Readable.from([big]));
+  assert.equal(row.mime, 'image/png');
+  assert.equal(fs.statSync(mediaPath(dir, row)).size, big.length);
 });
 
 test('the backup copies what is new and never touches what it has', async () => {

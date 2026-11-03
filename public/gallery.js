@@ -11,11 +11,6 @@ import {
 import { LOOK_ROLES } from './drawing.js';
 import { startPhoto, stopPhoto, renderPhoto } from './photo-editor.js';
 
-// Mirrors CAPS in server/media.js, so a movie too big is refused before it
-// has been sent rather than after.
-const MB = 1024 * 1024;
-const CAPS = { image: 10 * MB, audio: 30 * MB, video: 200 * MB };
-const WORD = { image: 'a picture', audio: 'a song or a sound', video: 'a movie' };
 // What the colour boxes start on for a colour the gallery has not picked:
 // near enough the studio's own (base.css), which are oklch and a colour box
 // only takes #rrggbb.
@@ -78,17 +73,11 @@ async function change(path, method, body) {
 
 const changeGallery = (body) => change('gallery', 'PATCH', body);
 
-// One file after another, each its own request: a movie is up to 200 MB and
-// a phone's connection is what it is, so each says where it has got to.
+// One file after another, each its own request: a movie can be big and a
+// phone's connection is what it is, so each says where it has got to.
 async function upload(files) {
-  const kindOf = (f) => f.type.split('/')[0];
   let added = 0;
   for (const [n, file] of files.entries()) {
-    const cap = CAPS[kindOf(file)];
-    if (cap && file.size > cap) {
-      say(`${file.name} is too big — ${WORD[kindOf(file)]} can be up to ${cap / MB} MB.`, true);
-      continue;
-    }
     say(files.length > 1 ? `Adding ${n + 1} of ${files.length}: ${file.name}…` : `Adding ${file.name}…`);
     const res = await send(`/api/projects/${S.slug}/items?name=${encodeURIComponent(file.name)}`, {
       method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file,

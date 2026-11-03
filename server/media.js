@@ -14,9 +14,8 @@ import { once } from 'node:events';
 import { finished } from 'node:stream/promises';
 import { HttpError } from './http/respond.js';
 
-const MB = 1024 * 1024;
-export const CAPS = { image: 10 * MB, audio: 30 * MB, video: 200 * MB };
-
+// No size cap of its own: the store is not git, so a file is as big as it is
+// (MAX_FILE_BYTES is a cap on what goes in a game's tree, never here).
 const EXT = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
   'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav',
@@ -61,13 +60,13 @@ export function mediaPath(mediaDir, { hash, mime }) {
   return path.join(mediaDir, hash.slice(0, 2), `${hash}.${EXT[mime]}`);
 }
 
-const WORDS = { image: 'a picture', audio: 'a song or a sound', video: 'a movie' };
-
 // Streams `source` (a request, or any readable) into the store. The bytes go
 // to a file under `tmp/` while they are hashed and counted, and only a whole,
-// recognised file under its kind's cap is given its name: a dropped upload or
-// a refused one leaves nothing behind. Returns the media's row.
-export async function putMedia(db, mediaDir, source) {
+// recognised file is given its name: a dropped upload or a refused one leaves
+// nothing behind. Past `room` bytes it is refused with `full`, as soon as it
+// gets there — the uploader's quota, not a cap on the file. Returns the
+// media's row.
+export async function putMedia(db, mediaDir, source, { room = Infinity, full } = {}) {
   const tmpDir = path.join(mediaDir, 'tmp');
   fs.mkdirSync(tmpDir, { recursive: true });
   const tmp = path.join(tmpDir, crypto.randomBytes(8).toString('hex'));
@@ -85,9 +84,7 @@ export async function putMedia(db, mediaDir, source) {
         if (head.length >= HEAD) mime = sniffOrRefuse(head);
       }
       size += chunk.length;
-      if (mime && size > CAPS[kindOf(mime)]) {
-        throw new HttpError(413, `too big — ${WORDS[kindOf(mime)]} can be up to ${CAPS[kindOf(mime)] / MB} MB`);
-      }
+      if (size > room) throw new HttpError(409, full);
       hash.update(chunk);
       if (!out.write(chunk)) await once(out, 'drain');
     }

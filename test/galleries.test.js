@@ -107,17 +107,17 @@ test('only what a browser can show gets in, and a refusal says why', async () =>
   }
 });
 
-// Refused partway through, the person still hears why rather than seeing a
-// dropped connection (server/http/body.js has the same trap).
-test('a picture over its cap is a 413 the client can read', async () => {
+// No size cap: 10 MB is what a game's tree will hold in git, and a gallery
+// is not in git.
+test('a picture over a game file\'s 10 MB goes in a gallery whole', async () => {
   const app = await setup();
   try {
     await signIn(app);
     await gallery(app);
     const big = Buffer.concat([PNG, Buffer.alloc(11 * 1024 * 1024)]);
     const res = await upload(app.client, 'pics', big);
-    assert.equal(res.status, 413);
-    assert.match(res.body.error, /a picture can be up to 10 MB/);
+    assert.equal(res.status, 201);
+    assert.equal(res.body.size, big.length);
     assert.deepEqual(fs.readdirSync(path.join(app.mediaDir, 'tmp')), []);
   } finally {
     await app.close();
@@ -221,6 +221,15 @@ test('a person past their share of the store is told so', async () => {
     const res = await upload(app.client, 'pics', PNG);
     assert.equal(res.status, 409);
     assert.match(res.body.error, /1 GB/);
+
+    // A megabyte short of full, a 2 MB file is stopped where it passes the
+    // 1 GB — mid-stream, leaving nothing — and the person is told why.
+    app.db.prepare('UPDATE media SET size = ? WHERE hash = ?').run(QUOTA_BYTES - 1024 * 1024, 'f'.repeat(64));
+    const over = await upload(app.client, 'pics', Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]));
+    assert.equal(over.status, 409);
+    assert.match(over.body.error, /1 GB/);
+    assert.deepEqual(fs.readdirSync(path.join(app.mediaDir, 'tmp')), []);
+    assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM media').get().n, 1, 'nothing stored');
   } finally {
     await app.close();
   }

@@ -8,7 +8,7 @@ import { serveFile } from '../http/static.js';
 import { putMedia, mediaPath } from '../media.js';
 import {
   assertRoom, addItem, nameFrom, requireItem, changeItem, removeItem, changeGallery, mediaIn,
-  editItem, restoreItem, setShareLink,
+  editItem, restoreItem, setShareLink, roomFor, FULL,
 } from '../galleries.js';
 import { requireProject } from './helpers.js';
 
@@ -42,14 +42,13 @@ export function galleryRoutes(r) {
       // Not destroyed when putMedia stops reading: that would tear down the
       // socket before a 413 or a 415 could be written, and the person would
       // be told the connection dropped instead of why (server/http/body.js).
-      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }));
+      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }), {
+        room: roomFor(ctx.db, user), full: FULL,
+      });
     } catch (err) {
       ctx.req.pause();
       throw err;
     }
-    // The bytes are stored either way; refused here, they are a media nothing
-    // shows, which is the operator's to prune (spec/ §4).
-    assertRoom(ctx.db, project, user, media.size);
     const item = addItem(ctx.db, project, user, media, nameFrom(ctx.query.get('name'), media.mime));
     changed(ctx, project);
     json(ctx.res, 201, item);
@@ -76,12 +75,14 @@ export function galleryRoutes(r) {
     }
     let media;
     try {
-      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }));
+      media = await putMedia(ctx.db, ctx.mediaDir, ctx.req.iterator({ destroyOnReturn: false }), {
+        room: roomFor(ctx.db, user) + item.size, full: FULL,
+      });
     } catch (err) {
       ctx.req.pause();
       throw err;
     }
-    const updated = editItem(ctx.db, project, user, item, media);
+    const updated = editItem(ctx.db, project, item, media);
     changed(ctx, project);
     json(ctx.res, 200, updated);
   });
