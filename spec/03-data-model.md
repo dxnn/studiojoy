@@ -916,7 +916,17 @@ been pressed — every edit makes new bytes, and `hash` moves to them. Who added
 there and not who made it. ⚠️ Taking one out is a real delete — no Versions —
 and leaves the media, which the store never deletes. At most 500 a gallery;
 1 GB a person, summed over the items they added, so the same bytes added
-twice count twice.
+twice count twice. A compressed copy counts against nobody: the server made it.
+
+`compressed`, one row per media ffmpeg has been asked about (§4,
+`server/compress.js`): `hash` → `media`, the bytes compressed;
+`compressed_hash` → `media`, the **compressed** copy, or null when it was not
+worth keeping or the kind is not one that is compressed; `made_at`. No row is
+*not tried yet*, which is what the boot reads to find work. Keyed on the
+bytes rather than the item, so a file is compressed once however many
+galleries show it, and an edit's new bytes get a row of their own. An item
+shows `compressed_hash` where there is one and its own `hash` otherwise; its
+**original** is `original_hash ?? hash`, the bytes it was added with.
 
 ### `studio_state`
 

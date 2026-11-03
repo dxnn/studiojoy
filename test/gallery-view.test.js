@@ -18,6 +18,7 @@ const { renderGalleryMode } = await import('../public/gallery.js');
 
 const thing = (id, caption = '', kind = 'image') => ({
   id, kind, name: `Thing ${id}`, caption, size: 10, by: 'Dann', src: `/x/${id}`,
+  shown: { hash: `h${id}`, mime: kind === 'image' ? 'image/png' : 'audio/mpeg', size: 10 }, original: null,
 });
 
 function inGallery({ mine }) {

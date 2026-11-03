@@ -84,6 +84,25 @@ galleries are its first user.
   recognised file is renamed to its name — a refusal or a dropped upload
   leaves nothing. A name already there is the same bytes, so nothing is
   replaced.
+- **Compressed copies** (`server/compress.js`, since 2026-11-03): with ffmpeg
+  on the server (`FFMPEG`, else the PATH; ffprobe beside it, or `FFPROBE`),
+  every file added to a gallery is offered to it after the upload has
+  answered — one at a time, at the lowest priority, an hour at most each. The
+  common, easy kinds only: a JPEG, or a PNG with no see-through, becomes a
+  JPEG at most 2048 px on its long side; a PNG with see-through a PNG that
+  size; an animated GIF a silent looping H.264 MP4; a movie an H.264 MP4 at
+  most 1920 px on its long side; a WAV an M4A. Kept only at **half the
+  original's size or less** — except a movie whose original is HEVC, kept
+  whatever its size, because Chrome plays an iPhone's HEVC badly or not at
+  all. What ffmpeg writes goes through `putMedia` like any upload, sniffed
+  and named. ⚠️ A photo is turned upright from its EXIF Orientation, read here
+  with ffmpeg's own turning off (`-noautorotate`), because some ffmpeg
+  versions turn a JPEG by it and others do not; a movie's rotation ffmpeg
+  applies the same in every version. Every copy is written with no metadata
+  (`-map_metadata -1`), so a phone's GPS stays in the original alone. With no
+  ffmpeg nothing is compressed and everything else is as it was; at boot,
+  every gallery file not yet tried is queued, so a studio that gains ffmpeg
+  catches up by itself.
 - ⚠️ **Never changed and never deleted by the studio.** A name is enough to
   know a file has been backed up: `npm run backup -- <db> <mediaDest>` copies,
   after the database's snapshot, every file `mediaDest` lacks, through a

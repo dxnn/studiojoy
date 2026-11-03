@@ -8,6 +8,7 @@ import { createApp } from '../server/app.js';
 import { createBroker } from '../server/broker.js';
 import { createMutex } from '../server/files/mutex.js';
 import { createPending } from '../server/files/pending.js';
+import { startCompressing } from '../server/compress.js';
 import { createUser } from '../server/auth.js';
 import { setAlias } from '../server/alias.js';
 
@@ -129,6 +130,9 @@ export async function setup({
   // where nobody set push up: the routes are 404 and no message is told to
   // anybody — which is every other test in the suite.
   push = null,
+  // ffmpeg's stand-in (server/compress.js), for a test about compressing.
+  // Left out, nothing is compressed, as on a server with no ffmpeg.
+  ffmpegTools = null,
 } = {}) {
   const db = openDb(':memory:');
   const gamesDir = scratchDir('games');
@@ -167,8 +171,11 @@ export async function setup({
       ...(smallToolCalls === undefined ? {} : { smallToolCalls }),
     });
   }
+  const compressor = ffmpegTools ? startCompressing({
+    db, mediaDir, broker, tools: ffmpegTools,
+  }) : null;
   const handler = createApp({
-    db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, gamesUrl, publicDir, push,
+    db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, gamesUrl, publicDir, push, compressor,
   });
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -182,6 +189,7 @@ export async function setup({
     mutex,
     pending,
     orchestrator,
+    compressor,
     base,
     server,
     client: makeClient(base),

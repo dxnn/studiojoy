@@ -599,6 +599,11 @@ specified:
   Light, Punch; the first bytes kept for *Put the original back*), driven in
   the MCP browser at 1280 with a mouse — ⚠️ never on a finger, and never on a
   real 12-megapixel photo, where an older iPad's canvas limit is the risk.
+  No file has a size cap (only the uploader's 1 GB, found out mid-stream):
+  10 MB is git's, not the store's. With ffmpeg on the server, what is shown
+  is the file's **compressed** copy, the **original** a link away
+  (`server/compress.js`, spec/ §4, 2026-11-03) — real ffmpeg 9 on this
+  laptop, never yet the server's older apt one, never a real phone's file.
 - Typing an `@` in the composer opens the menu of everybody it could reach,
   people over helpers, filtered by the server's own rule (§6). ⚠️ It reads its
   keys before the composer does, or Enter sends half a sentence.

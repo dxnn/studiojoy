@@ -472,14 +472,27 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
   const colours = Object.entries(look)
     .filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value))
     .map(([role, value]) => `${LOOK_VARS[role]}: ${value};`).join(' ');
+  // What is shown is the compressed copy where there is one. An animated
+  // GIF's is a movie that plays itself, round and round, silent: a `loop`.
+  const shownKind = (i) => {
+    const k = i.shown.mime.split('/')[0];
+    if (i.kind === 'image' && k === 'video') return 'loop';
+    return ['image', 'video'].includes(k) ? k : 'audio';
+  };
+  const loop = (hash) => `<video src="${src(hash)}" autoplay loop muted playsinline></video>`;
   // On a card, a still: no controls, since the whole card is the button.
   const media = (i) => {
-    if (i.kind === 'image') return `<img src="${src(i.hash)}" alt="" loading="lazy">`;
-    if (i.kind === 'video') return `<video src="${src(i.hash)}#t=0.1" muted playsinline preload="metadata"></video>`;
+    const k = shownKind(i);
+    if (k === 'image') return `<img src="${src(i.shown.hash)}" alt="" loading="lazy">`;
+    if (k === 'loop') return loop(i.shown.hash);
+    if (k === 'video') return `<video src="${src(i.shown.hash)}#t=0.1" muted playsinline preload="metadata"></video>`;
     return '<span class="note">♪</span>';
   };
-  const kind = (k) => (['image', 'video'].includes(k) ? k : 'audio');
-  const things = items.map((i) => `<button type="button" class="thing" data-kind="${kind(i.kind)}" data-src="${src(i.hash)}">`
+  const size = (bytes) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
+  const original = (i) => (i.original
+    ? ` data-original="${src(i.original.hash)}" data-original-size="${size(i.original.size)}"`
+    : '');
+  const things = items.map((i) => `<button type="button" class="thing" data-kind="${shownKind(i)}" data-src="${src(i.shown.hash)}"${original(i)}>`
     + `<span class="pic">${media(i)}</span>`
     + `<span class="tname">${escapeHtml(i.name)}</span>`
     + `${i.caption ? `<span class="caption">${escapeHtml(i.caption)}</span>` : ''}</button>`)
@@ -524,6 +537,9 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
   .view .words { max-width: 760px; margin: 14px auto 0; }
   .view h3 { margin: 0; font-size: 22px; color: var(--g-primary); }
   .view .vcaption { margin: 6px 0 0; white-space: pre-wrap; }
+  .view .original { display: inline-block; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .view .original[hidden] { display: none; }
+  .hero video { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 16px; }
   .view .close { position: fixed; top: 12px; right: 12px; }
   .view .step {
     position: absolute; top: 50%; transform: translateY(-50%); z-index: 1;
@@ -538,7 +554,7 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
 <body>
   <div class="hairline"></div>
   <main>
-    ${hero ? `<div class="hero"><img src="${src(hero)}" alt=""></div>` : ''}
+    ${hero ? `<div class="hero">${hero.mime.startsWith('video/') ? loop(hero.hash) : `<img src="${src(hero.hash)}" alt="">`}</div>` : ''}
     <h2 class="gallery">${escapeHtml(name)}</h2>
     ${blurb ? `<p class="blurb">${escapeHtml(blurb)}</p>` : ''}
     ${things ? `<div class="things">\n    ${things}\n    </div>` : '<p class="empty">Nothing in it yet.</p>'}
@@ -551,7 +567,10 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
       <div class="big"></div>
       ${items.length > 1 ? step('next', '›', 'The one after') : ''}
     </div>
-    <div class="words"><h3 class="vname"></h3><p class="vcaption"></p></div>
+    <div class="words">
+      <h3 class="vname"></h3><p class="vcaption"></p>
+      <a class="original" target="_blank" rel="noopener" hidden></a>
+    </div>
   </dialog>
 
   <script>
@@ -563,14 +582,20 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
       at = (i + things.length) % things.length;
       const card = things[at];
       const kind = card.dataset.kind;
-      const el = document.createElement(kind === 'image' ? 'img' : kind);
+      const el = document.createElement({ image: 'img', loop: 'video' }[kind] ?? kind);
       el.src = card.dataset.src;
       if (kind === 'image') el.alt = card.querySelector('.tname').textContent;
+      else if (kind === 'loop') Object.assign(el, { autoplay: true, loop: true, muted: true });
       else el.controls = true;
-      if (kind === 'video') el.playsInline = true;
+      if (kind !== 'image') el.playsInline = true;
       big.replaceChildren(el);
       view.querySelector('.vname').textContent = card.querySelector('.tname').textContent;
       view.querySelector('.vcaption').textContent = card.querySelector('.caption')?.textContent ?? '';
+      // The file as it was added, when what is shown is its compressed copy.
+      const original = view.querySelector('.original');
+      original.hidden = !card.dataset.original;
+      original.href = card.dataset.original ?? '';
+      original.textContent = 'Original · ' + (card.dataset.originalSize ?? '');
       if (!view.open) view.showModal();
     }
     things.forEach((card, i) => card.addEventListener('click', () => show(i)));

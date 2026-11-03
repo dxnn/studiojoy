@@ -29,28 +29,46 @@ export function startGallery(db, projectId, now = new Date().toISOString()) {
   return createChat(db, projectId, { name: HOME_CHAT, bots: 0, now });
 }
 
-const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name
+// With its compressed copy (server/compress.js), when ffmpeg made one, and
+// its original: the bytes it was added with, which an edit never replaces.
+const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name,
+    cm.hash AS c_hash, cm.mime AS c_mime, cm.size AS c_size, om.hash AS o_hash, om.size AS o_size
   FROM gallery_items i
   JOIN media m ON m.hash = i.hash
   JOIN users u ON u.id = i.added_by
+  JOIN media om ON om.hash = COALESCE(i.original_hash, i.hash)
+  LEFT JOIN compressed c ON c.hash = i.hash
+  LEFT JOIN media cm ON cm.hash = c.compressed_hash
   WHERE i.project_id = ?`;
 
-const itemPublic = (slug, row) => ({
-  id: row.id,
-  hash: row.hash,
-  mime: row.mime,
-  kind: kindOf(row.mime),
-  size: row.size,
-  name: row.name,
-  caption: row.caption,
-  added_by: row.added_by,
-  // Resolved rather than copied, as a message's author is: the item says who
-  // put it here, not who made it, so it follows what they are called today.
-  by: row.by_name,
-  created_at: row.created_at,
-  src: `/api/projects/${slug}/media/${row.hash}`,
-  edited: row.original_hash !== null,
-});
+const itemPublic = (slug, row) => {
+  const url = (hash) => `/api/projects/${slug}/media/${hash}`;
+  // What every view shows: the compressed copy if there is one, else itself.
+  // An animated GIF's is a movie, so `shown.mime` is what picks the tag.
+  const shown = row.c_hash
+    ? { hash: row.c_hash, mime: row.c_mime, size: row.c_size }
+    : { hash: row.hash, mime: row.mime, size: row.size };
+  return {
+    id: row.id,
+    hash: row.hash,
+    mime: row.mime,
+    kind: kindOf(row.mime),
+    size: row.size,
+    name: row.name,
+    caption: row.caption,
+    added_by: row.added_by,
+    // Resolved rather than copied, as a message's author is: the item says who
+    // put it here, not who made it, so it follows what they are called today.
+    by: row.by_name,
+    created_at: row.created_at,
+    src: url(shown.hash),
+    shown,
+    compressed: row.c_hash !== null,
+    // A link to it whenever it is not what is shown.
+    original: row.o_hash === shown.hash ? null : { hash: row.o_hash, size: row.o_size, src: url(row.o_hash) },
+    edited: row.original_hash !== null,
+  };
+};
 
 export function galleryPublic(db, project) {
   const g = db.prepare('SELECT * FROM galleries WHERE project_id = ?').get(project.id);
@@ -233,8 +251,11 @@ export function galleryForToken(db, token) {
 }
 
 // The media row behind one of this gallery's items, or null: a hash reaches
-// a file only through a gallery that shows it.
+// a file only through a gallery that shows it — the item's own bytes, its
+// compressed copy, or its original (which its Original link opens).
 export const mediaIn = (db, project, hash) => db.prepare(
   `SELECT m.* FROM media m
-    WHERE m.hash = ? AND EXISTS (SELECT 1 FROM gallery_items i WHERE i.project_id = ? AND i.hash = m.hash)`,
+    WHERE m.hash = ? AND EXISTS (
+      SELECT 1 FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash
+       WHERE i.project_id = ? AND m.hash IN (i.hash, i.original_hash, c.compressed_hash))`,
 ).get(hash, project.id) ?? null;

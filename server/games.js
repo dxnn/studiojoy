@@ -479,11 +479,11 @@ export function createGamesApp({
       name: gallery.name,
       blurb: g.blurb,
       look: g.look,
-      hero: g.items.find((i) => i.id === g.hero_item)?.hash ?? null,
+      hero: g.items.find((i) => i.id === g.hero_item)?.shown ?? null,
       items: g.items.map(({
-        hash, kind, name, caption,
+        kind, name, caption, shown, original,
       }) => ({
-        hash, kind, name, caption,
+        kind, name, caption, shown, original: original && { hash: original.hash, size: original.size },
       })),
     }));
   });

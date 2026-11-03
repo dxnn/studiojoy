@@ -113,7 +113,22 @@ function pickFiles() {
 
 // What a thing is, shown at the size it is wanted at. A picture is drawn
 // smooth here — these are photos and drawings, not pixel art.
+// A picture shown as a picture: the one kind the photo editor opens.
+const picture = (item) => item.kind === 'image' && item.shown.mime.startsWith('image/');
+
+// What is shown is the compressed copy where the server made one
+// (server/compress.js); an animated GIF's is a movie, played round and round,
+// silent, as the GIF was.
 function media(item, { big = false } = {}) {
+  if (item.kind === 'image' && !picture(item)) {
+    const loop = h('video', {
+      src: item.src, autoplay: true, loop: true, playsinline: true,
+    });
+    // The property, not the attribute: set late, the attribute mutes nothing,
+    // and iOS plays nothing by itself that is not muted.
+    loop.muted = true;
+    return loop;
+  }
   if (item.kind === 'image') return h('img', { src: item.src, alt: item.caption || item.name });
   if (item.kind === 'video') {
     return h('video', {
@@ -144,7 +159,7 @@ function itemMore(item) {
       onPick: () => changeGallery({ hero_item: item.id }),
     },
     hero && { text: 'Take it off the top', onPick: () => changeGallery({ hero_item: null }) },
-    item.kind === 'image' && S.photo?.item.id !== item.id && {
+    picture(item) && S.photo?.item.id !== item.id && {
       text: 'Edit the picture', title: 'Turn it, flip it, crop it, make it lighter',
       onPick: () => { S.galleryOpen = item.id; return startPhoto(item); },
     },
@@ -167,7 +182,7 @@ function openThing(item) {
   stopPhoto();
   S.galleryOpen = item.id;
   render();
-  if (!frozen() && item.kind === 'image') return startPhoto(item);
+  if (!frozen() && picture(item)) return startPhoto(item);
   return undefined;
 }
 
@@ -202,7 +217,7 @@ function card(item) {
   item.caption ? h('div', { class: 'csub ccap', text: item.caption }) : null,
   h('div', {
     class: 'csub',
-    text: S.project.gallery.hero_item === item.id ? 'at the top' : sizeText(item.size),
+    text: S.project.gallery.hero_item === item.id ? 'at the top' : sizeText(item.shown.size),
   }));
 }
 
@@ -233,7 +248,16 @@ function itemWords(item) {
 function openItem(item) {
   return h('div', { class: 'gallery-open scroll', 'data-scroll': 'gallery-open' },
     h('div', { class: 'pad row' },
-      h('span', { class: 'whisper', text: `added by ${item.by} · ${sizeText(item.size)}${item.edited ? ' · edited' : ''}` }),
+      h('span', {
+        class: 'whisper',
+        text: `added by ${item.by} · ${sizeText(item.shown.size)}${item.compressed ? ', compressed' : ''}${item.edited ? ' · edited' : ''}`,
+      }),
+      // The file as it was added, in a tab of its own, whenever what is shown
+      // is not it.
+      item.original ? h('a', {
+        class: 'whisper', href: item.original.src, target: '_blank', rel: 'noreferrer',
+        text: `Original · ${sizeText(item.original.size)}`,
+      }) : null,
       h('div', { class: 'spacer' }),
       itemMore(item),
       h('button', {
@@ -339,7 +363,7 @@ export function renderGalleryMode() {
       })),
     frozen() || !S.galleryDesign ? null : design(g),
     h('div', { class: 'pics scroll', 'data-scroll': 'gallery' },
-      hero ? h('div', { class: 'gallery-hero' }, h('img', { src: hero.src, alt: '' })) : null,
+      hero ? h('div', { class: 'gallery-hero' }, media(hero)) : null,
       g.blurb ? h('p', { class: 'pad gallery-blurb', text: g.blurb }) : null,
       g.items.length
         ? h('div', { class: 'cards' }, g.items.map(card))

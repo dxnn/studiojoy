@@ -378,6 +378,16 @@ const MIGRATIONS = [
     added_by INTEGER NOT NULL REFERENCES users,
     created_at TEXT NOT NULL
   )`,
+  // A media's **compressed** copy (server/compress.js), made by ffmpeg when
+  // there is one: another media in the store, smaller, shown in its place.
+  // A row with no `compressed_hash` was tried and not worth keeping, or is a
+  // kind nothing is made for; no row is not tried yet. Keyed on the bytes,
+  // so the same file is compressed once wherever it is shown.
+  `CREATE TABLE IF NOT EXISTS compressed (
+    hash TEXT PRIMARY KEY REFERENCES media,
+    compressed_hash TEXT REFERENCES media,
+    made_at TEXT NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items ON gallery_items (project_id, position)`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items_by ON gallery_items (added_by)`,
 

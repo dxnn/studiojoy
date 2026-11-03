@@ -90,6 +90,9 @@ what you are working on.
   person has their own allowance under that, set in the admin panel.
 - Something to keep the process up. The example is
   [pm2](https://pm2.keymetrics.io).
+- Optional: **ffmpeg** (`sudo apt install ffmpeg`). With it, galleries show a
+  compressed copy of a big photo, movie, GIF or WAV, the original a link
+  away; without it, everything is shown as it was added.
 
 ## Try it on your own machine first
 
@@ -281,6 +284,7 @@ Locally, settings come from the environment. On a server they come from
 | `DB_PATH` | `gamestudio.db` | |
 | `GAMES_DIR` | `games` | one directory and one git repository per game |
 | `DAILY_TOKEN_BUDGET` | `5000000` | for the whole studio; resets at midnight UTC |
+| `FFMPEG`, `FFPROBE` | `ffmpeg`, the `ffprobe` beside it | optional; with neither found, galleries compress nothing |
 | `TRUST_PROXY` | unset | `1` behind a proxy, or the sign-in lockout and the rate limits treat every visitor as one; never set it without a proxy |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | unset | web push, all three or none — see above |
 

@@ -12,6 +12,7 @@ import { createDeepSeek, DEFAULT_BASE_URL } from './llm/deepseek.js';
 import { createOrchestrator } from './agents/orchestrator.js';
 import { DEFAULT_DAILY_TOKEN_BUDGET } from './budget.js';
 import { pushConfig } from './push.js';
+import { findTools, startCompressing } from './compress.js';
 
 const apiKey = process.env.DEEPSEEK_API_KEY;
 if (!apiKey) {
@@ -52,6 +53,9 @@ const llm = createDeepSeek({
 const orchestrator = createOrchestrator({
   db, broker, mutex, pending, llm, gamesDir, dailyTokenBudget,
 });
+// Optional: without ffmpeg a gallery shows every file as it was added.
+const ffmpegTools = await findTools();
+const compressor = startCompressing({ db, mediaDir, broker, tools: ffmpegTools });
 
 // Two listeners, one process, deliberately separate origins (spec.md §7):
 // game code written by an LLM must not be able to reach the studio's cookie.
@@ -72,6 +76,7 @@ const studio = http.createServer(createApp({
   // people things only while their tab is alive (spec/ §6). `npm run
   // pushkeys` makes the pair.
   push: pushConfig(),
+  compressor,
 }));
 const games = http.createServer(createGamesApp({
   db,
@@ -116,6 +121,7 @@ studio.listen(port, () => {
     : `games    port ${gamesPort}, on whatever hostname reaches the studio`);
   console.log(`db       ${dbPath}`);
   console.log(`worktree ${gamesDir}`);
+  console.log(ffmpegTools ? `ffmpeg   ${ffmpegTools.ffmpeg}` : 'ffmpeg   not found — gallery files are not compressed');
 });
 games.listen(gamesPort);
 

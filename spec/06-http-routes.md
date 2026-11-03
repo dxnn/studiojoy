@@ -103,7 +103,7 @@ the game as their avatar, with their alias on hover — never a name (§7).
 | PATCH | `/api/projects/:slug/gallery` | `{blurb?, look?, hero_item?, order?}` | how it looks and in what order: `blurb` ≤ 2,000; `look` the four colours as `#rrggbb`, replaced whole (`{}` is the studio's); `hero_item` a picture of its own or null; `order` every item id once, else 409 |
 | POST | `/api/projects/:slug/gallery/link` | — | the *share link*: a new token, replacing any there was, so the old link is a 404 from now (§7). Editors only. 201 `{share_token}`; broadcasts `gallery.changed`. The gallery's own read carries `share_token` for everybody in the studio. In the interface it is the gallery's **Share** pill: the link, *Copy*, *Open*, and *Make a new link…* and *Stop sharing…*, each confirmed first |
 | DELETE | `/api/projects/:slug/gallery/link` | — | stop sharing: the link is a 404, and only the studio sees the gallery again |
-| GET | `/api/projects/:slug/media/:hash` | — | a gallery thing's bytes, to anybody in the studio — ⚠️ only a hash this gallery shows. `immutable`, Range answered, `Content-Security-Policy: sandbox` |
+| GET | `/api/projects/:slug/media/:hash` | — | a gallery thing's bytes, to anybody in the studio — ⚠️ only a hash this gallery shows: an item's own, its compressed copy or its original. `immutable`, Range answered, `Content-Security-Policy: sandbox` |
 | GET | `/api/push/key` | — | the VAPID public key, which a browser needs before it can subscribe at all. ⚠️ **404 when no keys are configured**, which the client reads as "push is not set up here" and says nothing about |
 | POST | `/api/push/subscribe` | `{endpoint, keys: {p256dh, auth}}` | remember where to reach this browser (`push_subscriptions`, §3). ⚠️ `endpoint` is UNIQUE, so a second person on the same browser takes the row over — the first can no longer be reached there. 404 like the above when push is not set up |
 | POST | `/api/push/unsubscribe` | `{endpoint}` | forget it. ⚠️ Scoped to the caller, so knowing somebody's endpoint is not a way to switch their notifications off. 204 whether there was a row or not — turning a thing off should never fail |
@@ -600,7 +600,14 @@ straight into changing it: the name and caption as fields, saved as they
 are left, and a picture in the photo editor; for anybody else they are
 words. ✕ in the corner or Escape goes back to the cards, as does the Gallery
 pill pressed again. There is no stepping from one to the next here; the
-page behind the share link has that (§7). *Add
+page behind the share link has that (§7). Everywhere a thing is shown — card,
+opened, the picture at the top, and behind the share link — it is its
+**compressed** copy where the server made one (§4), an animated GIF's playing
+round and round, silent, and an opened one says so (*1.5 MB, compressed*)
+beside **Original · 8.5 MB**, a link to the bytes it was added with in a tab
+of its own, there whenever they are not what is shown. The photo editor
+opens what is shown, so an older iPad never draws the original; a GIF shown
+as a movie has no *Edit the picture*. *Add
 pictures, movies or music* goes straight to the device's picker, one request
 a file, each saying where it has got to. *How it looks* opens the words and
 the four colours in place and closes from the same button; the studio wears

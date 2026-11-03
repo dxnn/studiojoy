@@ -51,6 +51,8 @@ export function galleryRoutes(r) {
     }
     const item = addItem(ctx.db, project, user, media, nameFrom(ctx.query.get('name'), media.mime));
     changed(ctx, project);
+    // Afterwards, in the background: the answer never waits for ffmpeg.
+    ctx.compressor?.queue(media.hash);
     json(ctx.res, 201, item);
   });
 
@@ -84,6 +86,7 @@ export function galleryRoutes(r) {
     }
     const updated = editItem(ctx.db, project, item, media);
     changed(ctx, project);
+    ctx.compressor?.queue(media.hash);
     json(ctx.res, 200, updated);
   });
 

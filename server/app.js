@@ -58,6 +58,9 @@ export function createApp({
   // in rather than read from the environment here so a test can hand over a
   // pair without one.
   push = null,
+  // The compressing queue (server/compress.js), or null: no ffmpeg, or a test
+  // that does not need one, and nothing is compressed.
+  compressor = null,
 }) {
   if (!db) throw new Error('createApp requires a db');
   // A studio from before the announcements gets its room the first time it
@@ -141,7 +144,7 @@ export function createApp({
 
   const base = {
     db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, publicDir,
-    secureCookies, trustProxy, emailLockout, ipLockout, push,
+    secureCookies, trustProxy, emailLockout, ipLockout, push, compressor,
   };
 
   return (req, res) => {

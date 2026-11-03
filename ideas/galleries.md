@@ -53,8 +53,9 @@ see into and organise.
   file already stored costs nothing.
 - Accepted kinds, checked from the bytes, not the name: PNG, JPEG, GIF, WebP;
   MP4, WebM; MP3, M4A, OGG, WAV. Never SVG (it carries script). No
-  transcoding — no ffmpeg. An iPhone `.mov` plays in Safari and often not in
-  Chrome; untested.
+  transcoding unless ffmpeg is there: since 2026-11-03 it is optional, and
+  with it a file is shown as its compressed copy (spec/ §4) — an iPhone's
+  HEVC `.mov` as H.264, which Chrome plays.
 - No cap on a file — 10 MB is git's, and the store is not git (2026-11-03).
   1 GB of media per person, counted on the uploader, stored assets included,
   and found out mid-stream. Uploads stream to disk, never buffered.
