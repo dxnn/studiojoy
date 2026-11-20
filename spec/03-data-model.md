@@ -58,8 +58,9 @@ refusals stay where they are: the studio still keeps at least one admin
 before it removes).
 
 ⚠️ **`deluser -- <email> --scores` is the one real delete a person asks
-for.** It also takes every board row they posted, their personal bests and
-their achievements (`removePlayerScores` in `server/scores.js`), so a removed
+for.** It also takes every board row they posted, their personal bests,
+their achievements and their games' saves (`removePlayerScores` in
+`server/scores.js`), so a removed
 player leaves every board at once, where a game's panel can only clear its
 own board whole. `restoreuser` brings the account back and none of those; a backup is
 the only way to them. The flag also works on somebody already removed.
@@ -715,6 +716,24 @@ insert in the same transaction. It exists because the board keeps the best
 100 *runs*: a personal best that was pruned off the board would otherwise be
 gone. Nothing displays it yet — the board and this are meant to be shown
 side by side later (TODO.md).
+
+### `saves`
+
+| column | type | notes |
+|---|---|---|
+| `user_id` | INTEGER NOT NULL → users | PK with `project_id` |
+| `project_id` | INTEGER NOT NULL → projects | |
+| `data` | TEXT NOT NULL | the save as JSON, ≤ 256 KB |
+| `updated_at` | TEXT NOT NULL | |
+
+A game's **save** for one signed-in player (`server/saves.js`, 2026-11-20):
+whatever the game kept with the *saves library* — one JSON value, replaced
+whole by every `PUT /_saves/:slug` and deleted by a `null` one — and handed
+back inside the game's page when they play it, on any device (§6). Like a
+score it is a row, never a file: a save commits nothing, restarts no
+preview, and never enters a helper's context. Anybody signed out keeps theirs
+in their own browser, under a name of the game's own; the preview keeps one
+apart. `deluser --scores` deletes a person's with their boards.
 
 ### `achievements`
 

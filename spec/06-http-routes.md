@@ -1107,7 +1107,7 @@ replaced on `files.changed` and revoked on replace — the file routes send
 every keystroke; `has_icon` on the project list keeps the sidebar from
 probing every game for an icon it lacks.
 
-The libraries under `studio/` — the seven in the core set and the physics
+The libraries under `studio/` — the eight in the core set and the physics
 and render3d extras, what each does, the manifest, the compatibility law, the sweep, and
 picking a game's control scheme — are documented separately, in
 spec/06-studio-library.md.
@@ -1958,8 +1958,9 @@ is where the level is seen as the game draws it.
 | POST | `/_logout` | delete the player session, clear the cookie |
 | POST | `/_signup` | `{name, email, password}` → a `signups` row (§3), rate-limited per IP; answers 202 `{waiting: true}` whether or not it wrote, so the form never says what an address is to this studio |
 | GET, HEAD | `/robots.txt` | `Disallow: /` for every crawler: the games are for whoever was sent the link and the boards were never meant for the whole internet, and a hostname with a certificate is in public logs whether it is linked or not. No slug holds a dot, so no game can shadow it |
-| GET, HEAD | `/:slug/_studio.html` | the wrapper: the project's `index.html` with the reporter and its commit injected (§8), and after it the **preview player** (`server/preview-player.js`, below); the game's `js/robot.js`, when it has one, last of all; 404 when there is no `index.html` |
-| GET, HEAD | `/:slug/` | `<GAMES_DIR>/<slug>/index.html` |
+| GET, HEAD | `/:slug/_studio.html` | the wrapper: the project's `index.html` with the reporter and its commit injected (§8), and after it the **preview player** (`server/preview-player.js`, below), and after that where the preview's own save is kept and the saves library, as `/:slug/` has them; the game's `js/robot.js`, when it has one, last of all; 404 when there is no `index.html` |
+| GET, HEAD | `/:slug/` | `<GAMES_DIR>/<slug>/index.html` with one thing put first in its head (`server/saves.js`, since 2026-11-20): `<script type="application/json" id="studio-saves">`, where the game's save is kept — `{mode: 'local', key}` signed out, `{mode: 'player', key, url, save}` with the signed-in player's save in it — and `<script src="studio/saves.js">` after it when the page does not load the library and the game holds it. The one file here that is not its bytes on disk, and `no-store` like all of them |
+| PUT | `/_saves/:slug` | `{save}` → 204: the signed-in player's whole save for the game, replaced; `null` forgets it. 401 with nobody signed in, 413 past 256 KB, 400 for anything but `{save}`, sixty a minute per player — the origin's **fourth write** (§3, §7) |
 | GET, HEAD | `/:slug/*path` | that file from the project directory |
 | GET, HEAD | `/_scores/:slug` | the game's scoreboard, best first: `{scores: [{name, score}, …]}`, 10 unless `?limit=` asks for up to 100 |
 | POST | `/_scores/:slug` | add one entry `{score}` under the signed-in player's alias; 401 with nobody signed in; ten a minute per player; answers 201 `{rank}` — null when it missed the board (§3, §10) |

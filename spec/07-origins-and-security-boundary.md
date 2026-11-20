@@ -13,6 +13,19 @@ games keep working save state, which a `CSP: sandbox` approach would have cost
 no `Access-Control-Allow-Origin`. There is no CORS configuration here to
 loosen, and adding one is what would turn a blind write into a read.
 
+⚠️ That one `localStorage` is *every* game's, since every game shares the
+games origin: three games that copied the same code kept their progress
+under one name, `vroom_save`, and wiped each other's (2026-11-20). So a game
+keeps its save with the **saves library** (`studio/saves.js`), which keeps
+it under a name of the game's own — the preview's under another — or, for a
+signed-in player, in the studio's `saves` table through `PUT /_saves/:slug`,
+handed back inside the page itself (§6). Every game's page is served with
+the library loaded first, and the library gives the page a `localStorage` of
+its own, inside its save: a game written before it is moved off the shared
+one without an edit. A game's code can still write any game's save for its
+player, as it could the shared storage before — a game already speaks for
+its player.
+
 ⚠️ What two ports on one hostname do **not** buy is a withheld cookie.
 Cookies are not port-scoped (RFC 6265 §8.5), so a session set for `localhost`
 is sent to `localhost:8101` as well; and `SameSite` keys on scheme plus

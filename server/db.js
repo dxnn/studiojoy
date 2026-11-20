@@ -463,6 +463,16 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (user_id, gear_id)
   )`,
+  // A game's save for one player (server/saves.js): whatever the game kept
+  // with the saves library, as JSON, one row a player a game. A row, never a
+  // file, like a score: a save commits nothing and no helper ever reads it.
+  `CREATE TABLE IF NOT EXISTS saves (
+    user_id INTEGER NOT NULL REFERENCES users,
+    project_id INTEGER NOT NULL REFERENCES projects,
+    data TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, project_id)
+  )`,
   // A piece as it was before each change its maker made: never changed or
   // removed, because an owner may have pinned it. The piece as it is now is
   // the gear row itself.

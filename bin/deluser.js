@@ -11,7 +11,8 @@
 // starting a second account for the same person.
 //
 // ⚠️ `--scores` is the exception, and a real delete: every board row they
-// posted, their personal bests and their achievements go, and restoreuser
+// posted, their personal bests, their achievements and their games' saves
+// go, and restoreuser
 // does not bring those back. It also works on somebody already removed, for
 // the boards of a person taken out before the flag existed.
 import { openDb } from '../server/db.js';
@@ -56,8 +57,8 @@ try {
   }
   if (withScores) {
     const gone = removePlayerScores(db, user.id);
-    console.log(`deleted ${user.display_name}'s ${gone.scores} board score(s), ${gone.bests} personal best(s)`
-      + ` and ${gone.achievements} achievement(s)`);
+    console.log(`deleted ${user.display_name}'s ${gone.scores} board score(s), ${gone.bests} personal best(s),`
+      + ` ${gone.achievements} achievement(s) and ${gone.saves} game save(s)`);
     console.log('  for good: restoreuser brings the account back, not these');
   }
 } catch (err) {

@@ -259,12 +259,13 @@ test('deluser --scores takes their scores and achievements, and nobody else\'s',
   for (const who of [robin, dann]) {
     db.prepare('INSERT INTO personal_bests (project_id, user_id, score, created_at) VALUES (?, ?, 1, ?)').run(tank, who, now);
     db.prepare('INSERT INTO achievements (project_id, user_id, achievement, created_at) VALUES (?, ?, ?, ?)').run(tank, who, 'first', now);
+    db.prepare('INSERT INTO saves (user_id, project_id, data, updated_at) VALUES (?, ?, ?, ?)').run(who, tank, '{"level":2}', now);
   }
   db.close();
 
   const out = await script(del, ['kid@example.com', '--scores'], dbPath);
   assert.match(out.stdout, /removed Robin/);
-  assert.match(out.stdout, /2 board score\(s\), 1 personal best\(s\) and 1 achievement\(s\)/);
+  assert.match(out.stdout, /2 board score\(s\), 1 personal best\(s\), 1 achievement\(s\) and 1 game save\(s\)/);
   assert.match(out.stdout, /restoreuser brings the account back, not these/);
 
   db = openDb(dbPath);
@@ -272,6 +273,7 @@ test('deluser --scores takes their scores and achievements, and nobody else\'s',
   assert.deepEqual(left('scores'), [null, dann], 'Dann\'s stays, and so does the typed one');
   assert.deepEqual(left('personal_bests'), [dann]);
   assert.deepEqual(left('achievements'), [dann]);
+  assert.deepEqual(left('saves'), [dann]);
   db.close();
 
   // Somebody already out can still have their boards cleared; without the

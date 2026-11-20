@@ -227,6 +227,31 @@ screen in front of it. Roll a ball draws its level from State — coins got
 and squares hidden are State, the meshes are drawn from it — and Knock it
 down keeps no body in State, finding its shot by kind.
 
+The **saves library** (`studio/saves.js`, 2026-11-20) is the eighth: a
+game's **save**, what it keeps *between* plays, where State is one play.
+`Saves.load()` is what was kept, or null — a copy, so changing it changes
+nothing until `Saves.store(value)`; `Saves.clear()` forgets it; and
+`Saves.old(name)` reads what the browser kept under a name in the games
+origin's shared `localStorage` before, once, to bring an old save over.
+Plain data under 256 KB, or `store` says why once and keeps nothing. Where
+it is kept is the page's to say, in a JSON element the games origin puts
+first in its head (`server/saves.js`, §6): `{mode: 'local', key}` keeps it
+in the browser under `saves:<project id>` — the preview's under
+`saves:preview:<project id>`, so trying a game never touches anybody's —
+and `{mode: 'player', key, url, save}` is a signed-in player's, the save in
+the page itself and every change sent to `url` a second after the last one,
+and at once when the page is put away; a save kept signed out in that
+browser is brought along the first time. A page with no element — opened
+off a plain file server — keeps it under its own address. ⚠️ It also gives
+the page a `localStorage` of its own, inside its save, one entry a name: a
+name never kept there is looked for once in the shared storage, and a name
+removed stays removed. That is how a game written before it is moved off the
+shared storage with no edit, keeping its progress. Its shape line is said
+with a ⚠️ — never `localStorage` of the game's own — because every game the
+builder wrote reached for it, and three wiped each other's progress through
+it. Every template loads it first, and the games origin loads it into any
+page that does not, once the sweep has given the game its copy.
+
 The **physics library**, version 2, keeps its bodies in State's saves: it
 enlists with `State.include` the first time a world exists, saves every body
 as plain data (its config entry, place, angle, speed, spin, awake) and loads

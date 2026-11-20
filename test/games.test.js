@@ -41,9 +41,13 @@ test('a game is playable without any credentials', async (t) => {
     const res = await games.client.request('GET', url);
     assert.equal(res.status, 200, url);
     assert.match(res.headers.get('content-type'), /text\/html/);
-    assert.equal(await res.text(), '<h1>Tank</h1>');
+    assert.equal(ownBytes(await res.text()), '<h1>Tank</h1>');
   }
 });
+
+// The entry page is the one file served as other than its bytes: where its
+// save is kept goes in front of it (server/saves.js). These are the bytes.
+const ownBytes = (page) => page.replace(/^\n<script type="application\/json" id="studio-saves">[^<]*<\/script>\n/, '');
 
 test('nested game assets are served with their own content types', async (t) => {
   const { app, games } = await bothOrigins(t);
@@ -115,11 +119,11 @@ test('game responses are never cached', async (t) => {
   await put(app, 'index.html', 'first');
   const before = await games.client.request('GET', '/tank/index.html');
   assert.equal(before.headers.get('cache-control'), 'no-store');
-  assert.equal(await before.text(), 'first');
+  assert.equal(ownBytes(await before.text()), 'first');
 
   await put(app, 'index.html', 'second');
   const after = await games.client.request('GET', '/tank/index.html');
-  assert.equal(await after.text(), 'second');
+  assert.equal(ownBytes(await after.text()), 'second');
 });
 
 // ⚠️ Path traversal, from the side of the boundary that is exposed to
@@ -332,7 +336,7 @@ test('an archived project stays playable', async (t) => {
 
   const res = await games.client.request('GET', '/tank/');
   assert.equal(res.status, 200);
-  assert.equal(await res.text(), 'still fun');
+  assert.equal(ownBytes(await res.text()), 'still fun');
 });
 
 test('only GET and HEAD are allowed', async (t) => {
@@ -340,8 +344,9 @@ test('only GET and HEAD are allowed', async (t) => {
   await put(app, 'index.html', 'game');
 
   const head = await games.client.request('HEAD', '/tank/index.html');
+  const page = await (await games.client.request('GET', '/tank/index.html')).text();
   assert.equal(head.status, 200);
-  assert.equal(head.headers.get('content-length'), '4');
+  assert.equal(head.headers.get('content-length'), String(Buffer.byteLength(page)));
   assert.equal(await head.text(), '');
 
   for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {

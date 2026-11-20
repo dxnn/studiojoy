@@ -33,6 +33,9 @@ import { catalogPage, playersPage, galleryPage } from './catalog.js';
 import { joyOf, joyOn } from './joy.js';
 import { avatarOf } from './gear.js';
 import { sendGearPicture } from './routes/gear.js';
+import {
+  MAX_SAVE_BYTES, SAVES_PER_MINUTE, savesFor, withSaves, writeSave,
+} from './saves.js';
 import { galleryForToken, galleryPublic, sharedMediaIn } from './galleries.js';
 import { mediaPath } from './media.js';
 
@@ -66,7 +69,7 @@ const FEATURED_COUNT = 4;
 const DEFAULT_PUBLIC_DIR = path.resolve(import.meta.dirname, '..', 'public');
 
 export function createGamesApp({
-  db, gamesDir, mediaDir = null, pending = null, scoreRate, signupRate, unlockRate,
+  db, gamesDir, mediaDir = null, pending = null, scoreRate, signupRate, unlockRate, saveRate,
   trustProxy = false, secureCookies = false,
   publicDir = DEFAULT_PUBLIC_DIR,
   emailLockout = createLockout(DEFAULT_EMAIL_LOCKOUT),
@@ -87,6 +90,7 @@ export function createGamesApp({
   const limitUnlocks = createScoreLimiter(
     unlockRate ?? { max: UNLOCKS_PER_MINUTE, what: 'unlocks' },
   );
+  const limitSaves = createScoreLimiter(saveRate ?? { max: SAVES_PER_MINUTE, what: 'saves' });
 
   const currentPlayer = (ctx) =>
     playerForToken(db, parseCookies(ctx.req.headers.cookie)[PLAYER_COOKIE]);
@@ -379,12 +383,32 @@ export function createGamesApp({
     const robot = await fs.promises.stat(path.join(dir, ROBOT_FILE))
       .then((s) => s.isFile(), () => false);
 
+    // The preview keeps a save of its own, never a player's (saves.js); the
+    // preview player goes ahead of the library, so the tweaks it keeps stay
+    // in the browser's own storage.
+    const page = await withSaves(html.toString('utf8'), savesFor(db, project, { preview: true }), dir);
     ctx.res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
     });
     if (ctx.req.method === 'HEAD') return ctx.res.end();
-    return ctx.res.end(wrapHtml(html.toString('utf8'), version, { robot }));
+    return ctx.res.end(wrapHtml(page, version, { robot }));
+  });
+
+  // A player's save (saves.js, spec/ §6): the origin's fourth write, in the
+  // scoreboard's posture — signed in or nothing is kept, a plain 404 for
+  // anything that is not a game's, its own rate limit per player. `{save}`,
+  // the whole of it, replaced; null forgets it. ⚠️ A game's code can write any
+  // game's save for its player, as it could the shared localStorage before:
+  // a game already speaks for its player.
+  r.put('/_saves/:slug', async (ctx) => {
+    const game = gameForSlug(ctx.params.slug);
+    const player = currentPlayer(ctx);
+    if (!player) throw new HttpError(401, 'sign in on the front page to keep your save');
+    limitSaves(player.id);
+    writeSave(db, player.id, game.id, await readJson(ctx.req, MAX_SAVE_BYTES + 64));
+    ctx.res.setHeader('Cache-Control', 'no-store');
+    noContent(ctx.res);
   });
 
   // The scoreboard (spec.md §6): the one thing here that is not a file, and
@@ -527,9 +551,23 @@ export function createGamesApp({
     if (abs === null) throw new HttpError(404, 'not found');
 
     // A play is a load of the game itself, not each asset it then fetches —
-    // counted here rather than at the catalog, which only ever reads it.
+    // counted here rather than at the catalog, which only ever reads it. The
+    // page goes out with where its save is kept, and the player's save in it
+    // when one is signed in (saves.js): so it is the one file here that is
+    // not its bytes on disk, and it is never shared by a cache.
     if (requested === ENTRY_FILE) {
       db.prepare('UPDATE projects SET play_count = play_count + 1 WHERE id = ?').run(project.id);
+      const html = await readFileAt(abs);
+      if (html === null) throw new HttpError(404, 'not found');
+      const told = savesFor(db, project, { player: currentPlayer(ctx) });
+      const page = await withSaves(html.toString('utf8'), told, path.join(root, project.slug));
+      ctx.res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': String(Buffer.byteLength(page)),
+        'Cache-Control': 'no-store',
+      });
+      if (ctx.req.method === 'HEAD') return ctx.res.end();
+      return ctx.res.end(page);
     }
 
     // no-store so iterating on a game shows fresh bytes on reload, with no

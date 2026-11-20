@@ -1031,6 +1031,28 @@ test('the preamble says how a game is shaped, for the libraries it holds', async
   assert.ok(!system.includes('Every noise and every track is Sound'), 'and each is gated on its own');
 });
 
+// ⚠️ Said outright, because every game here was written reaching for
+// localStorage, and three of them wiped each other's progress through it
+// (studio/saves.js, 2026-11-20).
+test('a game holding the saves library is told to keep everything with it, never localStorage', async (t) => {
+  const llm = createFakeLlm([says('ok')]);
+  const { app } = await studio(t, { llm });
+  await app.client.json('PUT', '/api/projects/tank/files/studio/studio.json', { rawBody: '{\n  "saves": 1\n}\n' });
+  await app.client.json('PUT', '/api/projects/tank/files/studio/saves.js', {
+    rawBody: fs.readFileSync(path.join('public', 'studio-lib', 'saves', 'saves.js')),
+  });
+  const stream = await openStream(app.client);
+  t.after(() => stream.close());
+
+  await send(app, 'make it remember my coins');
+  await stream.waitFor((e) => e.event === 'message.new' && e.data.agent_id !== null);
+
+  const { system } = llm.lastCall();
+  assert.match(system, /- ⚠️ Anything kept between plays — progress, unlocks, money, settings — is one Saves\.store\(save\)/);
+  assert.match(system, /Never localStorage, sessionStorage or a cookie of\s+the game's own/);
+  assert.match(system, /Saves\.load\(\) \|\| \{ level: 1, coins: 0 \}/, 'and the note under it');
+});
+
 // A type's paragraph is its template's `brief` (game-templates/index.json),
 // so a type the studio grows is briefed with no orchestrator edit. A game of
 // each type hears its own and nobody else's.

@@ -225,16 +225,22 @@ export const ROBOT_FILE = 'js/robot.js';
 
 export function wrapHtml(html, version, { robot = false } = {}) {
   const script = `\n${reporterScript(version)}\n${previewPlayerScript()}\n`;
-  const page = robot ? withRobot(html) : html;
+  return intoHead(robot ? withRobot(html) : html, script);
+}
+
+// Markup put first inside <head> when there is one, after the doctype
+// otherwise, and first of all with neither — ahead of every script of the
+// game's own.
+export function intoHead(page, markup) {
   const lower = page.toLowerCase();
   for (const opener of ['<head', '<!doctype']) {
     const at = lower.indexOf(opener);
     if (at === -1) continue;
     const close = page.indexOf('>', at);
     if (close === -1) continue;
-    return page.slice(0, close + 1) + script + page.slice(close + 1);
+    return page.slice(0, close + 1) + markup + page.slice(close + 1);
   }
-  return script + page;
+  return markup + page;
 }
 
 function withRobot(html) {

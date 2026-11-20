@@ -14,6 +14,20 @@
         "  own. That is what lets a person pin a moment in the preview and come back to it."
       ]
     },
+    "saves": {
+      "version": 1,
+      "core": true,
+      "what": "A game's save — what it keeps between plays — kept by the studio for a signed-in player on every device, and in the browser for anybody else; every game its own.",
+      "files": ["saves.js"],
+      "seeds": [],
+      "scripts": ["studio/saves.js"],
+      "shape": [
+        "- ⚠️ Anything kept between plays — progress, unlocks, money, settings — is one Saves.store(save),",
+        "  read back with Saves.load() when the game starts. Never localStorage, sessionStorage or a cookie of",
+        "  the game's own: every game on the games site shares one localStorage, so two games keeping the same",
+        "  name wipe each other's, and only Saves follows a player to another device."
+      ]
+    },
     "input": {
       "version": 9,
       "core": true,

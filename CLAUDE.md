@@ -147,8 +147,9 @@ walk into, each paid for once already.
   whatever repo encloses `GAMES_DIR` — in development that's this checkout.
   Unquoted, a path with an accent comes back escaped and matches nothing.
 - The games listener never reads the `session` cookie and serves nothing but
-  static files, the catalog, the wrapper, a live listing of each game's
-  `assets/`, the scoreboard and achievement routes, gear's pictures
+  static files — ⚠️ a game's `index.html` with where its save is kept put
+  first in its head, `no-store` — the catalog, the wrapper, a live listing of
+  each game's `assets/`, the scoreboard, achievement and save routes, gear's pictures
   (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
   shared behind its link (`/_g/<token>`, the token looked up on every
   request, so a replaced link is a 404 for every file at once). It exists to
@@ -174,7 +175,7 @@ walk into, each paid for once already.
   back over what it touched, and commits nothing. That is right only while a
   fire commits at its end and never before, and every write tool settles the
   pending commit first. A tool that commits mid-fire breaks Cancel silently.
-- A score, a personal best and an achievement are rows in SQLite, never files:
+- A score, a personal best, an achievement and a player's save are rows in SQLite, never files:
   a run commits nothing, restarts no preview, and never enters an agent's
   context or thrashes its prompt cache. ⚠️ So are **chips** and **joy**
   (`ledger`, `server/joy.js`): joy is made only by holding an achievement
@@ -457,9 +458,17 @@ specified:
   (`announcements_only`), so they reach everybody whose browser ever said
   yes. Built 2026-10-02 and driven in the MCP browser; no real push service
   has carried one yet.
-- Seven studio libraries — state, input, sound, sprites, screens, moments,
-  achievements — the **core set**, copied into every game at creation and
-  raised by `npm run sweep` (§4). **State** (2026-10-04) is the run itself:
+- Eight studio libraries — state, saves, input, sound, sprites, screens,
+  moments, achievements — the **core set**, copied into every game at
+  creation and raised by `npm run sweep` (§4). **Saves** (2026-11-20) is a
+  game's save between plays: a `saves` row for a signed-in player, handed
+  back inside the page, the browser's own under the game's id otherwise, the
+  preview's apart. ⚠️ The games origin puts it into every page that does not
+  load it, and it hands a game its own `localStorage`, so a game from before
+  stops sharing the origin's one — three games kept `vroom_save` there and
+  wiped each other. Driven in Chromium against a throwaway studio, signed out,
+  signed in and on a second browser; ⚠️ never on Safari, where taking
+  `window.localStorage` over is the risk. **State** (2026-10-04) is the run itself:
   everything a game changes while played lives in it as plain data, which
   is what the preview player's **Pin** and **Back** save and put back. The
   seven templates keep their run in it, and ⚠️ none takes a way in from its

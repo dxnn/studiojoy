@@ -296,9 +296,14 @@ export const PREVIEW_PLAYER_JS = `(function () {
   // before the game's own code runs: each file's are put in the moment that
   // file has run, which is before the script after it starts. A const that is
   // a plain number cannot be written to and keeps what the file says.
+  // ⚠️ The browser's own storage, held before the saves library hands the
+  // game a localStorage of its own (studio/saves.js): tweaks are the
+  // studio's, never the game's save.
   var TWEAKS = 'studio-tweaks:' + slug;
+  var store = null;
+  try { store = window.localStorage; } catch (err) { store = null; }
   var tweaks = {};
-  try { tweaks = JSON.parse(localStorage.getItem(TWEAKS) || '{}') || {}; } catch (err) { tweaks = {}; }
+  try { tweaks = JSON.parse(store.getItem(TWEAKS) || '{}') || {}; } catch (err) { tweaks = {}; }
 
   function into(target, value) {
     for (var key in value) {
@@ -378,7 +383,7 @@ export const PREVIEW_PLAYER_JS = `(function () {
 
   function retweak(next) {
     tweaks = next && typeof next === 'object' ? next : {};
-    try { localStorage.setItem(TWEAKS, JSON.stringify(tweaks)); } catch (err) { /* private mode */ }
+    try { store.setItem(TWEAKS, JSON.stringify(tweaks)); } catch (err) { /* private mode */ }
     untweak();
     for (var file in tweaks) {
       if (Object.prototype.hasOwnProperty.call(tweaks, file)) tweak(file, tweaks[file]);

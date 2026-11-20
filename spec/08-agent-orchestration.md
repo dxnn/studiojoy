@@ -672,7 +672,9 @@ the working tree, not a tag in the game's markup. The games listener serves
 the project's own `index.html` with it injected at a reserved path,
 `/<slug>/_studio.html` (§6), and the studio's preview iframe points there;
 that document is the **wrapper**. Nothing else uses it — the public plays
-`/<slug>/`, whose bytes are exactly what is on disk.
+`/<slug>/`, which is what is on disk with one thing put first in its head:
+where its save is kept, and the saves library when the page does not load it
+(server/saves.js, §7, since 2026-11-20). No reporter and no preview player.
 
 The studio can't inject the script from the browser: `contentDocument` is
 null across origins, and anything letting the studio reach into the frame
