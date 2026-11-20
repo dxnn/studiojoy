@@ -1,6 +1,6 @@
 // Gear and avatars (server/gear.js, public/gear-shapes.js, ideas/dreams.md §6):
 // a head, a body and legs, each drawn inside its shape, and hair behind them
-// all, drawn anywhere in the figure's box; three new pieces a
+// all, drawn anywhere in the figure's box; five new pieces a
 // person a week, theirs for nothing; everybody else's for 20 joy, which goes
 // to nobody; and what is worn shows in the crew, in your settings and beside
 // the games a person made.
@@ -95,9 +95,9 @@ const make = (client, slot, name, bytes = png(SIZES[slot]?.width ?? 32, SIZES[sl
     rawBody: bytes, headers: { 'content-type': 'image/png' },
   });
 
-test('a person makes three pieces a week, each the right size, and owns them', async (t) => {
+test('a person makes five pieces a week, each the right size, and owns them', async (t) => {
   const { app } = await studio(t);
-  assert.equal(MAKES_A_WEEK, 3);
+  assert.equal(MAKES_A_WEEK, 5);
 
   assert.equal((await make(app.client, 'head', 'Crown', png(32, 30))).status, 400, 'a head is 32 by 32');
   const small = await make(app.client, 'hair', 'Afro', png(32, 32));
@@ -112,15 +112,17 @@ test('a person makes three pieces a week, each the right size, and owns them', a
   assert.deepEqual(Object.keys(crown.body).sort(), ['id', 'name', 'slot']);
   await make(app.client, 'body', 'Cape');
   await make(app.client, 'legs', 'Boots');
-  const fourth = await make(app.client, 'head', 'Hat');
-  assert.equal(fourth.status, 409);
-  assert.match(fourth.body.error, /3 pieces this week/);
+  await make(app.client, 'hair', 'Afro');
+  await make(app.client, 'head', 'Helmet');
+  const sixth = await make(app.client, 'head', 'Hat');
+  assert.equal(sixth.status, 409);
+  assert.match(sixth.body.error, /5 pieces this week/);
 
   const wardrobe = await app.client.json('GET', '/api/gear');
-  assert.equal(wardrobe.body.made_this_week, 3);
+  assert.equal(wardrobe.body.made_this_week, 5);
   assert.equal(wardrobe.body.price, GEAR_PRICE);
   assert.deepEqual(wardrobe.body.gear.map((g) => [g.name, g.owned, g.mine]), [
-    ['Boots', true, true], ['Cape', true, true], ['Crown', true, true],
+    ['Helmet', true, true], ['Afro', true, true], ['Boots', true, true], ['Cape', true, true], ['Crown', true, true],
   ], 'newest first, and the maker owns each for nothing');
 
   const picture = await app.client.request('GET', `/api/gear/${crown.body.id}/picture`);

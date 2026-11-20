@@ -809,7 +809,7 @@ naming the piece. It goes to nobody — there is no matching row for the maker.
 | `name` | TEXT NOT NULL | ≤ 40, the path validator's forbidden characters refused |
 | `bytes` | BLOB NOT NULL | the PNG, exactly its slot's size |
 | `made_by` | INTEGER NOT NULL → users | |
-| `created_at` | TEXT NOT NULL | three a person since Monday (UTC) |
+| `created_at` | TEXT NOT NULL | five a person since Monday (UTC) |
 
 The pieces an avatar is made of (`server/gear.js`, ideas/dreams.md §6). Like
 `collection_art`, the bytes are in the row, so `npm run backup` covers them,

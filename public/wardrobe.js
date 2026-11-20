@@ -1,6 +1,6 @@
 // The wardrobe (ideas/dreams.md §6, server/gear.js): your avatar — hair, a
 // head, a body and legs — and the gear to dress it in. Wear what you own; buy
-// what other people made, for joy; and draw new pieces, three a week, in the
+// what other people made, for joy; and draw new pieces, five a week, in the
 // pixel editor's gear mode, where every tool stays inside the slot's shape.
 // It is also your own page (person.js), the one place it is changed: your
 // alias, what you say about yourself and the colours it wears, and your joy

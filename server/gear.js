@@ -19,7 +19,7 @@ import { forbiddenCharKind } from './util/text.js';
 import { SIZES, SLOTS, isSlot } from '../public/gear-shapes.js';
 import { joyOf, weekOf } from './joy.js';
 
-export const MAKES_A_WEEK = 3;
+export const MAKES_A_WEEK = 5;
 export const GEAR_PRICE = 20;
 export const NAME_CHARS = 40;
 // A 32-pixel picture is a few hundred bytes; anything near this is not one.

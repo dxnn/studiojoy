@@ -517,7 +517,7 @@ specified:
   in the MCP browser end to end.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
-  mode inside its shape — a mask no tool paints outside — three a person a
+  mode inside its shape — a mask no tool paints outside — five a person a
   week, the maker's for nothing, everybody else's for 20 joy spent to nobody.
   The **wardrobe** is the centre pane at `/wardrobe` and your own page —
   alias, words, colours, joy and chips — from your name in the sidebar's foot

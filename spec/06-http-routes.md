@@ -23,7 +23,7 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 | GET | `/api/users` | — | everyone in the studio: `{id, display_name, avatar}` only |
 | GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, owned, mine}], wearing, joy, stash, price, made_this_week, makes_a_week}` |
 | GET | `/api/gear/:id/picture` | — | a piece's PNG, cached `immutable`: a piece never changes once made |
-| POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past three this week (since Monday, UTC) |
+| POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past five this week (since Monday, UTC) |
 | POST | `/api/gear/:id/buy` | — | 20 joy for a piece somebody else made, spent to nobody: 201 `{joy}` left; 409 when it is yours already or the joy is short |
 
 There is no signup route **on this origin**: studio accounts come from
@@ -49,7 +49,7 @@ piece is placed in that box by its own style attribute, in percentages
 drawn alone, over whatever is behind it, and its gaps are gaps (since
 2026-10-05; the bare shape used to show through them) — a head's show its
 hair. Everybody in the
-studio draws gear, three pieces a week, in the pixel editor's **gear mode**:
+studio draws gear, five pieces a week, in the pixel editor's **gear mode**:
 a blank picture of the slot's size, the slot's shape as a mask every tool
 stays inside (the editor's one bounds check) and everything outside it
 shaded, the studio's own colours, nothing autosaved — the wardrobe makes the
