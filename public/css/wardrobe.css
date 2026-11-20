@@ -44,6 +44,15 @@
 }
 .gear-piece .gear { width: 64px; height: auto; margin-bottom: 4px; }
 .gear-piece .gear-name { font-weight: 600; overflow-wrap: anywhere; }
+/* Every tile opens the piece's dialog, so the whole tile lights up. */
+button.gear-piece { font: inherit; color: inherit; cursor: pointer; }
+button.gear-piece:hover { border-color: var(--accent); }
+
+/* A piece's dialog: the version looked at, big, and every version beside. */
+.gear-dialog { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.gear-dialog .gear-big { height: auto; max-width: 100%; }
+.gear-versions { justify-content: center; }
+.gear-keep { gap: 8px; align-items: center; }
 
 /* Drawing a piece: the name and the button to make it share the bar. */
 .wardrobe .gear-name-field { flex: 1 1 10rem; min-width: 6rem; }

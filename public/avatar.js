@@ -16,15 +16,17 @@ export const bareOf = (slot) => {
   return bare.get(slot);
 };
 
-export const gearSrc = (id) => `/api/gear/${id}/picture`;
+// A piece's picture at a version, which never changes — or, with none, the
+// newest, which the browser asks for again every time.
+export const gearSrc = (id, version = null) => `/api/gear/${id}/picture${version ? `?v=${version}` : ''}`;
 
 // One slot, in its place in the box: the piece worn, on whatever it is drawn
 // over — its gaps are gaps (decided 2026-10-05) — or the bare shape, where
-// nothing is.
+// nothing is. The version is the one its wearer sees.
 const part = (avatar, slot, box) => (avatar?.[slot] || hasShape(slot)
   ? h('img', {
     class: slot,
-    src: avatar?.[slot] ? gearSrc(avatar[slot]) : bareOf(slot),
+    src: avatar?.[slot] ? gearSrc(avatar[slot], avatar.versions?.[slot]) : bareOf(slot),
     style: placeStyle(slot, box),
     alt: '',
   })

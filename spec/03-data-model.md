@@ -809,13 +809,31 @@ naming the piece. It goes to nobody — there is no matching row for the maker.
 | `name` | TEXT NOT NULL | ≤ 40, the path validator's forbidden characters refused |
 | `bytes` | BLOB NOT NULL | the PNG, exactly its slot's size |
 | `made_by` | INTEGER NOT NULL → users | |
-| `created_at` | TEXT NOT NULL | five a person since Monday (UTC) |
+| `created_at` | TEXT NOT NULL | five a person since Monday (UTC) — when it was made, never moved by a change |
+| `version` | INTEGER NOT NULL DEFAULT 1 | added column: which version the row is, the newest |
+| `changed_at` | TEXT | added column: when it became this version; null until its maker first changes it |
 
 The pieces an avatar is made of (`server/gear.js`, ideas/dreams.md §6). Like
-`collection_art`, the bytes are in the row, so `npm run backup` covers them,
-and a piece never changes once made — its picture is served `immutable`. The
-shape is the drawing tool's to keep (§6); the server checks only that it is a
-PNG of the right size.
+`collection_art`, the bytes are in the row, so `npm run backup` covers them.
+The row is the piece as it is now; its maker may change it — picture and
+name, for nothing and outside the week's five (2026-11-20) — and each change
+moves the row as it was into `gear_versions` and makes the row the next
+**version**. A picture at a version never changes, so it is served
+`immutable` by its version. The shape is the drawing tool's to keep (§6); the
+server checks only that it is a PNG of the right size.
+
+### `gear_versions`
+
+| column | type | notes |
+|---|---|---|
+| `gear_id` | INTEGER NOT NULL → gear | PK with `version` |
+| `version` | INTEGER NOT NULL | |
+| `name` | TEXT NOT NULL | the piece's name at that version |
+| `bytes` | BLOB NOT NULL | its PNG at that version |
+| `created_at` | TEXT NOT NULL | when it became that version |
+
+Every version of a piece before the newest. Never changed or deleted: an
+owner may have pinned any of them.
 
 ⚠️ `hair` arrived after the table (2026-10-13), and SQLite cannot change a
 CHECK in place, so a table from before it is rebuilt once at boot
@@ -831,9 +849,12 @@ show somebody the old piece. The next slot takes the same rebuild.
 | `user_id` | INTEGER NOT NULL → users | PK with `gear_id` |
 | `gear_id` | INTEGER NOT NULL → gear | |
 | `created_at` | TEXT NOT NULL | |
+| `pinned` | INTEGER | added column: the version this owner **keeps** whatever its maker does next — the newest as it was, or one before — or null for always the newest |
 
 Who owns which: the maker from the moment it is made, a buyer from the
-moment they pay. For good — nothing deletes a row.
+moment they pay. For good — nothing deletes a row. Which version an owner
+sees, in the wardrobe and on their avatar everywhere, is `pinned`, or else
+the piece's `version`.
 
 ### `collection_art`
 

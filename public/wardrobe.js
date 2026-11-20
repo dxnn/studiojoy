@@ -2,6 +2,8 @@
 // head, a body and legs — and the gear to dress it in. Wear what you own; buy
 // what other people made, for joy; and draw new pieces, five a week, in the
 // pixel editor's gear mode, where every tool stays inside the slot's shape.
+// Pressing a piece opens its own dialog: its versions, which one you keep,
+// wearing it, buying it, and — yours — changing it, which is free.
 // It is also your own page (person.js), the one place it is changed: your
 // alias, what you say about yourself and the colours it wears, and your joy
 // and chips. Opened from your face and name in the sidebar's foot, from your
@@ -16,7 +18,7 @@ import {
 } from './person.js';
 import { lookFields } from './gallery.js';
 import {
-  SLOTS, FIGURE_STYLE, hasShape, placeStyle,
+  SLOTS, SIZES, FIGURE_STYLE, hasShape, placeStyle,
 } from './gear-shapes.js';
 import { avatarFigure, gearSrc, bareOf } from './avatar.js';
 import {
@@ -88,17 +90,69 @@ async function wear(slot, id) {
   render();
 }
 
-async function buy(piece) {
-  const res = await api('POST', `/api/gear/${piece.id}/buy`);
+// A piece's dialog (dialogs.js asks gearDialog for it): opened on the piece
+// as you see it, and filled in once it has been read. ⚠️ main.js builds a
+// dialog once per S.dialog, so every change to it is a new object.
+// ⚠️ Returned all the way up: it opens a place (spec/ §17).
+export async function openGear(id) {
+  S.dialog = { kind: 'gear', id, piece: null, at: null, keep: false };
+  render();
+  await readGear(id);
+}
+
+const gearOpen = (id) => S.dialog?.kind === 'gear' && S.dialog.id === id;
+function redrawGear(change = {}) {
+  if (S.dialog?.kind !== 'gear') return;
+  S.dialog = { ...S.dialog, ...change };
+  render();
+}
+
+async function readGear(id) {
+  const res = await api('GET', `/api/gear/${id}`);
+  if (!gearOpen(id)) return;
+  if (!res.ok) { S.dialog = null; say(problem(res, 'Could not open that piece.'), true); render(); return; }
+  const { at } = S.dialog;
+  const still = res.body.versions.some((v) => v.version === at);
+  redrawGear({ piece: res.body, at: still ? at : res.body.shows });
+}
+
+// Bought: the version looked at is kept when it is not the newest, or when the
+// box says to keep it; otherwise it is always the newest.
+async function buy() {
+  const { piece: g, at, keep } = S.dialog;
+  const version = at !== g.version || keep ? at : null;
+  const res = await api('POST', `/api/gear/${g.id}/buy`, { version });
   if (!res.ok) { say(problem(res, 'Could not buy that.'), true); return; }
   S.me.joy = res.body.joy;
-  say(`“${piece.name}” is yours.`);
-  await loadWardrobe();
+  say(`“${g.versions.find((v) => v.version === at)?.name ?? g.name}” is yours.`);
+  await Promise.all([loadWardrobe(), readGear(g.id)]);
+}
+
+async function pin(id, version) {
+  const res = await api('PUT', `/api/gear/${id}/pin`, { version });
+  if (!res.ok) { say(problem(res, 'Could not keep that one.'), true); return; }
+  S.me.avatar = res.body.avatar;
+  await loadPeople();
+  await Promise.all([loadWardrobe(), readGear(id)]);
 }
 
 function startDrawing(slot) {
   S.wardrobe.drawing = { slot, name: '', with: companions(slot) };
   startGearDrawing(slot);
+  render();
+}
+
+// Changing a piece you made: the drawing starts as it is now, and saving it
+// makes its next version.
+async function startChanging(g) {
+  const res = await send(gearSrc(g.id), {});
+  const bitmap = res.ok ? await createImageBitmap(await res.blob()).catch(() => null) : null;
+  if (!bitmap) { say('Could not open that piece to change it.', true); return; }
+  S.dialog = null;
+  S.wardrobe.drawing = {
+    slot: g.slot, name: g.name, with: companions(g.slot), changing: g.id,
+  };
+  startGearDrawing(g.slot, bitmap);
   render();
 }
 
@@ -143,7 +197,7 @@ function inContext(st) {
       style: placeStyle(s),
       title: `${g ? `“${g.name}”` : 'Nothing'} — press to try ${ANOTHER[s]}`,
       onclick: () => tryNext(s),
-    }, id || hasShape(s) ? h('img', { class: s, src: id ? gearSrc(id) : bareOf(s), alt: '' }) : null);
+    }, id || hasShape(s) ? h('img', { class: s, src: id ? gearSrc(id, g?.shows) : bareOf(s), alt: '' }) : null);
   };
   return h('div', { class: 'gear-context' },
     h('div', { class: `avatar-figure context${lightPaper() ? ' paper-light' : ''}`, style: FIGURE_STYLE },
@@ -158,26 +212,34 @@ function stopDrawing() {
   render();
 }
 
+// A new piece, or — `changing` — a piece you made, as its next version.
 async function makeIt() {
-  const { slot, name } = S.wardrobe.drawing;
+  const { slot, name, changing } = S.wardrobe.drawing;
   if (!name.trim()) { say('Give it a name first.', true); return; }
   const body = await pictureBlob(S.draw.picture);
-  const res = await send(`/api/gear?slot=${slot}&name=${encodeURIComponent(name.trim())}`, {
-    method: 'POST', headers: { 'content-type': 'image/png' }, body,
+  const named = encodeURIComponent(name.trim());
+  const res = await send(changing ? `/api/gear/${changing}?name=${named}` : `/api/gear?slot=${slot}&name=${named}`, {
+    method: changing ? 'PUT' : 'POST', headers: { 'content-type': 'image/png' }, body,
   });
   const answer = await res.json().catch(() => null);
   if (!res.ok) { say(problem(res, answer?.error ?? 'Could not make that.'), true); return; }
   stopDrawing();
-  say(`“${answer.name}” is in the wardrobe — yours, and everybody else's to buy.`);
+  say(changing
+    ? `“${answer.name}” is changed. Everybody who has it sees this one now, except anybody who kept an older one.`
+    : `“${answer.name}” is in the wardrobe — yours, and everybody else's to buy.`);
   await loadWardrobe();
 }
 
-// One piece: its picture, its name, who made it.
-const piece = (g, ...after) => h('div', { class: 'gear-piece' },
-  h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id), alt: '' }),
-  h('span', { class: 'gear-name', text: g.name }),
-  h('span', { class: 'hint muted', text: g.mine ? 'by you' : `by ${g.maker}` }),
-  ...after);
+// One piece: its picture, its name, who made it, and the version you keep if
+// you keep one. Pressed anywhere, it opens.
+const piece = (g, ...after) => h('button', {
+  class: 'gear-piece', title: `“${g.name}” — press to open it`, onclick: () => openGear(g.id),
+},
+h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id, g.shows), alt: '' }),
+h('span', { class: 'gear-name', text: g.name }),
+h('span', { class: 'hint muted', text: g.mine ? 'by you' : `by ${g.maker}` }),
+g.pinned ? h('span', { class: 'hint muted', text: `keeping version ${g.pinned}` }) : null,
+...after);
 
 async function saveAlias() {
   if (!await changeMe({ alias: S.wardrobe.alias })) return;
@@ -273,7 +335,9 @@ export function renderWardrobe() {
         renderDrawing({
           bar: [
             name,
-            h('button', { class: 'filled', text: 'Put it in the wardrobe', onclick: () => makeIt() }),
+            h('button', {
+              class: 'filled', text: st.drawing.changing ? 'Save the change' : 'Put it in the wardrobe', onclick: () => makeIt(),
+            }),
             h('button', { class: 'quiet tiny', text: 'Never mind', onclick: () => stopDrawing() }),
           ],
         }),
@@ -300,7 +364,7 @@ export function renderWardrobe() {
           class: `gear-pick${worn === g.id ? ' on' : ''}`,
           title: worn === g.id ? `Take off “${g.name}”` : `Wear “${g.name}”`,
           onclick: () => wear(slot, worn === g.id ? null : g.id),
-        }, h('img', { class: `gear ${slot}`, src: gearSrc(g.id), alt: '' }), h('span', { text: g.name }))))
+        }, h('img', { class: `gear ${slot}`, src: gearSrc(g.id, g.shows), alt: '' }), h('span', { text: g.name }))))
         : h('span', { class: 'hint muted', text: 'Nothing yet — draw one, or buy one below.' }));
   };
 
@@ -338,10 +402,88 @@ export function renderWardrobe() {
       h('h3', { text: 'Gear to buy' }),
       theirs.length
         ? h('div', { class: 'gear-grid' }, ...theirs.map((g) => piece(g,
-          data.joy >= data.price
-            ? h('button', { class: 'quiet tiny', text: `Buy for ${data.price} joy`, onclick: () => buy(g) })
-            : h('span', { class: 'hint muted', text: `${data.price} joy` }))))
+          h('span', { class: 'hint muted', text: `${data.price} joy` }))))
         : h('p', { class: 'hint muted', text: 'Nothing here you do not already have — yet.' })));
 
   return pane(body);
+}
+
+// A piece's dialog, in dialogs.js's frame (`wrap`, `close`): the version being
+// looked at, big; every version, when it has had more than one; and what you
+// can do with it — wear it or take it off, keep the version you are looking
+// at or always have the newest, buy it, or change it if you made it.
+export function gearDialog(d, wrap, close) {
+  const g = d.piece;
+  if (!g) return wrap('Opening it…');
+  const data = S.wardrobe?.data;
+  const newest = g.version;
+  const at = d.at;
+  const shown = g.versions.find((v) => v.version === at) ?? g.versions[0];
+  const who = g.mine ? 'you' : g.maker;
+  const versionWord = (n) => (n === newest ? `version ${n}, the newest` : `version ${n}`);
+
+  const picture = h('img', {
+    class: `gear gear-big ${g.slot}`, src: gearSrc(g.id, at), alt: '',
+    style: `width: ${SIZES[g.slot].width * 3}px`,
+  });
+  const versions = g.versions.length > 1
+    ? h('div', { class: 'row wrap gear-versions' }, ...g.versions.map((v) => h('button', {
+      class: `gear-pick${v.version === at ? ' on' : ''}`,
+      title: `“${v.name}”, ${versionWord(v.version)}`,
+      onclick: () => redrawGear({ at: v.version }),
+    }, h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id, v.version), alt: '' }), h('span', { text: `${v.version}` }))))
+    : null;
+
+  const worn = g.owned && (data?.wearing ?? S.me.avatar)?.[g.slot] === g.id;
+  const actions = [];
+  let line = null;
+  if (g.mine) {
+    actions.push(h('button', { text: 'Change it', title: 'Draw over it — free, and everybody who has it sees the change', onclick: () => startChanging(g) }));
+  } else if (g.owned) {
+    line = g.pinned === null
+      ? `You always have the newest: when ${who} changes it, yours changes too.`
+      : `You keep version ${g.pinned}, whatever ${who} does to it next.`;
+    if (g.pinned !== null) actions.push(h('button', { text: 'Always have the newest', onclick: () => pin(g.id, null) }));
+    if (g.pinned !== at) actions.push(h('button', { text: `Keep version ${at}`, onclick: () => pin(g.id, at) }));
+  }
+  if (g.owned) {
+    actions.push(h('button', {
+      class: worn ? '' : 'filled', text: worn ? 'Take it off' : 'Wear it',
+      onclick: async () => { await wear(g.slot, worn ? null : g.id); redrawGear(); },
+    }));
+  }
+
+  // Buying: an older version is kept as it is bought; the newest is kept only
+  // when the box says so, and otherwise changes when its maker changes it.
+  let buying = null;
+  if (!g.owned) {
+    const price = data?.price ?? 20;
+    const joy = data?.joy ?? S.me.joy ?? 0;
+    const keep = h('input', {
+      type: 'checkbox', id: 'gear-keep', checked: d.keep,
+      // Read by buy, and nothing to redraw: the box already shows it.
+      onchange: (e) => { S.dialog.keep = e.currentTarget.checked; },
+    });
+    if (joy < price) {
+      buying = h('p', { class: 'hint muted', text: `It is ${price} joy, and you have ${joy}.` });
+    } else {
+      buying = at === newest
+        ? h('label', { class: 'row gear-keep' }, keep, h('span', { text: `Keep this version, even when ${who} changes it` }))
+        : h('p', { class: 'hint muted', text: `You would keep version ${at}, whatever ${who} does to it next.` });
+      actions.push(h('button', {
+        class: 'filled',
+        text: at === newest ? `Buy it for ${price} joy` : `Buy version ${at} for ${price} joy`,
+        onclick: () => buy(),
+      }));
+    }
+  }
+
+  return wrap(shown.name,
+    h('div', { class: 'gear-dialog' },
+      picture,
+      h('p', { class: 'hint muted', text: `${SLOT_WORDS[g.slot]} by ${who} · ${versionWord(at)}` }),
+      versions,
+      line ? h('p', { class: 'hint', text: line }) : null,
+      buying),
+    h('div', { class: 'actions' }, h('button', { class: 'quiet', text: 'Done', onclick: close }), ...actions));
 }

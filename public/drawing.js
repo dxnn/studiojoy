@@ -175,10 +175,16 @@ export async function startDrawing() {
 // the mask every tool stays inside — or, for hair, the figure in front of it
 // as an outline — in the studio's own colours: there is no
 // game, so no file to save into and no config/look.js to read. The wardrobe
-// makes the piece when its owner says so; nothing here saves it.
-export function startGearDrawing(slot) {
+// makes the piece when its owner says so; nothing here saves it. A piece being
+// changed starts as its `bitmap`, the picture it is now.
+export function startGearDrawing(slot, bitmap = null) {
   const { width, height } = SIZES[slot];
-  const picture = blankPicture(width, height);
+  let picture = blankPicture(width, height);
+  if (bitmap) {
+    const canvas = pictureCanvas(picture);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0);
+    picture = pictureFrom(width, height, canvas.getContext('2d').getImageData(0, 0, width, height).data);
+  }
   picture.mask = maskFor(slot);
   picture.outline = outlineFor(slot);
   S.draw = { picture, undo: [], redo: [], dirty: false, gear: { slot } };

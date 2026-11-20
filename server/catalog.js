@@ -156,7 +156,9 @@ const has = (n) => n !== null && n !== undefined;
 // games origin says no name.
 const BARE = '#5b5486';
 const part = (m, slot) => {
-  const src = m[slot] ? `/_gear/${Number(m[slot])}` : hasShape(slot) && shapeSvg(slot, BARE);
+  const src = m[slot]
+    ? `/_gear/${Number(m[slot])}?v=${Number(m.versions?.[slot] ?? 1)}`
+    : hasShape(slot) && shapeSvg(slot, BARE);
   return src ? `<img class="${slot}" src="${src}" style="${placeStyle(slot)}" alt="">` : '';
 };
 const figure = (m) => (m

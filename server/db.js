@@ -13,10 +13,11 @@ export const PROJECT_KINDS = ['game', 'chat', 'gallery'];
 // Gear: the pieces an avatar is made of — hair, a head, a body, legs — drawn
 // by the people here inside each slot's shape (public/gear-shapes.js) and
 // bought for joy (server/gear.js). Like the studio collection, the PNG's
-// bytes are in the row, so `npm run backup` covers them. A piece never
-// changes once made: its picture is cached for good. ⚠️ A new slot means a
-// new CHECK, which SQLite cannot change in place — gearTakesHair, below, is
-// how hair got in.
+// bytes are in the row, so `npm run backup` covers them. The row is the
+// piece as it is now, its `version`; every one before is a row of
+// gear_versions, so a picture at a version never changes and is cached for
+// good. ⚠️ A new slot means a new CHECK, which SQLite cannot change in place —
+// gearTakesHair, below, is how hair got in.
 const GEAR_TABLE = `CREATE TABLE IF NOT EXISTS gear (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slot TEXT NOT NULL CHECK (slot IN ('hair', 'head', 'body', 'legs')),
@@ -462,6 +463,17 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (user_id, gear_id)
   )`,
+  // A piece as it was before each change its maker made: never changed or
+  // removed, because an owner may have pinned it. The piece as it is now is
+  // the gear row itself.
+  `CREATE TABLE IF NOT EXISTS gear_versions (
+    gear_id INTEGER NOT NULL REFERENCES gear,
+    version INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (gear_id, version)
+  )`,
 ];
 
 export function openDb(dbPath) {
@@ -602,6 +614,12 @@ export function openDb(dbPath) {
   addColumnIfMissing(db, 'media', 'clean', 'INTEGER NOT NULL DEFAULT 0');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
+  // A piece's version, from 1, and when it became this one — null until its
+  // maker first changes it; and the version an owner keeps whatever its maker
+  // does next, or null for always the newest (server/gear.js).
+  addColumnIfMissing(db, 'gear', 'version', 'INTEGER NOT NULL DEFAULT 1');
+  addColumnIfMissing(db, 'gear', 'changed_at', 'TEXT');
+  addColumnIfMissing(db, 'gear_owned', 'pinned', 'INTEGER');
   // On, any account in the studio may change this project; off, only its
   // authors. The column's default is the safe one, and every game a person
   // makes overrides it to open at the INSERT — a database written before this

@@ -521,6 +521,11 @@ specified:
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
   mode inside its shape — a mask no tool paints outside — five a person a
   week, the maker's for nothing, everybody else's for 20 joy spent to nobody.
+  Its maker changes it for nothing as its next **gear version**; an owner
+  sees the newest unless they **pin** one (*keep*, in the interface), from
+  a piece's dialog in the wardrobe (2026-11-20, driven in the MCP browser at
+  1280 and 390). ⚠️ Every avatar carries `versions`, and a picture's address
+  names its version — it is cached `immutable` by it.
   The **wardrobe** is the centre pane at `/wardrobe` and your own page —
   alias, words, colours, joy and chips — from your name in the sidebar's foot
   or your crew row; anybody else's row opens their **person page** at

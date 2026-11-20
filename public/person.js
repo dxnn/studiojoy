@@ -53,7 +53,7 @@ export const gameLinks = (games) => h('div', { class: 'person-games' }, ...games
 h('span', { text: p.name }))));
 
 export const gearGrid = (gear) => h('div', { class: 'gear-grid' }, ...gear.map((g) => h('div', { class: 'gear-piece' },
-  h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id), alt: '' }),
+  h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id, g.shows), alt: '' }),
   h('span', { class: 'gear-name', text: g.name }),
   h('span', { class: 'hint muted', text: `by ${g.maker}` }))));
 

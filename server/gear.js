@@ -8,6 +8,14 @@
 // joy, which is simply spent — it goes to nobody (Dann, 2026-10-04). No
 // approval: a piece is in the wardrobe the moment it is made.
 //
+// Its maker may change it — redraw it, rename it — as often as they like, for
+// nothing and outside the week's count, since a change adds nothing to the
+// wardrobe (2026-11-20). Each change is a new **version** in place: everybody
+// who owns it sees the newest, except an owner who has **pinned** one — the
+// newest as it is now, or one before — which they keep whatever comes next.
+// A buyer may pin as they buy. Every version is kept, so a pin always has a
+// picture to show.
+//
 // The shape is the drawing tool's to keep: the server checks a piece is a PNG
 // of its slot's size, and trusts the pixels, as it trusts every other picture
 // a person here draws.
@@ -41,42 +49,72 @@ export function madeThisWeek(db, userId, now = new Date()) {
     .get(userId, `${weekOf(now)}T00:00:00.000Z`).n);
 }
 
-// What one person is wearing: a gear id a slot, or null.
+// What one person is wearing: a gear id a slot, or null — and, in
+// `versions`, the version of each they see, which is what its picture's
+// address names.
 export function avatarOf(db, userId) {
   const row = db.prepare('SELECT wear_hair, wear_head, wear_body, wear_legs FROM users WHERE id = ?').get(userId);
+  const versions = {};
+  for (const g of db.prepare(
+    `SELECT g.slot, COALESCE(o.pinned, g.version) AS v
+       FROM gear g LEFT JOIN gear_owned o ON o.gear_id = g.id AND o.user_id = ?
+      WHERE g.id IN (?, ?, ?, ?)`,
+  ).all(userId, row?.wear_hair ?? null, row?.wear_head ?? null, row?.wear_body ?? null, row?.wear_legs ?? null)) {
+    versions[g.slot] = g.v;
+  }
   return {
     hair: row?.wear_hair ?? null,
     head: row?.wear_head ?? null,
     body: row?.wear_body ?? null,
     legs: row?.wear_legs ?? null,
+    versions,
   };
 }
 
 // The wardrobe: every piece, newest first, with who made it and whether this
-// person owns it. Everything but the bytes, which each piece's own address
-// serves.
+// person owns it — and, as this person sees it, `shows`, the version they
+// pinned or else the newest, and its name. Everything but the bytes, which
+// each version's own address serves.
 export function listGear(db, userId) {
-  const owned = new Set(db
-    .prepare('SELECT gear_id FROM gear_owned WHERE user_id = ?')
-    .all(userId)
-    .map((r) => r.gear_id));
   return db
     .prepare(
-      `SELECT g.id, g.slot, g.name, g.made_by, u.display_name AS maker, g.created_at
+      `SELECT g.id, g.slot, COALESCE(pv.name, g.name) AS name, g.made_by, u.display_name AS maker,
+              g.created_at, g.version, o.user_id IS NOT NULL AS owned, o.pinned,
+              COALESCE(o.pinned, g.version) AS shows
          FROM gear g JOIN users u ON u.id = g.made_by
+         LEFT JOIN gear_owned o ON o.gear_id = g.id AND o.user_id = ?
+         LEFT JOIN gear_versions pv ON pv.gear_id = g.id AND pv.version = o.pinned
         ORDER BY g.id DESC`,
     )
-    .all()
-    .map((g) => ({ ...g, owned: owned.has(g.id), mine: g.made_by === userId }));
+    .all(userId)
+    .map((g) => ({
+      ...g, owned: Boolean(g.owned), pinned: g.pinned ?? null, mine: g.made_by === userId,
+    }));
 }
 
-export const gearBytes = (db, id) => db.prepare('SELECT bytes FROM gear WHERE id = ?').get(id)?.bytes ?? null;
+// One piece as this person sees it, with every version it has had, newest
+// first: what its page in the wardrobe shows.
+export function gearPiece(db, userId, gearId) {
+  const piece = listGear(db, userId).find((g) => g.id === gearId);
+  if (!piece) throw new HttpError(404, 'no such gear');
+  const now = db.prepare('SELECT version, name, COALESCE(changed_at, created_at) AS at FROM gear WHERE id = ?').get(gearId);
+  const before = db
+    .prepare('SELECT version, name, created_at AS at FROM gear_versions WHERE gear_id = ? ORDER BY version DESC')
+    .all(gearId);
+  return { ...piece, versions: [now, ...before] };
+}
 
-// A new piece, made by somebody in the studio: theirs at once, and in the
-// wardrobe for everybody else.
-export function makeGear(db, userId, { slot, name, bytes }, now = new Date()) {
-  if (!studioPerson(db, userId)) throw new HttpError(403, 'gear is made in the studio');
-  if (!isSlot(slot)) throw new HttpError(400, `slot must be one of ${SLOTS.join(', ')}`);
+// A piece's picture: the version named, or the newest.
+export function gearBytes(db, id, version = null) {
+  const g = db.prepare('SELECT bytes, version FROM gear WHERE id = ?').get(id);
+  if (!g) return null;
+  if (version === null || version === g.version) return g.bytes;
+  return db.prepare('SELECT bytes FROM gear_versions WHERE gear_id = ? AND version = ?').get(id, version)?.bytes ?? null;
+}
+
+// A name and a PNG for a slot, as a piece of gear takes them: the name
+// trimmed and answered, or a refusal.
+function checkPiece(slot, name, bytes) {
   const label = typeof name === 'string' ? name.trim().slice(0, NAME_CHARS) : '';
   if (!label) throw new HttpError(400, 'give it a name');
   if (forbiddenCharKind(label)) throw new HttpError(400, 'that name has a character the studio does not take');
@@ -87,6 +125,15 @@ export function makeGear(db, userId, { slot, name, bytes }, now = new Date()) {
   if (!size || size.width !== want.width || size.height !== want.height) {
     throw new HttpError(400, `${slot} gear is a ${want.width} by ${want.height} picture`);
   }
+  return label;
+}
+
+// A new piece, made by somebody in the studio: theirs at once, and in the
+// wardrobe for everybody else.
+export function makeGear(db, userId, { slot, name, bytes }, now = new Date()) {
+  if (!studioPerson(db, userId)) throw new HttpError(403, 'gear is made in the studio');
+  if (!isSlot(slot)) throw new HttpError(400, `slot must be one of ${SLOTS.join(', ')}`);
+  const label = checkPiece(slot, name, bytes);
   return tx(db, () => {
     if (madeThisWeek(db, userId, now) >= MAKES_A_WEEK) {
       throw new HttpError(409, `you have made ${MAKES_A_WEEK} pieces this week — more on Monday`);
@@ -101,10 +148,52 @@ export function makeGear(db, userId, { slot, name, bytes }, now = new Date()) {
   });
 }
 
-// A piece bought, for good: the joy is spent, and goes to nobody.
-export function buyGear(db, userId, gearId, now = new Date()) {
+// A piece changed by its maker: the newest version so far kept as it was,
+// and this one the newest. Nothing is made when nothing changed.
+export function changeGear(db, userId, gearId, { name, bytes }, now = new Date()) {
+  const g = db.prepare('SELECT id, slot, name, bytes, made_by, version, created_at, changed_at FROM gear WHERE id = ?').get(gearId);
+  if (!g) throw new HttpError(404, 'no such gear');
+  if (g.made_by !== userId || !studioPerson(db, userId)) throw new HttpError(403, 'only whoever made it can change it');
+  const label = checkPiece(g.slot, name, bytes);
+  if (label === g.name && Buffer.from(bytes).equals(Buffer.from(g.bytes))) {
+    return { id: g.id, slot: g.slot, name: g.name, version: g.version };
+  }
+  return tx(db, () => {
+    db.prepare('INSERT INTO gear_versions (gear_id, version, name, bytes, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(g.id, g.version, g.name, g.bytes, g.changed_at ?? g.created_at);
+    db.prepare('UPDATE gear SET name = ?, bytes = ?, version = ?, changed_at = ? WHERE id = ?')
+      .run(label, bytes, g.version + 1, now.toISOString(), g.id);
+    return { id: g.id, slot: g.slot, name: label, version: g.version + 1 };
+  });
+}
+
+// A version of a piece, as a pin takes it: null for always the newest, or one
+// it has had.
+function versionOf(db, gearId, version) {
+  if (version === null || version === undefined) return null;
+  const newest = db.prepare('SELECT version FROM gear WHERE id = ?').get(gearId)?.version;
+  if (!Number.isInteger(version) || version < 1 || version > newest) {
+    throw new HttpError(400, 'that piece has no such version');
+  }
+  return version;
+}
+
+// Which version of a piece you own you keep: one it has had, or null for
+// always the newest.
+export function pinGear(db, userId, gearId, version) {
+  const owned = db.prepare('SELECT 1 FROM gear_owned WHERE user_id = ? AND gear_id = ?').get(userId, gearId);
+  if (!owned) throw new HttpError(404, 'you do not have that piece');
+  const pinned = versionOf(db, gearId, version);
+  db.prepare('UPDATE gear_owned SET pinned = ? WHERE user_id = ? AND gear_id = ?').run(pinned, userId, gearId);
+  return { pinned, avatar: avatarOf(db, userId) };
+}
+
+// A piece bought, for good: the joy is spent, and goes to nobody. `version`
+// pins it as it is bought; without one, it is always the newest.
+export function buyGear(db, userId, gearId, now = new Date(), version = null) {
   const gear = db.prepare('SELECT id FROM gear WHERE id = ?').get(gearId);
   if (!gear) throw new HttpError(404, 'no such gear');
+  const pinned = versionOf(db, gearId, version);
   return tx(db, () => {
     const owned = db.prepare('SELECT 1 FROM gear_owned WHERE user_id = ? AND gear_id = ?').get(userId, gearId);
     if (owned) throw new HttpError(409, 'that is yours already');
@@ -115,7 +204,8 @@ export function buyGear(db, userId, gearId, now = new Date()) {
       `INSERT INTO ledger (user_id, currency, delta, why, gear_id, created_at)
        VALUES (?, 'joy', ?, 'bought', ?, ?)`,
     ).run(userId, -GEAR_PRICE, gearId, at);
-    db.prepare('INSERT INTO gear_owned (user_id, gear_id, created_at) VALUES (?, ?, ?)').run(userId, gearId, at);
+    db.prepare('INSERT INTO gear_owned (user_id, gear_id, created_at, pinned) VALUES (?, ?, ?, ?)')
+      .run(userId, gearId, at, pinned);
     return { joy: joy - GEAR_PRICE };
   });
 }

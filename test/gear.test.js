@@ -21,8 +21,9 @@ import {
 import { GEAR_PRICE, MAKES_A_WEEK } from '../server/gear.js';
 import { joyOf } from '../server/joy.js';
 
-// A real PNG of a size, every pixel one colour: what the pixel editor saves.
-function png(width, height) {
+// A real PNG of a size, every pixel one colour — `fill` in every channel —
+// what the pixel editor saves.
+function png(width, height, fill = 0) {
   const chunk = (type, data) => {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);
@@ -36,7 +37,8 @@ function png(width, height) {
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
-  const rows = Buffer.alloc((width * 4 + 1) * height);
+  const rows = Buffer.alloc((width * 4 + 1) * height, fill);
+  for (let y = 0; y < height; y += 1) rows[y * (width * 4 + 1)] = 0;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows)), chunk('IEND', Buffer.alloc(0)),
@@ -90,9 +92,9 @@ async function studio(t) {
   return { app, dann, sam, samUser };
 }
 
-const make = (client, slot, name, bytes = png(SIZES[slot]?.width ?? 32, SIZES[slot]?.height ?? 32)) =>
+const make = (client, slot, name, bytes = png(SIZES[slot]?.width ?? 32, SIZES[slot]?.height ?? 32), type = 'image/png') =>
   client.json('POST', `/api/gear?slot=${slot}&name=${encodeURIComponent(name)}`, {
-    rawBody: bytes, headers: { 'content-type': 'image/png' },
+    rawBody: bytes, headers: { 'content-type': type },
   });
 
 test('a person makes five pieces a week, each the right size, and owns them', async (t) => {
@@ -125,29 +127,36 @@ test('a person makes five pieces a week, each the right size, and owns them', as
     ['Helmet', true, true], ['Afro', true, true], ['Boots', true, true], ['Cape', true, true], ['Crown', true, true],
   ], 'newest first, and the maker owns each for nothing');
 
-  const picture = await app.client.request('GET', `/api/gear/${crown.body.id}/picture`);
+  const picture = await app.client.request('GET', `/api/gear/${crown.body.id}/picture?v=1`);
   assert.equal(picture.headers.get('content-type'), 'image/png');
-  assert.match(picture.headers.get('cache-control'), /immutable/);
+  assert.match(picture.headers.get('cache-control'), /immutable/, 'a version never changes');
+  assert.equal((await make(app.client, 'head', 'Hat', png(32, 32), 'text/plain')).status, 415,
+    'a PNG says it is one, so no page sends one without asking');
 });
 
 test('everybody else buys it for 20 joy, which goes to nobody', async (t) => {
   const { app, dann, sam, samUser } = await studio(t);
   const crown = (await make(app.client, 'head', 'Crown')).body;
 
-  const broke = await sam.json('POST', `/api/gear/${crown.id}/buy`);
+  const broke = await sam.json('POST', `/api/gear/${crown.id}/buy`, { body: {} });
   assert.equal(broke.status, 409);
   assert.match(broke.body.error, /20 joy, and you have 0/);
 
   app.db.prepare(
     "INSERT INTO ledger (user_id, currency, delta, why, created_at) VALUES (?, 'joy', 25, 'earned', ?)",
   ).run(samUser.id, new Date().toISOString());
-  const bought = await sam.json('POST', `/api/gear/${crown.id}/buy`);
+  // ⚠️ No JSON, no sale: a body any page on the same site could send without
+  // a preflight spends nobody's joy.
+  const plain = await sam.request('POST', `/api/gear/${crown.id}/buy`, { rawBody: '', headers: { 'content-type': 'text/plain' } });
+  assert.equal(plain.status, 415);
+  assert.equal(joyOf(app.db, samUser.id), 25);
+  const bought = await sam.json('POST', `/api/gear/${crown.id}/buy`, { body: {} });
   assert.equal(bought.status, 201);
   assert.deepEqual(bought.body, { joy: 5 });
   assert.equal(joyOf(app.db, samUser.id), 5);
   assert.equal(joyOf(app.db, dann.id), 0, 'the maker gets none of it');
-  assert.equal((await sam.json('POST', `/api/gear/${crown.id}/buy`)).status, 409, 'yours already');
-  assert.equal((await sam.json('POST', '/api/gear/999/buy')).status, 404);
+  assert.equal((await sam.json('POST', `/api/gear/${crown.id}/buy`, { body: {} })).status, 409, 'yours already');
+  assert.equal((await sam.json('POST', '/api/gear/999/buy', { body: {} })).status, 404);
 });
 
 test('you wear what you own, in its own slot, and everybody sees it', async (t) => {
@@ -164,24 +173,24 @@ test('you wear what you own, in its own slot, and everybody sees it', async (t) 
     'hair on a head is still not a head');
   const worn = await app.client.json('PUT', '/api/me/avatar', { body: { head: crown.id, body: cape.id, hair: afro.id } });
   assert.deepEqual(worn.body, {
-    hair: afro.id, head: crown.id, body: cape.id, legs: null,
+    hair: afro.id, head: crown.id, body: cape.id, legs: null, versions: { hair: 1, head: 1, body: 1 },
   });
   assert.deepEqual(
     (await app.client.json('PUT', '/api/me/avatar', { body: { body: null } })).body,
     {
-      hair: afro.id, head: crown.id, body: null, legs: null,
+      hair: afro.id, head: crown.id, body: null, legs: null, versions: { hair: 1, head: 1 },
     },
     'taking one off leaves the others',
   );
 
   const dann = {
-    hair: afro.id, head: crown.id, body: null, legs: null,
+    hair: afro.id, head: crown.id, body: null, legs: null, versions: { hair: 1, head: 1 },
   };
   assert.deepEqual((await app.client.json('GET', '/api/me')).body.avatar, dann);
   const crew = (await sam.json('GET', '/api/users')).body;
   assert.deepEqual(crew.find((p) => p.display_name === 'Dann').avatar, dann);
   assert.deepEqual(crew.find((p) => p.display_name === 'Sam').avatar, {
-    hair: null, head: null, body: null, legs: null,
+    hair: null, head: null, body: null, legs: null, versions: {},
   });
 });
 
@@ -197,16 +206,95 @@ test('the catalog shows whoever made each game as their avatar, never their name
   const page = await (await games.client.request('GET', '/')).text();
   const maker = page.match(/<span class="maker"[^>]*>.*?<\/span>/s)?.[0] ?? '';
   assert.match(maker, /title="made by Alias \d+"/);
-  assert.match(maker, new RegExp(`<img class="head" src="/_gear/${crown.id}" style="position:absolute;[^"]*" alt="">`),
-    'a worn piece alone, in its place, with no bare shape behind it');
+  assert.match(maker, new RegExp(`<img class="head" src="/_gear/${crown.id}\\?v=1" style="position:absolute;[^"]*" alt="">`),
+    'a worn piece alone, at the version its wearer sees, in its place, with no bare shape behind it');
   assert.match(maker, /<img class="body" src="data:image\/svg\+xml,/, 'the bare shape where nothing is worn');
   assert.doesNotMatch(maker, /class="hair"/, 'and no hair where none is');
   assert.doesNotMatch(page, /Dann/);
 
-  const picture = await games.client.request('GET', `/_gear/${crown.id}`);
+  const picture = await games.client.request('GET', `/_gear/${crown.id}?v=1`);
   assert.equal(picture.status, 200);
   assert.equal(picture.headers.get('content-type'), 'image/png');
+  assert.match(picture.headers.get('cache-control'), /immutable/);
   assert.equal((await games.client.request('GET', '/_gear/999')).status, 404);
+  assert.equal((await games.client.request('GET', `/_gear/${crown.id}?v=2`)).status, 404, 'no such version yet');
+});
+
+test('a maker changes their piece for nothing, and it is the next version in place', async (t) => {
+  const { app, sam } = await studio(t);
+  const crown = (await make(app.client, 'head', 'Crown')).body;
+  const v1 = png(32, 32);
+  const v2 = png(32, 32, 255);
+
+  const change = (client, id, name, bytes, type = 'image/png') => client.json('PUT', `/api/gear/${id}?name=${encodeURIComponent(name)}`, {
+    rawBody: bytes, headers: { 'content-type': type },
+  });
+  assert.equal((await change(sam, crown.id, 'Mine now', v2)).status, 403, 'only its maker');
+  assert.equal((await change(app.client, crown.id, 'Crown', png(32, 30))).status, 400, 'still a 32 by 32 head');
+  assert.equal((await change(app.client, crown.id, 'Crown', v2, 'text/plain')).status, 415);
+  assert.equal((await change(app.client, 999, 'Crown', v2)).status, 404);
+  assert.deepEqual((await change(app.client, crown.id, 'Crown', v1)).body.version, 1, 'nothing changed, nothing made');
+
+  const changed = await change(app.client, crown.id, 'Golden crown', v2);
+  assert.equal(changed.status, 200);
+  assert.deepEqual(changed.body, { id: crown.id, slot: 'head', name: 'Golden crown', version: 2 });
+
+  const at = async (v) => Buffer.from(await (await app.client.request('GET', `/api/gear/${crown.id}/picture${v ? `?v=${v}` : ''}`)).arrayBuffer());
+  assert.ok((await at(1)).equals(v1), 'the first version kept as it was');
+  assert.ok((await at(2)).equals(v2));
+  assert.ok((await at(null)).equals(v2), 'no version is the newest');
+  const newest = await app.client.request('GET', `/api/gear/${crown.id}/picture`);
+  assert.equal(newest.headers.get('cache-control'), 'no-cache', 'the newest is asked for again');
+
+  const piece = (await app.client.json('GET', `/api/gear/${crown.id}`)).body;
+  assert.equal(piece.version, 2);
+  assert.deepEqual(piece.versions.map((v) => [v.version, v.name]), [[2, 'Golden crown'], [1, 'Crown']]);
+  const wardrobe = (await app.client.json('GET', '/api/gear')).body;
+  assert.equal(wardrobe.made_this_week, 1, 'a change is not one of the week\'s five');
+});
+
+test('an owner keeps a version, from the moment they buy it or later, or always has the newest', async (t) => {
+  const { app, sam, samUser } = await studio(t);
+  const crown = (await make(app.client, 'head', 'Crown')).body;
+  const hat = (await make(app.client, 'head', 'Hat')).body;
+  const redraw = (id, name) => app.client.json('PUT', `/api/gear/${id}?name=${name}`, {
+    rawBody: png(32, 32, 255), headers: { 'content-type': 'image/png' },
+  });
+  await redraw(crown.id, 'Golden');
+  app.db.prepare(
+    "INSERT INTO ledger (user_id, currency, delta, why, created_at) VALUES (?, 'joy', 40, 'earned', ?)",
+  ).run(samUser.id, new Date().toISOString());
+
+  assert.equal((await sam.json('POST', `/api/gear/${crown.id}/buy`, { body: { version: 3 } })).status, 400, 'no such version');
+  assert.equal(joyOf(app.db, samUser.id), 40, 'and nothing spent on it');
+  assert.equal((await sam.json('POST', `/api/gear/${crown.id}/buy`, { body: { version: 1 } })).status, 201);
+  assert.equal((await sam.json('POST', `/api/gear/${hat.id}/buy`, { body: {} })).status, 201);
+  await sam.json('PUT', '/api/me/avatar', { body: { head: crown.id } });
+
+  const seen = async () => Object.fromEntries((await sam.json('GET', '/api/gear')).body.gear
+    .filter((g) => g.owned).map((g) => [g.id, [g.shows, g.name, g.pinned]]));
+  assert.deepEqual(await seen(), { [crown.id]: [1, 'Crown', 1], [hat.id]: [1, 'Hat', null] },
+    'the crown as bought, by its old name too');
+  assert.equal((await sam.json('GET', '/api/me')).body.avatar.versions.head, 1);
+
+  await redraw(crown.id, 'Platinum');
+  await redraw(hat.id, 'Top hat');
+  assert.deepEqual(await seen(), { [crown.id]: [1, 'Crown', 1], [hat.id]: [2, 'Top hat', null] },
+    'the kept one stays; the other follows its maker');
+
+  const unpinned = await sam.json('PUT', `/api/gear/${crown.id}/pin`, { body: { version: null } });
+  assert.equal(unpinned.status, 200);
+  assert.equal(unpinned.body.avatar.versions.head, 3, 'the newest, on Sam at once');
+  assert.equal((await sam.json('PUT', `/api/gear/${hat.id}/pin`, { body: { version: 2 } })).body.pinned, 2);
+  assert.equal((await sam.json('PUT', `/api/gear/${hat.id}/pin`, { body: { version: 0 } })).status, 400);
+  assert.equal((await app.client.json('PUT', `/api/gear/${hat.id}/pin`, { body: { version: 1 } })).status, 200,
+    'its maker owns it too');
+  const crew = (await app.client.json('GET', '/api/users')).body;
+  assert.equal(crew.find((p) => p.display_name === 'Sam').avatar.versions.head, 3);
+
+  const other = (await make(sam, 'body', 'Cape')).body;
+  assert.equal((await app.client.json('PUT', `/api/gear/${other.id}/pin`, { body: { version: 1 } })).status, 404,
+    'not Dann\'s to keep');
 });
 
 // The upgrade the real database takes: a gear table whose CHECK names three

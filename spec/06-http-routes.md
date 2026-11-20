@@ -16,15 +16,18 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 |---|---|---|---|
 | POST | `/api/login` | `{email, password}` | set cookie, return user |
 | POST | `/api/logout` | — | delete session, clear cookie |
-| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash`, `avatar` (`{hair, head, body, legs}`, a gear id or null each), and your page's `about` and `look` |
+| GET | `/api/me` | — | current user, `alias` included, and `joy`, `stash`, `avatar` (`{hair, head, body, legs}`, a gear id or null each, and `versions`, `{slot: n}`, the version of each worn piece its wearer sees — every avatar anywhere carries it), and your page's `about` and `look` |
 | PATCH | `/api/me` | `{alias?, about?, look?}` | your own settings, each changed only when sent, all or nothing: the alias through `setAlias` (§3), `about` ≤ 500 characters with newlines, `look` the four colours replaced whole as a *gallery*'s are. A refusal is a 400 saying why. Changed in the *wardrobe*. ⚠️ No twin on the games origin (§7) |
 | GET | `/api/users/:id` | — | somebody's *person page*: `{id, display_name, about, look, avatar, joy, stash, made, owned}` — `made` and `owned` the gear they made and the gear they bought, each as the wardrobe lists it. Never an address. 404 for nobody, somebody removed, or a player without the studio |
 | PUT | `/api/me/avatar` | `{hair?, head?, body?, legs?}` | what your avatar wears: each a piece of gear you own, of that slot, or null for the bare shape; a slot left out stays as it is. 404 for a piece you do not own, 400 for one of another slot. Answers the avatar |
 | GET | `/api/users` | — | everyone in the studio: `{id, display_name, avatar}` only |
-| GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, owned, mine}], wearing, joy, stash, price, made_this_week, makes_a_week}` |
-| GET | `/api/gear/:id/picture` | — | a piece's PNG, cached `immutable`: a piece never changes once made |
-| POST | `/api/gear?slot=&name=` | raw PNG bytes | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past five this week (since Monday, UTC) |
-| POST | `/api/gear/:id/buy` | — | 20 joy for a piece somebody else made, spent to nobody: 201 `{joy}` left; 409 when it is yours already or the joy is short |
+| GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, version, owned, pinned, shows, mine}], wearing, joy, stash, price, made_this_week, makes_a_week}` — `shows` the version this person sees (`pinned`, else the newest `version`) and `name` its name |
+| GET | `/api/gear/:id` | — | one piece as the wardrobe lists it, with `versions`, `[{version, name, at}]`, every one it has had, newest first. 404 for none |
+| GET | `/api/gear/:id/picture?v=` | — | a piece's PNG at version `v`, cached `immutable` — a version never changes; with no `v`, the newest, `no-cache`. 404 for a version it has not had |
+| POST | `/api/gear?slot=&name=` | raw PNG bytes, `content-type: image/png` | make a piece (server/gear.js): a PNG exactly its slot's size — hair 48×92, head 32×32, body 32×28, legs 32×24 — named, ≤ 40 characters. Yours at once, for nothing. 409 past five this week (since Monday, UTC). ⚠️ 415 for any other content type: a PNG declared as one needs a preflight, which a page on the same site never gets |
+| PUT | `/api/gear/:id?name=` | raw PNG bytes, `content-type: image/png` | change a piece you made, its picture and name, as its next version — free, and not one of the week's five. The same checks as making one; 403 for anybody but its maker; nothing new when nothing changed. Answers `{id, slot, name, version}` |
+| POST | `/api/gear/:id/buy` | `{version?}` | 20 joy for a piece somebody else made, spent to nobody, kept at `version` if one is sent and always the newest if not: 201 `{joy}` left; 400 for a version it has not had; 409 when it is yours already or the joy is short. ⚠️ The JSON body is required (415 without), so a page on the same site cannot spend joy without a preflight |
+| PUT | `/api/gear/:id/pin` | `{version}` | which version of a piece you own you **keep**: one it has had, or null for always the newest. 404 for a piece you do not own, 400 for a version it has not had. Answers `{pinned, avatar}` |
 
 There is no signup route **on this origin**: studio accounts come from
 `npm run adduser` and the admin panel, and the games origin's public sign-up
@@ -59,7 +62,18 @@ it is drawn, so where a neck or a waist meets shows while it is made: those
 are what you wear, else somebody's piece for that place at random, else
 the bare shape, and pressing one tries the next piece for that place,
 everybody's in turn and the bare shape last (since 2026-10-05). A piece is its maker's for nothing and
-everybody else's for 20 joy, which is spent to nobody; no approval. The
+everybody else's for 20 joy, which is spent to nobody; no approval. Pressing
+any piece in the wardrobe opens its **dialog** (since 2026-11-20): the
+version looked at, big, who made it, and — once it has had more than one —
+every **version**, pressed to look at it. Its maker gets *Change it*, which
+opens gear mode on the piece as it is now and *Save the change* makes the
+next version, free and outside the week's five; everybody who owns it sees
+the newest, except an owner who **keeps** one. An owner may *Keep version
+n* — the one looked at, the newest included — or go back to *Always have the
+newest*, and *Wear it* or *Take it off*. Somebody who does not own it buys
+the version looked at: an older one is kept as bought, and the newest is
+kept only when *Keep this version* is ticked. The tile of a kept piece says
+which version it keeps. The
 **wardrobe** is the centre pane at `/wardrobe`, and your own page: named
 *‹alias›’s wardrobe*, with ✎ to change the alias in place; your joy and
 chips beside it and what they are under it; what you say about yourself,
@@ -1949,7 +1963,7 @@ is where the level is seen as the game draws it.
 | GET, HEAD | `/:slug/*path` | that file from the project directory |
 | GET, HEAD | `/_scores/:slug` | the game's scoreboard, best first: `{scores: [{name, score}, …]}`, 10 unless `?limit=` asks for up to 100 |
 | POST | `/_scores/:slug` | add one entry `{score}` under the signed-in player's alias; 401 with nobody signed in; ten a minute per player; answers 201 `{rank}` — null when it missed the board (§3, §10) |
-| GET | `/_gear/:id` | a piece of gear's PNG, for the avatars on the catalog's cards; everybody's, cached `immutable` — there is no approval, and a piece never changes |
+| GET | `/_gear/:id?v=` | a piece of gear's PNG at version `v` — the one its wearer sees — for the avatars on the catalog's cards; everybody's, cached `immutable`, since a version never changes; with no `v`, the newest, `no-cache`. There is no approval |
 | GET | `/_achievements/:slug` | what this game defines and what the signed-in player has: `{achievements: [{id, name, how, icon, got, joy}]}` in the file's order, `got` the ISO time they earned it or null — null throughout when nobody is signed in — and `joy` what it gives whoever earns it |
 | POST | `/_achievements/:slug` | `{id}` → 201 `{new: bool, joy}` when it counts, `joy` what it paid — only the first time, only in a published game, its editors included; 401 with nobody signed in; 404 for an id the file does not define; twenty a minute per player (§3, §10) |
 

@@ -146,5 +146,3 @@ deliberately deferred.
   (ideas/galleries.md, 5)
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
-- let a maker change a piece of gear they made — ideas/gear-editing.md, three
-  questions waiting, the first being what a buyer of it gets

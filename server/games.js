@@ -31,8 +31,8 @@ import {
 } from './players.js';
 import { catalogPage, playersPage, galleryPage } from './catalog.js';
 import { joyOf, joyOn } from './joy.js';
-import { gearBytes } from './gear.js';
-import { sendPicture } from './routes/gear.js';
+import { avatarOf } from './gear.js';
+import { sendGearPicture } from './routes/gear.js';
 import { galleryForToken, galleryPublic, sharedMediaIn } from './galleries.js';
 import { mediaPath } from './media.js';
 
@@ -132,7 +132,7 @@ export function createGamesApp({
       .prepare(
         `SELECT p.id, p.slug, p.name, p.play_count,
                 (SELECT MAX(score) FROM scores s WHERE s.project_id = p.id) AS top,
-                u.alias AS maker, u.wear_hair, u.wear_head, u.wear_body, u.wear_legs
+                u.alias AS maker, u.id AS maker_id
            FROM projects p JOIN users u ON u.id = p.created_by
           WHERE p.published = 1 AND p.kind = 'game' AND p.archived = 0
           ORDER BY p.name`,
@@ -182,9 +182,7 @@ export function createGamesApp({
             : null,
           joy: toEarn || null,
           // Whoever made it, as their avatar and alias — never a name here.
-          maker: {
-            alias: g.maker, hair: g.wear_hair, head: g.wear_head, body: g.wear_body, legs: g.wear_legs,
-          },
+          maker: { alias: g.maker, ...avatarOf(db, g.maker_id) },
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,
@@ -455,13 +453,10 @@ export function createGamesApp({
   });
 
   // A piece of gear's picture (server/gear.js), for the avatars the catalog
-  // shows beside the games people made. Every piece is everybody's to see —
-  // there is no approval, by decision — and none ever changes once made.
-  r.get('/_gear/:id', (ctx) => {
-    const bytes = gearBytes(db, Number(ctx.params.id));
-    if (!bytes) throw new HttpError(404, 'not found');
-    sendPicture(ctx, bytes);
-  });
+  // shows beside the games people made: at `?v=`, the version its wearer
+  // sees, which never changes. Every piece is everybody's to see — there is
+  // no approval, by decision.
+  r.get('/_gear/:id', (ctx) => sendGearPicture(ctx, db, 'not found'));
 
   // A gallery shared behind its link (galleries.js, spec/ §7): the page and
   // its files, both through a token some gallery holds now, so a link that
