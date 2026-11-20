@@ -34,6 +34,10 @@ deliberately deferred.
 
 - try the studio on a real phone and the older iPad: the checks a headless
   browser cannot make (ideas/device-checks.md)
+- ! play a game on an iPad signed out and signed in, and check its save
+  survives a reload: the saves library takes `window.localStorage` over
+  (studio/saves.js), checked only in Chromium, and Safari is where that is
+  likeliest to refuse
 - ask the builder for the one-game chores — fixes that belong to one game
   rather than to the studio (ideas/game-chores.md)
 - let a person lock a game file: the builder gets its API note, not its
