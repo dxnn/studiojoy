@@ -12,12 +12,14 @@ const WORDS = {
   again: "Play again",
 
   // The labels on the HUD chips. A chip's label is the word here; the number
-  // beside it is the game's.
+  // beside it is the game's. The level chip shows only when there are two or
+  // more levels.
+  hudLevel: "Level",
   hudShots: "Shots",
   hudTargets: "Targets",
   hudScore: "Score",
 
-  // The end screen. {shots} becomes how many shots it took.
+  // The end screen. {shots} becomes how many shots the whole run took.
   cleared: "💥 All knocked down!",
   clearedHow: "In {shots} shots",
   missed: "Still standing",

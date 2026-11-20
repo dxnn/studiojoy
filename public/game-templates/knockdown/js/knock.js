@@ -8,31 +8,36 @@
 // much of the window the canvas gets — belongs to the studio libraries, so
 // none of it is in here.
 //
-// The world is config/bodies.js, built in the studio's world editor; the feel
-// is config/play.js, the colours config/look.js, the words config/words.js.
-// Change those first; come in here when you want the game to do something
-// new.
+// The levels are config/bodies.js, built in the studio's world editor; the
+// feel is config/play.js, the colours config/look.js, the words
+// config/words.js. Change those first; come in here when you want the game to
+// do something new.
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-// ---------- the level ----------
+// ---------- the levels ----------
 
-// Everything that is true about the level being played, kept in State
-// (studio/state.js) — which is what lets the studio's preview pin a moment
-// and come back to it. A new level is State.reset(newLevel()), world and all,
-// so there is no reset() of the game's own to keep in step. The bodies are the
-// physics library's and ride in State's saves on their own: this keeps none,
-// and finds them with Physics.all() and their kind.
-function newLevel() {
-  Physics.world({ gravity: PLAY.GRAVITY, bounce: PLAY.BOUNCE, friction: PLAY.FRICTION });
-  // A block is the one kind that never moves; the rest is the physics'.
-  Physics.build(BODIES.map((b) => Object.assign({}, b, { still: b.kind === "block" })));
+// LEVELS in config/bodies.js, played in order: each a world of bodies and
+// where its sling stands. A run always starts on the first, so a player
+// cannot skip ahead from the address; the studio's "Try it" puts the preview
+// on the level being built through State instead (State.loaded, below).
+const FIRST = 0;
+
+// Everything that is true about the run, kept in State (studio/state.js) —
+// which is what lets the studio's preview pin a moment and come back to it. A
+// new run is State.reset(newRun()), so there is no reset() of the game's own
+// to keep in step. The bodies are the physics library's and ride in State's
+// saves on their own: this keeps none, and finds them with Physics.all() and
+// their kind.
+function newRun() {
   return {
-    started: true,     // a level has been built — before it, the world as configured
+    started: false,    // a level has been built — before it, the first world as configured
     playing: false,    // a level is going, rather than a title screen
+    at: FIRST,         // which level, counted from 0
     shotsLeft: PLAY.SHOTS,
-    down: 0,
+    used: 0,           // shots fired in the whole run
+    down: 0,           // targets down in the whole run
     score: 0,
     flying: false,     // a shot is in the air
     waited: 0,         // seconds since it was fired
@@ -42,16 +47,34 @@ function newLevel() {
   };
 }
 
-State.reset({ started: false });
+// Level n's world built fresh in the physics, and a full set of shots for it.
+// The score and what is down carry on from the level before.
+function enterLevel(n) {
+  Physics.world({ gravity: PLAY.GRAVITY, bounce: PLAY.BOUNCE, friction: PLAY.FRICTION });
+  // A block is the one kind that never moves; the rest is the physics'.
+  Physics.build(LEVELS[n].bodies.map((b) => Object.assign({}, b, { still: b.kind === "block" })));
+  Object.assign(State, {
+    started: true, at: n, shotsLeft: PLAY.SHOTS, flying: false, waited: 0, pulling: false,
+  });
+}
 
-// Not the level's: when the last frame was drawn, and the title or end
-// screen while one is up.
+State.reset(newRun());
+
+// Where this level's shots come from.
+const sling = () => (LEVELS[State.at] || LEVELS[FIRST]).sling;
+
+// Not the run's: when the last frame was drawn, and the title or end screen
+// while one is up.
 let last = 0;
 let screen = null;
 
 // Back to a pinned moment in the middle of a level: the screen that was up
-// when it was put back goes, and the level carries on from there.
+// when it was put back goes, and the level carries on from there. Playing a
+// level never built is a level to arrive at fresh — what the studio's "Try
+// it" sends.
 State.loaded(function () {
+  if (!LEVELS[State.at]) State.at = FIRST;
+  if (State.playing && !State.started) enterLevel(State.at);
   if (!State.playing) return;
   if (screen) { screen.close(); screen = null; }
   updateHud();
@@ -156,10 +179,11 @@ function fire() {
   const L = State;
   if (L.flying || L.shotsLeft <= 0) return;
   const [vx, vy] = launchSpeed(L.pull);
-  const shot = Physics.add({ kind: "shot", at: SLING.at, size: PLAY.SHOT_SIZE, weight: PLAY.SHOT_WEIGHT });
+  const shot = Physics.add({ kind: "shot", at: sling(), size: PLAY.SHOT_SIZE, weight: PLAY.SHOT_WEIGHT });
   Physics.fling(shot, vx, vy);
   L.flying = true;
   L.shotsLeft -= 1;
+  L.used += 1;
   L.waited = 0;
   Sound.play("fling");
   Moments.say("shot", PLAY.SHOTS - L.shotsLeft);
@@ -171,8 +195,23 @@ function endShot() {
   const shot = shotBody();
   if (shot) Physics.remove(shot);
   L.flying = false;
-  if (targets().length === 0) finish(true);
+  if (targets().length === 0) clearLevel();
   else if (L.shotsLeft <= 0) finish(false);
+}
+
+// Every target down: the shots left over are points, and then the next
+// level — or, after the last, the run is won.
+function clearLevel() {
+  const L = State;
+  L.score += L.shotsLeft * PLAY.SHOT_POINTS;
+  Moments.say("cleared", PLAY.SHOTS - L.shotsLeft);
+  if (L.at + 1 >= LEVELS.length) {
+    finish(true);
+    return;
+  }
+  Moments.say("level", L.at + 1);
+  enterLevel(L.at + 1);
+  updateHud();
 }
 
 // The pointer, in the game's own 960 × 600 whatever size the canvas is drawn.
@@ -188,8 +227,9 @@ function worldPoint(e) {
 // needs a precise first touch; let go to fire.
 function pullTo(e) {
   const [x, y] = worldPoint(e);
-  let dx = x - SLING.at[0];
-  let dy = y - SLING.at[1];
+  const [sx, sy] = sling();
+  let dx = x - sx;
+  let dy = y - sy;
   const reach = Math.hypot(dx, dy);
   if (reach > PLAY.REACH) {
     dx *= PLAY.REACH / reach;
@@ -223,6 +263,7 @@ canvas.addEventListener("pointercancel", () => { State.pulling = false; });
 // screen's tagline is what says so.
 function updateHud() {
   const chips = {};
+  if (LEVELS.length > 1) chips[WORDS.hudLevel] = (State.at + 1) + "/" + LEVELS.length;
   chips[WORDS.hudShots] = State.shotsLeft;
   chips[WORDS.hudTargets] = targets().length;
   chips[WORDS.hudScore] = State.score;
@@ -231,29 +272,25 @@ function updateHud() {
 
 function startGame() {
   screen = null;
-  State.reset(newLevel());
+  State.reset(newRun());
   State.playing = true;
+  enterLevel(FIRST);
   updateHud();
 }
 
 // Both screens are Screens.title, and the score is the difference between
-// them. `post` puts the level on the scoreboard and `board` shows the top ten
+// them. `post` puts the run on the scoreboard and `board` shows the top ten
 // with your place in it.
 function finish(cleared) {
   const L = State;
   L.playing = false;
   L.over = true;
-  const used = PLAY.SHOTS - L.shotsLeft;
-  if (cleared) {
-    L.score += L.shotsLeft * PLAY.SHOT_POINTS;
-    Moments.say("cleared", used);
-  }
   Moments.say("score", L.score);
   Screens.chips({});
   screen = Screens.title({
     name: cleared ? WORDS.cleared : WORDS.missed,
     tagline: cleared
-      ? WORDS.clearedHow.replace("{shots}", used)
+      ? WORDS.clearedHow.replace("{shots}", L.used)
       : WORDS.missedHow.replace("{left}", targets().length),
     score: L.score,
     post: true,
@@ -276,8 +313,8 @@ function draw() {
   ctx.fillStyle = LOOK.SKY;
   ctx.fillRect(0, 0, LOOK.WIDTH, LOOK.HEIGHT);
   if (!State.started) {
-    // Before the first game: the world as config/bodies.js has it.
-    for (const b of BODIES) drawBody(Object.assign({ x: b.at[0], y: b.at[1], angle: (b.angle || 0) * Math.PI / 180 }, sizeOf(b), { kind: b.kind }));
+    // Before the first game: the first world as config/bodies.js has it.
+    for (const b of LEVELS[FIRST].bodies) drawBody(Object.assign({ x: b.at[0], y: b.at[1], angle: (b.angle || 0) * Math.PI / 180 }, sizeOf(b), { kind: b.kind }));
     drawSling(null);
     return;
   }
@@ -330,7 +367,7 @@ function drawTarget(r) {
 // The sling: two posts and, while a shot is waiting, the band and the shot
 // pulled back in it, with dots for where it starts to go.
 function drawSling(pull) {
-  const [sx, sy] = SLING.at;
+  const [sx, sy] = sling();
   ctx.strokeStyle = LOOK.BOX_EDGE;
   ctx.lineWidth = 6;
   ctx.lineCap = "round";

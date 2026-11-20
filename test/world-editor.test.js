@@ -1,14 +1,17 @@
 // The world editor's model: config/bodies.js read without running it, written
-// back byte for byte, and the checks only a whole world can make.
+// back byte for byte, its levels added, copied, moved and deleted, and the
+// checks only a whole world can make.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   worldModel, worldText, worldChecks, worldShape, overlap, contains, hitAt, handleOf,
   addBody, moveBody, resizeBody, setAngle, setKind, setSize, removeBody, moveSling,
+  addLevel, duplicateLevel, moveLevel, deleteLevel,
   isWorldPath, MANY,
 } from '../public/world-editor.js';
 
-const text = (bodies, sling = [150, 440]) => worldText({ bodies, sling });
+const text = (bodies, sling = [150, 440]) => worldText({ levels: [{ bodies, sling }] });
+const oldText = (bodies, sling = [150, 440]) => worldText({ levels: [{ bodies, sling }], old: true });
 const GROUND = { kind: 'block', at: [480, 580], size: [960, 40], angle: 0 };
 const TARGET = { kind: 'target', at: [700, 542], size: 18 };
 
@@ -17,13 +20,35 @@ test('the file is its own path and nothing else', () => {
   assert.equal(isWorldPath('config/world.js'), false);
 });
 
-test('a world reads and writes back byte for byte', () => {
-  const src = text([GROUND, TARGET, { kind: 'box', at: [300, 540], size: [40, 40], angle: -15 }]);
+test('the levels read and write back byte for byte', () => {
+  const src = worldText({
+    levels: [
+      { bodies: [GROUND, TARGET, { kind: 'box', at: [300, 540], size: [40, 40], angle: -15 }], sling: [150, 440] },
+      { bodies: [GROUND], sling: [90, 300] },
+    ],
+  });
+  assert.match(src, /^const LEVELS = \[$/m);
   const model = worldModel(src);
   assert.equal(model.ok, true, model.reason);
-  assert.deepEqual(model.sling, [150, 440]);
-  assert.equal(model.bodies[2].angle, -15);
+  assert.equal(model.old, false);
+  assert.equal(model.levels.length, 2);
+  assert.deepEqual(model.levels[1].sling, [90, 300]);
+  assert.equal(model.levels[0].bodies[2].angle, -15);
   assert.equal(worldText(model), src);
+});
+
+// ⚠️ A game from before levels reads BODIES and SLING in its own code, so its
+// file is one level and stays in its own shape when it is saved.
+test('a world from before levels is one level, written back in its own shape', () => {
+  const src = oldText([GROUND, TARGET]);
+  assert.match(src, /^const BODIES = \[$/m);
+  assert.match(src, /^const SLING = \{ at: \[150, 440\] \};$/m);
+  const model = worldModel(src);
+  assert.equal(model.ok, true, model.reason);
+  assert.equal(model.old, true);
+  assert.deepEqual(model.levels, [{ bodies: [GROUND, TARGET], sling: [150, 440] }]);
+  moveSling(model.levels[0], 160, 450);
+  assert.equal(worldText(model), oldText([GROUND, TARGET], [160, 450]));
 });
 
 test('anything past the shape declines, so the file falls back to the form', () => {
@@ -33,7 +58,27 @@ test('anything past the shape declines, so the file falls back to the form', () 
   grown(text([{ ...GROUND, kind: 'plank' }]));
   grown(text([GROUND]).replace('[480, 580]', '[480.5, 580]'));
   grown(`${text([GROUND])}const MORE = 1;\n`);
-  grown(text([GROUND]).replace('const SLING = { at: [150, 440] };', 'const SLING = { at: [150, 440], power: 2 };'));
+  grown(text([GROUND]).replace('    sling: [150, 440],', '    sling: [150, 440],\n    shots: 3,'));
+  grown('const LEVELS = [];\n');
+  grown(oldText([GROUND]).replace('const SLING = { at: [150, 440] };', 'const SLING = { at: [150, 440], power: 2 };'));
+  grown(`${oldText([GROUND])}const MORE = 1;\n`);
+});
+
+test('a level is added, copied, moved and deleted, and the last one stays', () => {
+  const model = worldModel(text([GROUND, TARGET]));
+  assert.equal(addLevel(model, 0), 1);
+  assert.deepEqual(worldChecks(model.levels[1]), [], 'a new level plays as it is');
+  assert.equal(duplicateLevel(model, 0), 1);
+  moveBody(model.levels[1], 1, 600, 542);
+  assert.deepEqual(model.levels[0].bodies[1].at, [700, 542], 'a copy is its own');
+  assert.equal(moveLevel(model, 2, 1), null, 'nowhere later to go');
+  assert.equal(moveLevel(model, 2, -1), 1);
+  assert.equal(model.levels[1].bodies.length, 2);
+  assert.equal(deleteLevel(model, 2), 1);
+  assert.equal(deleteLevel(model, 1), 0);
+  assert.equal(deleteLevel(model, 0), null);
+  assert.equal(model.levels.length, 1);
+  assert.equal(worldModel(worldText(model)).ok, true);
 });
 
 test('overlap: touching is not inside, and each pair of shapes is measured', () => {

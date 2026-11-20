@@ -1,12 +1,12 @@
 // The world editor: config/bodies.js as the centre pane of a knock-it-down
-// game. The canvas is the world — the game's own 960 × 600, drawn flat by the
-// studio from the unsaved model: drag a thing to move it, drag the handle on
-// the selected one to size it, drag the sling. Beside it a column for adding
-// things, the list of what is there and the checks; the selected thing's own
-// numbers — its kind, place, size and turn — are the rail's. The model, the
-// file writing, the geometry and the checks are world-editor.js; the drag
-// plumbing is plan-canvas.js; this is the interface and the loading and saving
-// around it.
+// game. The canvas is one level's world — the game's own 960 × 600, drawn flat
+// by the studio from the unsaved model: drag a thing to move it, drag the
+// handle on the selected one to size it, drag the sling. Beside it a column
+// with the levels, adding things, the list of what is there and the checks;
+// the selected thing's own numbers — its kind, place, size and turn — open
+// under its row. The model, the file writing, the geometry and the checks are
+// world-editor.js; the drag plumbing is plan-canvas.js; this is the interface
+// and the loading and saving around it.
 //
 // Explicit Save, like the track's: a pile half-built is a level that falls
 // down on its own, and Save is what puts the preview on the new pile. Unsaved
@@ -16,6 +16,7 @@
 import {
   worldModel, worldText, worldChecks, worldShape, hitAt, handleOf, corners,
   addBody, moveBody, resizeBody, setAngle, setKind, setSize, removeBody, moveSling,
+  addLevel, duplicateLevel, moveLevel, deleteLevel,
   KINDS, ROUND, WORLD, WORLD_FILE,
 } from './world-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
@@ -42,6 +43,9 @@ const WHAT = {
 
 const parked = new Map();
 
+// The level being built, kept inside the list.
+const clampAt = (at, model) => Math.max(0, Math.min(model.levels.length - 1, at ?? 0));
+
 export async function loadWorld() {
   const slug = S.slug;
   const got = await readEditorFile(slug, WORLD_FILE, worldModel);
@@ -53,20 +57,37 @@ export async function loadWorld() {
   const kept = parked.get(slug);
   parked.delete(slug);
   const { text, etag, read } = got;
+  const { at } = S.world ?? {};
   if (kept && kept.etag === etag) {
-    S.world = { text, etag, model: kept.model, dirty: true, selected: kept.selected };
+    S.world = {
+      text, etag, model: kept.model, dirty: true, selected: kept.selected, at: kept.at,
+    };
     return;
   }
   if (kept) say(`${WORLD_FILE} changed since you were last here, so the edits you had not saved were dropped.`, true);
+  const model = { levels: read.levels, old: read.old };
   S.world = {
-    text, etag, model: { bodies: read.bodies, sling: read.sling }, dirty: false, selected: null,
+    text, etag, model, dirty: false, selected: null, at: clampAt(at, model),
   };
 }
 
 export function parkWorld() {
   const st = S.world;
   if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, { model: st.model, etag: st.etag, selected: st.selected });
+  parked.set(S.slug, {
+    model: st.model, etag: st.etag, selected: st.selected, at: st.at,
+  });
+}
+
+// The address's ?level=, counted from 1, and only past the first: a link to
+// the world editor means its front door.
+export const worldView = () => (S.world?.model && S.world.at > 0 ? String(S.world.at + 1) : null);
+
+export function selectWorldLevel(n) {
+  const st = S.world;
+  if (!st?.model) return;
+  st.at = clampAt(Number(n) - 1 || 0, st.model);
+  st.selected = null;
 }
 
 export function worldChanged() {
@@ -139,7 +160,8 @@ function colours() {
 const FILL = { box: '#c98b4f', block: '#5b6178', ball: '#9aa3c7' };
 
 function paint(ctx, px, st) {
-  const { model, selected } = st;
+  const { selected } = st;
+  const model = st.model.levels[st.at];
   const c = colours();
   ctx.fillStyle = c.deep;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
@@ -216,10 +238,20 @@ export function renderWorldEditor() {
     return note(h('p', { text: `${WORLD_FILE} is open as text under Files. Close it there to come back to the world.` }));
   }
 
-  const { model } = st;
+  // `model` is the level being built: the body and sling calls take one
+  // world, and a level is exactly that.
+  const all = st.model;
+  const model = all.levels[st.at];
   const ro = frozen();
   const checks = worldChecks(model);
   const shape = worldShape(model);
+  const go = (at) => {
+    if (at === null) return;
+    st.at = at;
+    st.selected = null;
+    render();
+  };
+  const changed = (at) => { markUnsaved(); go(at); };
 
   const { canvas } = planCanvas({
     world: WORLD,
@@ -283,7 +315,44 @@ export function renderWorldEditor() {
     onPick: () => { removeBody(model, i); st.selected = null; markUnsaved(); render(); },
   }], { label: `More about this ${LABELS[b.kind].toLowerCase()}` }));
 
+  // The levels, in the order they are played. A row lights up because a
+  // click anywhere on it opens that level.
+  const levelRow = (lv, i) => {
+    const problems = worldChecks(lv).length;
+    const { things, targets } = worldShape(lv);
+    return h('div', {
+      class: `canvas-row${st.at === i ? ' on' : ''}`,
+      onclick: (e) => {
+        if (e.target.closest('button')) return;
+        go(i);
+      },
+    },
+    h('span', { class: 'label', text: `Level ${i + 1}` }),
+    problems ? h('span', { class: 'hint warn', text: `⚠ ${problems}` }) : null,
+    h('span', { class: 'hint muted', text: `${things} things · ${targets} 🎯` }),
+    ro || all.old ? null : more(`world-level:${i}`, [
+      { text: 'Duplicate', title: 'A copy of this level right after it', onPick: () => changed(duplicateLevel(all, i)) },
+      i > 0 && { text: 'Move earlier', onPick: () => changed(moveLevel(all, i, -1)) },
+      i < all.levels.length - 1 && { text: 'Move later', onPick: () => changed(moveLevel(all, i, 1)) },
+      all.levels.length > 1 && { text: 'Delete', danger: true, onPick: () => changed(deleteLevel(all, i)) },
+    ], { label: `More about level ${i + 1}` }));
+  };
+
+  // A game made before levels: its own code reads one world, so this file
+  // stays one until the builder moves both onto levels (world-editor.js).
+  const levels = all.old
+    ? [levelRow(model, 0), h('p', {
+      class: 'hint muted',
+      text: 'This game was made before Knock it down had levels, so it has one. Ask the builder to give it levels, and every one will be here.',
+    })]
+    : [...all.levels.map(levelRow), ro ? null : h('button', {
+      class: 'quiet tiny', text: '+ Add a level', title: 'A new level after this one: the ground and one target, ready to build on',
+      onclick: () => changed(addLevel(all, st.at)),
+    })];
+
   const side = h('div', { class: 'plan-side scroll', 'data-scroll': 'world-side' },
+    h('div', { class: 'section-label', text: 'Levels' }),
+    ...levels,
     h('div', { class: 'section-label', text: 'Put in' }),
     ro ? null : h('div', { class: 'row wrap' }, ...KINDS.map((kind) => h('button', {
       class: 'quiet tiny', text: `+ ${LABELS[kind]}`, title: `A ${LABELS[kind].toLowerCase()}: ${WHAT[kind]}`, onclick: () => drop(kind),
@@ -293,11 +362,11 @@ export function renderWorldEditor() {
       text: `${shape.things} things · ${shape.targets} to knock down`,
     }),
     h('p', { class: 'hint muted', text: ro ? '' : 'Drag a thing to move it, and the white dot on the chosen one to size it. Drag the sling to move where shots come from. Delete takes the chosen one out.' }),
-    h('div', { class: 'section-label', text: 'In the world' }),
+    h('div', { class: 'section-label', text: all.old ? 'In the world' : `In level ${st.at + 1}` }),
     // The chosen thing's own numbers open under its row (spec.md §6).
-    ...model.bodies.map((b, i) => [bodyRow(b, i), st.selected === i ? bodyFields(st) : null]),
+    ...model.bodies.map((b, i) => [bodyRow(b, i), st.selected === i ? bodyFields(model, st.selected) : null]),
     h('div', { class: 'section-label', text: 'The sling' }),
-    slingFields(st),
+    slingFields(model),
     checks.length ? h('div', { class: 'section-label', text: 'To look at' }) : null,
     ...checks.map((line) => h('p', { class: 'hint warn problem', text: `⚠ ${line}` })),
     h('p', { class: 'hint muted' },
@@ -316,10 +385,15 @@ export function renderWorldEditor() {
       },
     }),
     h('button', {
-      class: 'link', text: 'Try it', title: 'Save, then play this world under Play',
+      class: 'link',
+      text: 'Try it',
+      title: all.old ? 'Save, then play this world under Play' : 'Save, then play this level and the ones after it under Play',
       onclick: async () => {
         if (st.dirty && !(await saveWorld())) return undefined;
-        return tryFrom();
+        // The template's State: playing this level, never built — which is
+        // what makes Knock it down build it fresh. A game from before levels
+        // knows none of that, so it starts at its start.
+        return tryFrom(all.old ? null : { playing: true, at: st.at, started: false });
       },
     }),
     h('button', {
@@ -347,15 +421,14 @@ const numField = (id, value, onchange) => {
 
 // Where shots come from, as numbers, for a sling dragged too near the edge to
 // drag again — always there, since the sling is always in the world.
-function slingFields({ model }) {
+function slingFields(model) {
   return h('div', { class: 'row wrap' },
     fieldRow('Across', numField('world-sx', model.sling[0], (v) => moveSling(model, v, model.sling[1]))),
     fieldRow('Down', numField('world-sy', model.sling[1], (v) => moveSling(model, model.sling[0], v))));
 }
 
 // The chosen thing's own numbers, in place under its row (spec.md §6).
-function bodyFields(st) {
-  const { model, selected } = st;
+function bodyFields(model, selected) {
   const ro = frozen();
 
   const b = model.bodies[selected];

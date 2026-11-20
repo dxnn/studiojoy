@@ -326,9 +326,12 @@ what prompt caching pays for (below):
    name the story gives it; an *adventure* is told what a *spot* is and ⚠️
    never to write or change one's `at`, because a helper can look at a
    picture and cannot measure it, so the box is the person's to drag in the
-   "adventure editor"; a *knock-it-down* game is told its pile is built in
+   "adventure editor"; a *knock-it-down* game is told its levels are built in
    the "world editor" and never to type a body's `at`, `size` or `angle`,
-   because one written from numbers starts with things inside each other;
+   because one written from numbers starts with things inside each other,
+   and that every level lives in `LEVELS` in `config/bodies.js` — never a
+   file of its own, which the editor cannot see — with a game from before
+   levels moved onto them, file and code in one piece, when it wants more;
    a *roll-a-ball* game is told its levels are painted in the "level
    editor", its six characters and one start and goal a level, that a new
    level is one more entry in `LEVELS` and a new *kind of square* one entry

@@ -20,9 +20,10 @@
 // The moments this game says, to write rules against:
 //   "shot"     a shot fired, with how many have gone
 //   "crash"    two things met hard
-//   "pop"      a target knocked down, with how many are down
-//   "cleared"  every target is down, with the shots it took
-//   "score"    the score the level earned
+//   "pop"      a target knocked down, with how many are down this run
+//   "cleared"  every target in a level is down, with the shots it took
+//   "level"    a level cleared and the next one begun, with the one cleared
+//   "score"    the score the run earned
 
 const ACHIEVEMENTS = [
   {
@@ -35,14 +36,14 @@ const ACHIEVEMENTS = [
   {
     id: "cleared",
     name: "Nothing standing",
-    how: "Knock every target down",
+    how: "Knock every target in a level down",
     icon: "💥",
     when: { moment: "cleared" },
   },
   {
     id: "one-shot",
     name: "One shot",
-    how: "Knock every target down with a single shot",
+    how: "Knock every target in a level down with a single shot",
     icon: "🏆",
     when: { moment: "cleared", atMost: 1 },
   },

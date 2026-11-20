@@ -1802,11 +1802,18 @@ key `knockdown`, "Knock it down", built 2026-09-22 from ideas/modularity.md)
 and the first born holding an **extra**: its index entry names `libraries:
 ["physics"]`, so creation installs the physics library beside the core set.
 A sling, a pile of crates and stone, and targets in it; a few shots to knock
-every target down. Its heart is `config/bodies.js`: `BODIES`, each a `kind`
-(`box`, `block`, `ball`, `target`), an `at` (its middle), a `size` —
-`[wide, tall]` for the square kinds, a radius for the round ones — and, for
-the square ones only, an `angle` in degrees; and `SLING`, `{ at }`, where the
-shots come from. ⚠️ A `block` is the one kind that never moves, and the file
+every target down. Its heart is `config/bodies.js`: `LEVELS` (since
+2026-11-20), played in order, each `{ sling, bodies }` — `sling` the `[x, y]`
+the shots come from, and `bodies` each a `kind` (`box`, `block`, `ball`,
+`target`), an `at` (its middle), a `size` — `[wide, tall]` for the square
+kinds, a radius for the round ones — and, for the square ones only, an
+`angle` in degrees. The template ships two. ⚠️ A game made before then has
+`BODIES` and `SLING`, `{ at }`, its one world, and its own `js/knock.js`
+reads those names, so the world editor reads that file as one level and
+writes it back in its own shape; the builder is told to move both files onto
+levels in one piece when asked for more. Levels as files of their own —
+which a builder wrote once, `config/level2.js` and on — are never read by
+the editor. ⚠️ A `block` is the one kind that never moves, and the file
 does not say `still`: the game adds it when it builds the level, so the kind
 is the one truth. `config/play.js` is the feel (shots, gravity, bounce,
 friction, the shot's size and weight, how hard the sling throws and how far
@@ -1815,27 +1822,38 @@ shot waits for the dust to settle, and the points). The scheme is `none` and
 the template ships its own `config/controls.js`: the sling is pulled on the
 canvas with a finger or a mouse — pressed anywhere, so a small screen needs no
 precise first touch — and the keys turn the aim, change how hard, and fire.
-`js/knock.js` builds the level with `Physics.build`, steps it, knocks a target
-down on a hit at `POP` or harder or when it leaves the world, ends a shot when
-`Physics.moving()` is false or `SETTLE` runs out, and finishes on
-`Screens.title` with `post` and `board`. Moments: `shot`, `crash`, `pop`,
-`cleared` (the shots it took), `score`. Its three sounds — `hit`, `pop`,
-`fling` — are the sound maker's. A target drawn at
+`js/knock.js` builds each level with `Physics.build`, steps it, knocks a
+target down on a hit at `POP` or harder or when it leaves the world, ends a
+shot when `Physics.moving()` is false or `SETTLE` runs out, gives a cleared
+level's shots left as points and builds the next with a full set of shots,
+and finishes — the last level cleared, or a level's shots gone — on
+`Screens.title` with `post` and `board`; the score carries across levels. Its
+State is the run (`at`, the level, from 0), and a State `playing` a level not
+yet `started` is one to build fresh, which is how *Try it* lands on a level.
+Moments: `shot`, `crash`, `pop`, `cleared` (a level's, with the shots it
+took), `level` (the one cleared, when another follows), `score`. Its three
+sounds — `hit`, `pop`, `fling` — are the sound maker's. A target drawn at
 `assets/sprites/target.png` replaces the face. `test/knockdown-template.test.js`
-holds the shape and ⚠️ runs the shipped pile through the real physics for
+holds the shape and ⚠️ runs every shipped pile through the real physics for
 three seconds: nothing moves and nothing is hit hard, because a pile that
 falls before the first shot is a game that plays itself.
 
 The **world editor** (`public/world-editor.js` the model and geometry,
 `public/world-form.js` the interface, the **World** mode) is the plan canvas
-over the bodies, drawn from the unsaved model with the sling as the game
-draws it. Drag a thing by wherever it was pressed to move it; the chosen
+over one level's bodies, drawn from the unsaved model with the sling as the
+game draws it. Drag a thing by wherever it was pressed to move it; the chosen
 one's white dot sizes it (a rectangle's corner in its own turned frame, a
 round thing's edge); drag the sling; Delete takes the chosen one out. The
-column holds a button per kind — dropped in the middle of the sky — a row per
-thing — the chosen one's kind, place, size and turn open under its row — the
-sling's place as numbers, and the checks. Explicit Save, like the
-track's. Its checks: **nothing to knock down**, **nothing still** (no block,
+column holds the **levels** first — a row each, opened by a click anywhere on
+it, its `···` holding Duplicate, Move earlier, Move later and Delete (never
+the last), `+ Add a level` under them (the ground and one target), and
+`?level=` in the address past the first, as the level editor has — then a
+button per kind — dropped in the middle of the sky — a row per thing in that
+level — the chosen one's kind, place, size and turn open under its row — the
+sling's place as numbers, and the checks. A game from before levels shows its
+one, no `···`, and a line saying to ask the builder for levels. Explicit
+Save, like the track's; *Try it* saves and plays from the level open. Its
+checks, a level at a time: **nothing to knock down**, **nothing still** (no block,
 so everything falls off the bottom), a body **past the edge of the world**,
 two bodies **starting inside each other** — measured by separating axes for
 two rectangles, the nearest point for a ball against one — which the physics

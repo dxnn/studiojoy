@@ -36,6 +36,7 @@ import {
 } from './track-form.js';
 import {
   renderWorldEditor, loadWorld, parkWorld, worldChanged,
+  worldView, selectWorldLevel,
 } from './world-form.js';
 import { isWorldPath } from './world-editor.js';
 import {
@@ -163,6 +164,9 @@ export const GAME_TYPES = {
       changed: () => worldChanged(),
       reset: () => { S.world = null; },
       home: () => { if (S.world) S.world.selected = null; },
+      viewParam: 'level',
+      view: () => worldView(),
+      applyView: (n) => selectWorldLevel(n),
     }],
   },
   rollball: {

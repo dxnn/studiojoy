@@ -5,15 +5,24 @@
 // worldModel decline with a reason, and the file falls back to the generic
 // config form, then to the text.
 //
-// A world is a list of bodies and the place the shots come from. Each body is
-// a kind, a middle, a size and — for the square ones — which way up: the
-// same words the physics library builds bodies from (studio/physics.js), so
-// what the editor draws is where the game starts. What only the whole world
-// can say is worldChecks: nothing to knock down, a body past the edge, two
-// bodies starting inside each other — which the physics throws apart on the
-// first frame — nothing still to stand on, more than a phone should carry.
+// The file is LEVELS, played in order, and each level is a world: a list of
+// bodies and the place the shots come from. Each body is a kind, a middle, a
+// size and — for the square ones — which way up: the same words the physics
+// library builds bodies from (studio/physics.js), so what the editor draws is
+// where the game starts. What only the whole world can say is worldChecks:
+// nothing to knock down, a body past the edge, two bodies starting inside
+// each other — which the physics throws apart on the first frame — nothing
+// still to stand on, more than a phone should carry.
+//
+// ⚠️ A game made before levels has BODIES and SLING instead, and its own
+// js/knock.js reads those names. That file is read as one level, `old`, and
+// written back in its own shape: turning it into LEVELS would leave the game
+// reading names that are gone.
 
 import { parseConfigFile } from './config-file.js';
+import { moveLevel, deleteLevel } from './level-editor.js';
+
+export { moveLevel, deleteLevel };
 
 export const WORLD_FILE = 'config/bodies.js';
 export const isWorldPath = (p) => p === WORLD_FILE;
@@ -42,44 +51,85 @@ const pairOf = (node) => {
 
 /* Reading ------------------------------------------------------------------ */
 
+// A list of bodies, or null for anything past the shape.
+function bodiesOf(node) {
+  if (node?.kind !== 'array') return null;
+  const bodies = [];
+  for (const item of node.items) {
+    if (item.kind !== 'object') return null;
+    const kindNode = propNode(item, 'kind');
+    const kind = kindNode?.kind === 'string' ? kindNode.value : null;
+    if (!KINDS.includes(kind)) return null;
+    const at = pairOf(propNode(item, 'at'));
+    if (!at) return null;
+    if (ROUND.has(kind)) {
+      if (keysOf(item) !== 'at,kind,size') return null;
+      const size = int(propNode(item, 'size'));
+      if (size === null || size < 1) return null;
+      bodies.push({ kind, at, size });
+    } else {
+      if (keysOf(item) !== 'angle,at,kind,size') return null;
+      const size = pairOf(propNode(item, 'size'));
+      const angle = int(propNode(item, 'angle'));
+      if (!size || size.some((n) => n < 1) || angle === null) return null;
+      bodies.push({ kind, at, size, angle });
+    }
+  }
+  return bodies;
+}
+
 export function worldModel(text) {
   const parsed = parseConfigFile(text);
   if (!parsed.ok) return { ok: false, reason: parsed.reason };
   const grown = {
     ok: false, reason: 'the file has grown past what the world editor understands',
   };
-  if (parsed.decls.map((d) => d.name).join(',') !== 'BODIES,SLING') return grown;
-  const [bodiesNode, slingNode] = parsed.decls.map((d) => d.node);
-  if (bodiesNode.kind !== 'array' || slingNode.kind !== 'object') return grown;
-  if (keysOf(slingNode) !== 'at') return grown;
-  const sling = pairOf(propNode(slingNode, 'at'));
-  if (!sling) return grown;
-
-  const bodies = [];
-  for (const item of bodiesNode.items) {
-    if (item.kind !== 'object') return grown;
-    const kindNode = propNode(item, 'kind');
-    const kind = kindNode?.kind === 'string' ? kindNode.value : null;
-    if (!KINDS.includes(kind)) return grown;
-    const at = pairOf(propNode(item, 'at'));
-    if (!at) return grown;
-    if (ROUND.has(kind)) {
-      if (keysOf(item) !== 'at,kind,size') return grown;
-      const size = int(propNode(item, 'size'));
-      if (size === null || size < 1) return grown;
-      bodies.push({ kind, at, size });
-    } else {
-      if (keysOf(item) !== 'angle,at,kind,size') return grown;
-      const size = pairOf(propNode(item, 'size'));
-      const angle = int(propNode(item, 'angle'));
-      if (!size || size.some((n) => n < 1) || angle === null) return grown;
-      bodies.push({ kind, at, size, angle });
-    }
+  const names = parsed.decls.map((d) => d.name).join(',');
+  if (names === 'BODIES,SLING') {
+    const [bodiesNode, slingNode] = parsed.decls.map((d) => d.node);
+    if (slingNode.kind !== 'object' || keysOf(slingNode) !== 'at') return grown;
+    const sling = pairOf(propNode(slingNode, 'at'));
+    const bodies = bodiesOf(bodiesNode);
+    if (!sling || !bodies) return grown;
+    return { ok: true, levels: [{ bodies, sling }], old: true };
   }
-  return { ok: true, bodies, sling };
+  if (names !== 'LEVELS') return grown;
+  const [levelsNode] = parsed.decls.map((d) => d.node);
+  if (levelsNode.kind !== 'array' || !levelsNode.items.length) return grown;
+  const levels = [];
+  for (const item of levelsNode.items) {
+    if (item.kind !== 'object' || keysOf(item) !== 'bodies,sling') return grown;
+    const sling = pairOf(propNode(item, 'sling'));
+    const bodies = bodiesOf(propNode(item, 'bodies'));
+    if (!sling || !bodies) return grown;
+    levels.push({ bodies, sling });
+  }
+  return { ok: true, levels, old: false };
 }
 
 /* Writing ------------------------------------------------------------------ */
+
+const LEVELS_NOTE = [
+  '// The levels, in the order they are played. Each is a world: everything in',
+  '// it when the level starts — what it is, where its middle is, how big it is',
+  '// and, for the square ones, how far it is turned, in degrees — and where the',
+  '// shots are fired from. The world is 960 across and 600 down, and down is down.',
+  '//   box    — a crate. It falls, stacks and gets knocked about. size: [wide, tall]',
+  '//   block  — stone. It never moves: the ground, a ledge, a wall. size: [wide, tall]',
+  '//   ball   — round, and it rolls. size: how far from its middle to its edge',
+  '//   target — what the player has to knock down. Round, like a ball.',
+  '// Knock every target down and the next level starts; the last one ends the',
+  '// run. Build them in the studio\'s world editor rather than typing numbers:',
+  '// drag a thing to move it, drag its corner to size it.',
+];
+
+const bodyLine = (b) => {
+  const kind = JSON.stringify(b.kind);
+  const at = `[${b.at[0]}, ${b.at[1]}]`;
+  return ROUND.has(b.kind)
+    ? `{ kind: ${kind}, at: ${at}, size: ${b.size} },`
+    : `{ kind: ${kind}, at: ${at}, size: [${b.size[0]}, ${b.size[1]}], angle: ${b.angle} },`;
+};
 
 const BODIES_NOTE = [
   '// Everything in the world when a level starts: what it is, where its middle',
@@ -96,16 +146,21 @@ const SLING_NOTE = [
   '// Where the shots are fired from.',
 ];
 
-export function worldText({ bodies, sling }) {
-  const out = [...BODIES_NOTE, 'const BODIES = ['];
-  for (const b of bodies) {
-    const kind = JSON.stringify(b.kind);
-    const at = `[${b.at[0]}, ${b.at[1]}]`;
-    out.push(ROUND.has(b.kind)
-      ? `  { kind: ${kind}, at: ${at}, size: ${b.size} },`
-      : `  { kind: ${kind}, at: ${at}, size: [${b.size[0]}, ${b.size[1]}], angle: ${b.angle} },`);
+export function worldText({ levels, old }) {
+  if (old) {
+    const [{ bodies, sling }] = levels;
+    return [
+      ...BODIES_NOTE, 'const BODIES = [', ...bodies.map((b) => `  ${bodyLine(b)}`), '];', '',
+      ...SLING_NOTE, `const SLING = { at: [${sling[0]}, ${sling[1]}] };`, '',
+    ].join('\n');
   }
-  out.push('];', '', ...SLING_NOTE, `const SLING = { at: [${sling[0]}, ${sling[1]}] };`, '');
+  const out = [...LEVELS_NOTE, 'const LEVELS = ['];
+  for (const { bodies, sling } of levels) {
+    out.push('  {', `    sling: [${sling[0]}, ${sling[1]}],`, '    bodies: [');
+    out.push(...bodies.map((b) => `      ${bodyLine(b)}`));
+    out.push('    ],', '  },');
+  }
+  out.push('];', '');
   return out.join('\n');
 }
 
@@ -260,6 +315,24 @@ export function removeBody(model, i) {
 
 export function moveSling(model, x, y) {
   model.sling = inWorld(x, y);
+}
+
+// A new level after `after`: the ground, one target on it and the sling where
+// the first level's starts — the least that plays. Answers where it went.
+export function addLevel(model, after) {
+  model.levels.splice(after + 1, 0, {
+    bodies: [
+      { kind: 'block', at: [480, 580], size: [960, 40], angle: 0 },
+      { kind: 'target', at: [720, 542], size: SIZES.target },
+    ],
+    sling: [150, 440],
+  });
+  return after + 1;
+}
+
+export function duplicateLevel(model, at) {
+  model.levels.splice(at + 1, 0, structuredClone(model.levels[at]));
+  return at + 1;
 }
 
 // Where the selected body's size handle sits: a rectangle's bottom-right

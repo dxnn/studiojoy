@@ -484,8 +484,10 @@ specified:
   (Scenes), whose spots are boxes dragged on the picture and whose guide asks
   the same way; the **racing game** (Track), whose track is points dragged
   on a canvas with explicit Save (§6, built 2026-09-15); **Knock it down**
-  (World), a pile of physics bodies dragged and sized on the same **plan
-  canvas** (§6, built 2026-09-22); and **Roll a ball** (Level), the first 3D
+  (World), a list of levels, each a pile of physics bodies dragged and sized
+  on the same **plan canvas** (§6, built 2026-09-22; levels 2026-11-20 — ⚠️
+  a game from before keeps `BODIES`/`SLING`, one level, until the builder
+  moves it); and **Roll a ball** (Level), the first 3D
   game, a list of mazes painted square by square on that canvas, with
   **kinds of square** a game makes up (`SQUARES`, drawn before they do
   anything; `ON_SQUARE` is what they do) — no studio surface draws 3D, *Try

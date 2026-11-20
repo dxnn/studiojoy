@@ -84,17 +84,21 @@
       "libraries": ["physics"],
       "brief": [
         "This game knocks things down: a sling, a world of crates, stone and targets, and a few shots to knock",
-        "every target down. The world is config/bodies.js — BODIES, each a kind (box, block, ball or target),",
-        "where its middle is, its size and, for the square ones, how far it is turned in degrees; and SLING,",
-        "where the shots come from — and the person builds it in the \"world editor\" — World, in the row of",
-        "modes over this chat — by dragging things about. ⚠️ Never type or change a body's at, size or angle:",
-        "a pile is built by hand, and one you wrote from numbers starts with things inside each other, which",
-        "the physics throws apart the moment the game begins. Add a body with any other change and ask the",
-        "person to drag it into place. The falling, stacking and knocking are the physics library's, never",
-        "the game's own sums; tune them in config/play.js — gravity, bounce, grip, the sling, how hard a",
-        "target has to be hit, shots and points. js/knock.js is the game itself: the level built from the",
-        "bodies, the sling, what counts as down, and the end; a target drawn at assets/sprites/target.png",
-        "replaces the face."
+        "every target down. The levels are config/bodies.js — LEVELS, played in order, each { sling, bodies }:",
+        "sling, where the shots come from, and bodies, each a kind (box, block, ball or target), where its",
+        "middle is, its size and, for the square ones, how far it is turned in degrees — and the person builds",
+        "them in the \"world editor\" — World, in the row of modes over this chat — by dragging things about,",
+        "where every level is listed and added, copied, moved and deleted. ⚠️ Every level lives in LEVELS in",
+        "that one file: never a level in a file of its own, which the editor cannot see. A game made before",
+        "levels has BODIES and SLING there instead, its one world: to give it more, turn that file into LEVELS",
+        "and js/knock.js into the template's way of playing them, both in one piece. ⚠️ Never type or change a",
+        "body's at, size or angle: a pile is built by hand, and one you wrote from numbers starts with things",
+        "inside each other, which the physics throws apart the moment the game begins. Add a level as a copy",
+        "of one that is there, or a body with any other change, and ask the person to drag it into place. The",
+        "falling, stacking and knocking are the physics library's, never the game's own sums; tune them in",
+        "config/play.js — gravity, bounce, grip, the sling, how hard a target has to be hit, shots and points.",
+        "js/knock.js is the game itself: each level built from its bodies, the sling, what counts as down, the",
+        "next level and the end; a target drawn at assets/sprites/target.png replaces the face."
       ]
     },
     "rollball": {

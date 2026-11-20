@@ -39,7 +39,7 @@ test('it makes the calls a game is shaped by, and the physics does the moving', 
   assert.match(GAME, /board: true/);
   assert.match(GAME, /Input\.update\(\)/);
   assert.match(GAME, /Moments\.say\(/);
-  assert.match(GAME, /Physics\.build\(BODIES/, 'the world is the heart');
+  assert.match(GAME, /Physics\.build\(LEVELS\[n\]\.bodies/, 'each level is the heart');
   assert.match(GAME, /Physics\.step\(dt\)/);
   assert.match(GAME, /Physics\.onHit\(/);
   // ⚠️ The one rule the library cannot keep for the game: a block never moves.
@@ -73,17 +73,28 @@ test('it keeps its numbers and its words out of the code', () => {
     assert.match(PLAY, new RegExp(`${key}:`), `config/play.js sets ${key}`);
     assert.ok(code(GAME).includes(`PLAY.${key}`), `the game reads PLAY.${key}`);
   }
-  for (const key of ['hudShots', 'hudTargets', 'hudScore', 'cleared', 'clearedHow', 'missed', 'missedHow', 'start', 'again']) {
+  for (const key of ['hudLevel', 'hudShots', 'hudTargets', 'hudScore', 'cleared', 'clearedHow', 'missed', 'missedHow', 'start', 'again']) {
     assert.match(WORDS, new RegExp(`${key}:`), `config/words.js sets ${key}`);
     assert.ok(code(GAME).includes(`WORDS.${key}`), `the game reads WORDS.${key}`);
   }
-  assert.ok(code(GAME).includes('SLING.at'));
+  assert.ok(code(GAME).includes('.sling'), 'each level says where its sling is');
 });
 
-test('the shipped world is one the editor reads clean and writes back byte for byte', () => {
+// The levels are played in order, and the world editor's "Try it" lands on
+// one through State: playing, on that level, never built.
+test('it plays the levels in order, and arrives fresh on the one "Try it" names', () => {
+  assert.match(GAME, /if \(L\.at \+ 1 >= LEVELS\.length\)/);
+  assert.match(GAME, /Moments\.say\("level", L\.at \+ 1\);\s*enterLevel\(L\.at \+ 1\)/);
+  assert.match(GAME, /if \(State\.playing && !State\.started\) enterLevel\(State\.at\)/);
+  assert.match(read('world-form.js'), /tryFrom\(all\.old \? null : \{ playing: true, at: st\.at, started: false \}\)/);
+});
+
+test('the shipped levels are ones the editor reads clean and writes back byte for byte', () => {
   const model = worldModel(BODIES);
   assert.equal(model.ok, true, model.reason);
-  assert.deepEqual(worldChecks(model), []);
+  assert.equal(model.old, false);
+  assert.ok(model.levels.length >= 2, 'more than one, so a person sees there can be');
+  for (const level of model.levels) assert.deepEqual(worldChecks(level), []);
   assert.equal(worldText(model), BODIES);
   // Two kinds mean something to the game — a block never moves, a target is
   // what counts — and a box and a ball are drawn by their shape.
@@ -91,25 +102,27 @@ test('the shipped world is one the editor reads clean and writes back byte for b
   for (const kind of ['block', 'target']) assert.ok(code(GAME).includes(`"${kind}"`), `the game knows a ${kind}`);
 });
 
-// The one thing only the real physics can say: the pile the template ships
+// The one thing only the real physics can say: every pile the template ships
 // stands up on its own. A tower that falls before the first shot is a game
 // that plays itself.
-test('the shipped world stands still until something hits it', () => {
+test('every shipped level stands still until something hits it', () => {
   const ctx = vm.createContext({ console });
   vm.runInContext(read('studio-lib/physics/planck.min.js'), ctx);
-  vm.runInContext(`${read('studio-lib/physics/physics.js')}\n${BODIES}\n${PLAY}\nthis.Physics = Physics; this.BODIES = BODIES; this.PLAY = PLAY;`, ctx);
+  vm.runInContext(`${read('studio-lib/physics/physics.js')}\n${BODIES}\n${PLAY}\nthis.Physics = Physics; this.LEVELS = LEVELS; this.PLAY = PLAY;`, ctx);
   const { Physics } = ctx;
-  Physics.world({ gravity: ctx.PLAY.GRAVITY, bounce: ctx.PLAY.BOUNCE, friction: ctx.PLAY.FRICTION });
-  const bodies = Physics.build(ctx.BODIES.map((b) => ({ ...b, still: b.kind === 'block' })));
-  const hard = [];
-  Physics.onHit((a, b, speed) => { if (speed >= ctx.PLAY.POP) hard.push([a.kind, b.kind]); });
-  for (let i = 0; i < 180; i += 1) Physics.step(1 / 60);
-  for (const b of bodies) {
-    const [x, y] = b.thing.at;
-    assert.ok(Math.hypot(b.x - x, b.y - y) < 3, `the ${b.kind} at ${x}, ${y} stayed put (now ${Math.round(b.x)}, ${Math.round(b.y)})`);
-  }
-  assert.equal(hard.length, 0, 'and nothing knocked anything down');
-  assert.equal(Physics.moving(), false);
+  ctx.LEVELS.forEach((level, n) => {
+    Physics.world({ gravity: ctx.PLAY.GRAVITY, bounce: ctx.PLAY.BOUNCE, friction: ctx.PLAY.FRICTION });
+    const bodies = Physics.build(level.bodies.map((b) => ({ ...b, still: b.kind === 'block' })));
+    const hard = [];
+    Physics.onHit((a, b, speed) => { if (speed >= ctx.PLAY.POP) hard.push([a.kind, b.kind]); });
+    for (let i = 0; i < 180; i += 1) Physics.step(1 / 60);
+    for (const b of bodies) {
+      const [x, y] = b.thing.at;
+      assert.ok(Math.hypot(b.x - x, b.y - y) < 3, `level ${n + 1}: the ${b.kind} at ${x}, ${y} stayed put (now ${Math.round(b.x)}, ${Math.round(b.y)})`);
+    }
+    assert.equal(hard.length, 0, `level ${n + 1}: nothing knocked anything down`);
+    assert.equal(Physics.moving(), false);
+  });
 });
 
 test('it ships its three sounds, made by the sound maker', () => {
