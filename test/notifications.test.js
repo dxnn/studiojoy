@@ -104,6 +104,35 @@ test('a helper is named too', () => {
   assert.equal(shown[0].options.body, 'Somebody: look at the new level');
 });
 
+// ⚠️ A builder working on somebody else's ask was a notification a piece, to
+// everybody (2026-11-21). A person is told what people say, and a helper only
+// when it answers them — then every word of it, plan pieces included.
+test('a helper is told only to whoever it answers, every piece; a person to everybody', async () => {
+  const { applyMessage, tellsMe } = await import('../public/stream.js');
+  const helper = (extra) => message({
+    user_id: null, user_name: null, agent_id: 7, ...extra,
+  });
+  assert.equal(tellsMe(message()), true, 'a person, always');
+  assert.equal(tellsMe(helper({ answers: 2 })), false, 'Robin asked');
+  assert.equal(tellsMe(helper({ answers: null })), false, 'nobody asked');
+  assert.equal(tellsMe(helper({ answers: 1 })), true, 'you asked');
+
+  studio();
+  S.slug = null;
+  S.chats = [];
+  applyMessage(helper({ id: 10, answers: 2, body: 'done for Robin' }));
+  assert.equal(shown.length, 0);
+  applyMessage(helper({ id: 11, answers: 1, kind: 'plan', body: 'your plan' }));
+  applyMessage(helper({ id: 12, answers: 1, plan_message_id: 11, body: 'piece 1' }));
+  applyMessage(helper({ id: 13, answers: 1, plan_message_id: 11, body: 'piece 2' }));
+  assert.deepEqual(shown.map((n) => n.options.body), ['Steve: your plan', 'Steve: piece 1', 'Steve: piece 2'],
+    'all of it, nothing held back');
+  applyMessage(helper({ id: 14, answers: 2, plan_message_id: 10, body: 'Robin’s piece' }));
+  applyMessage(message({ id: 15, body: 'Robin says hi' }));
+  assert.equal(shown.length, 4);
+  assert.equal(shown[3].options.body, 'Robin: Robin says hi');
+});
+
 test('nothing while the studio is the thing on screen', () => {
   studio({ hidden: false });
   notifyMessage(message());

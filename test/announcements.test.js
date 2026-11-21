@@ -118,10 +118,13 @@ test('a bell that is off hears the announcements and nothing else', async (t) =>
   assert.deepEqual(ends(audience(app.db, null)), ['https://push.test/sam']);
   assert.deepEqual(ends(audience(app.db, null, { announcement: true })), ['https://push.test/robin', 'https://push.test/sam']);
 
+  // An announcement is a person's — an admin's — so it is told to everybody
+  // but them.
+  const kim = createUser(app.db, { email: 'kim@example.com', password: 'hunter2', displayName: 'Kim' });
   const reached = async (slug) => {
     const urls = [];
     await tell(app.db, { ...await makeKeys(), subject: 'mailto:s@example.com' }, {
-      project_slug: slug, chat_id: 1, user_id: null, agent_id: null, body: 'hello',
+      project_slug: slug, chat_id: 1, user_id: kim.id, user_name: 'Kim', agent_id: null, body: 'hello',
     }, async (url) => { urls.push(url); return { status: 201 }; });
     return urls.sort();
   };

@@ -639,7 +639,14 @@ A message landing in a room you are not reading already leaves a *mark*; if
 the studio is not the thing on screen (`document.hidden`) it also shows an OS
 **notification** — the game's name, then who said what, cut to one line. The
 decision is `applyMessage`'s, the same one that sets the mark, so the two can
-never disagree. One per conversation (`tag`, with `renotify`), so a helper
+never disagree — narrowed by one rule the mark does not have (2026-11-21):
+⚠️ a person's message is told to everybody else, and a helper's, the
+studio's and every piece of a plan **only to the person it answers**, every
+one of them — `answers` on the message, the last person to speak in that
+conversation before it, and null on a person's own. A builder working
+through somebody else's plan used to be a notification a piece, to
+everybody; the web push below keeps the same rule (`tell`). One per
+conversation (`tag`, with `renotify`), so a helper
 saying four things in a row is one line that keeps changing. Pressing it
 focuses a studio tab and opens that conversation, or opens a window at
 `/p/<slug>?chat=<id>` when there is no tab. ⚠️ It is shown through the

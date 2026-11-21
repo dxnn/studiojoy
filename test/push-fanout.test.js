@@ -230,6 +230,62 @@ test('one message, one encrypted request per browser that asked', async (t) => {
   }
 });
 
+// ⚠️ A builder working through somebody else's plan was a push a piece to
+// everybody who had the bell on (2026-11-21). A helper's message, the studio's
+// and every piece are told to the person they answer, all of them; a person's
+// to everybody else, as before.
+test('a helper is told only to the person it answers, and to nobody when nobody asked', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const robin = person(app.db, 'Robin');
+  const sam = person(app.db, 'Sam');
+  subscribe(app.db, robin.id, sub('https://push.test/robin'));
+  subscribe(app.db, sam.id, sub('https://push.test/sam'));
+  const keys = await vapid();
+  const told = async (message) => {
+    const seen = [];
+    await tell(app.db, keys, { project_slug: 'tank', chat_id: 2, body: 'hi', ...message }, async (url) => {
+      seen.push(url);
+      return { status: 201 };
+    });
+    return seen;
+  };
+  const helper = { user_id: null, agent_id: 7 };
+  assert.deepEqual(await told({ ...helper, answers: robin.id }), ['https://push.test/robin']);
+  assert.deepEqual(await told({ ...helper, answers: robin.id, plan_message_id: 40 }), ['https://push.test/robin'],
+    'every piece of the plan Robin asked for');
+  assert.deepEqual(await told({ ...helper, answers: null }), [], 'nobody asked');
+  assert.deepEqual(await told({ user_id: null, agent_id: null, kind: 'system', answers: sam.id }), ['https://push.test/sam'],
+    'the studio\'s own line too');
+  assert.deepEqual(await told({ user_id: robin.id, user_name: 'Robin', agent_id: null }), ['https://push.test/sam'],
+    'a person, to everybody else');
+});
+
+// Whom it answers is the last person to speak in that conversation before it,
+// worked out when the message is sent — and nothing on a person's own.
+test('a helper\'s message answers whoever spoke last in its chat', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const robin = await signIn(app, { email: 'robin@example.com', displayName: 'Robin' });
+  const made = await app.client.json('POST', '/api/projects', { body: { name: 'Tank' } });
+  const chat = made.body.chats[0].id;
+  const project = app.db.prepare("SELECT id FROM projects WHERE slug = 'tank'").get().id;
+  const said = await app.client.json('POST', '/api/projects/tank/messages', { body: { chat_id: chat, body: 'make it red' } });
+  assert.equal(said.body.answers, null, 'a person answers nobody');
+  const { messagePublic } = await import('../server/routes/helpers.js');
+  const reply = (chatId) => {
+    const id = Number(app.db.prepare(
+      "INSERT INTO messages (project_id, chat_id, agent_id, kind, body, created_at) VALUES (?, ?, NULL, 'system', 'done', ?)",
+    ).run(project, chatId, new Date().toISOString()).lastInsertRowid);
+    return messagePublic(app.db, app.db.prepare('SELECT * FROM messages WHERE id = ?').get(id), 'tank');
+  };
+  assert.equal(reply(chat).answers, robin.id);
+  const other = app.db.prepare(
+    "INSERT INTO chats (project_id, name, created_at) VALUES (?, 'Elsewhere', ?)",
+  ).run(project, new Date().toISOString()).lastInsertRowid;
+  assert.equal(reply(Number(other)).answers, null, 'nobody spoke in that one');
+});
+
 test('a browser the push service says is gone loses its row', async (t) => {
   const app = await setup();
   t.after(() => app.close());
@@ -238,7 +294,7 @@ test('a browser the push service says is gone loses its row', async (t) => {
   subscribe(app.db, sam.id, sub('https://push.test/here'));
 
   await tell(app.db, await vapid(), {
-    project_slug: 'tank', chat_id: 2, user_id: null, agent_id: null, body: 'hi',
+    project_slug: 'tank', chat_id: 2, user_id: null, agent_id: null, answers: sam.id, body: 'hi',
   }, async (url) => ({ status: url.endsWith('/gone') ? 410 : 201 }));
 
   assert.deepEqual(
@@ -254,9 +310,11 @@ test('a push service that will not answer costs nothing', async (t) => {
   t.after(() => app.close());
   const sam = person(app.db, 'Sam');
   subscribe(app.db, sam.id, sub('https://push.test/sam'));
+  let tried = 0;
   const sent = await tell(app.db, await vapid(), {
-    project_slug: 'tank', chat_id: 2, user_id: null, agent_id: null, body: 'hi',
-  }, async () => { throw new Error('ENOTFOUND'); });
+    project_slug: 'tank', chat_id: 2, user_id: null, agent_id: null, answers: sam.id, body: 'hi',
+  }, async () => { tried += 1; throw new Error('ENOTFOUND'); });
+  assert.equal(tried, 1);
   assert.equal(sent, 0);
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n, 1);
 });

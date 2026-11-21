@@ -440,8 +440,10 @@ specified:
 - **Notifications** (`public/notify.js`, §6, ideas/notifications.md): a
   message landing in a room you are not reading, while the studio is not the
   thing on screen. The same decision as the unread mark, made once in
-  `applyMessage`. The switch is the bell in the sidebar's `who` row,
-  remembered per browser.
+  `applyMessage`, ⚠️ narrowed (2026-11-21): a person's message is told to
+  everybody else, a helper's — every plan piece too — only to the person it
+  `answers`, the last to speak in that chat; web push keeps the same rule.
+  The switch is the bell in the sidebar's `who` row, remembered per browser.
 - **Web push** reaches a studio that is closed (`server/push.js`,
   `server/notify.js`, §6). ⚠️ Hand-rolled VAPID and `aes128gcm` — `new-y`
   takes `web-push` off npm and this studio has no runtime dependency — so it

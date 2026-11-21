@@ -44,17 +44,19 @@ export function unsubscribe(db, userId, endpoint) {
     .run(userId, endpoint).changes;
 }
 
-// Everybody still in the studio who has asked, except whoever spoke. A player
-// has no studio doors (`studio_access`), and a removed account has none at
-// all — belt as well as braces, since removal drops these rows outright. A
-// browser whose bell is off hears the announcements and nothing else.
-export function audience(db, exceptUserId, { announcement = false } = {}) {
+// Everybody still in the studio who has asked, except whoever spoke — or,
+// with `only`, that one person alone. A player has no studio doors
+// (`studio_access`), and a removed account has none at all — belt as well as
+// braces, since removal drops these rows outright. A browser whose bell is off
+// hears the announcements and nothing else.
+export function audience(db, exceptUserId, { announcement = false, only = null } = {}) {
   return db.prepare(
     `SELECT s.id, s.endpoint, s.p256dh, s.auth
        FROM push_subscriptions s JOIN users u ON u.id = s.user_id
       WHERE u.deleted = 0 AND u.studio_access = 1 AND s.user_id IS NOT ?
-        AND (? = 1 OR s.announcements_only = 0)`,
-  ).all(exceptUserId ?? null, announcement ? 1 : 0);
+        AND (? = 1 OR s.announcements_only = 0)
+        AND (? IS NULL OR s.user_id = ?)`,
+  ).all(exceptUserId ?? null, announcement ? 1 : 0, only, only);
 }
 
 // What the browser is told. The same words rung 1 puts together in the
@@ -84,11 +86,18 @@ export function messageText(db, message) {
 // ⚠️ 404 and 410 mean the browser threw the subscription away on its side;
 // the row goes with it, or the table grows for ever and every send after
 // that is a request nobody will ever read.
+//
+// ⚠️ A person's message is told to everybody else; a helper's, the studio's
+// and every piece of a plan only to the person it answers (`answers`,
+// routes/helpers.js), every one of them, and to nobody when nobody asked
+// (2026-11-21). Five pieces of somebody else's plan were five notifications.
 export async function tell(db, config, message, fetcher = fetch) {
   if (!config) return 0;
+  const person = message.user_id !== null && message.user_id !== undefined;
+  if (!person && !message.answers) return 0;
   const announcement = db
     .prepare('SELECT announce FROM projects WHERE slug = ?').get(message.project_slug)?.announce === 1;
-  const rows = audience(db, message.user_id, { announcement });
+  const rows = audience(db, message.user_id, { announcement, only: person ? null : message.answers });
   if (rows.length === 0) return 0;
   const payload = JSON.stringify(messageText(db, message));
   let sent = 0;

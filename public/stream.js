@@ -234,6 +234,14 @@ function paintTool(entry) {
 // for your own send — the POST response, painted in the moment it comes
 // back rather than waiting on the stream to echo it. Whichever arrives
 // second is a no-op: the push below is guarded by id.
+// Whether a message is one to be told about: anything a person said, and a
+// helper's or the studio's only when it answers you — the last person to
+// speak in that conversation was you (`answers`, server/routes/helpers.js).
+// Every one of those, with nothing held back; a builder working on somebody
+// else's ask is theirs to hear about (2026-11-21). The unread marks are not
+// this: they still say something new is there, whoever it is for.
+export const tellsMe = (data) => data.user_id !== null || data.answers === S.me?.id;
+
 export function applyMessage(data) {
   // The finished message replaces whatever was streaming from that agent
   // — in whichever game it is in — but its reasoning moves across rather
@@ -256,8 +264,10 @@ export function applyMessage(data) {
   }
   // A piece's row lands behind its plan card (spec.md §8): the card's own
   // update carries what the thread shows of it, so this adds nothing to the
-  // thread and marks nothing unread — the card did that when it arrived.
+  // thread and marks nothing unread — the card did that when it arrived. It is
+  // still told to whoever asked for the plan, every piece (tellsMe, below).
   if (data.plan_message_id) {
+    if (!(here(data) && S.mode === 'chat') && tellsMe(data)) notifyMessage(data);
     if (here(data)) render();
     return;
   }
@@ -273,7 +283,7 @@ export function applyMessage(data) {
     if (here(data) && S.mode === 'chat') {
       api('POST', `/api/projects/${data.project_slug}/chats/${data.chat_id}/seen`);
     } else {
-      notifyMessage(data);
+      if (tellsMe(data)) notifyMessage(data);
       const named = data.mentions?.includes(S.me?.id);
       if (row) {
         row.unread = true;

@@ -161,6 +161,16 @@ export function messagePublic(db, row, slug) {
     if (entry) entry.users.push({ id: r.user_id, name: r.name });
     else reactions.push({ emoji: r.emoji, users: [{ id: r.user_id, name: r.name }] });
   }
+  // Whom a helper's message — or the studio's — answers: the last person to
+  // speak in that conversation before it. Only they are told about it; a
+  // person's message is told to everybody else (server/notify.js, stream.js).
+  const answers = row.user_id ? null : db
+    .prepare(
+      `SELECT user_id FROM messages
+        WHERE project_id = ? AND chat_id IS ? AND id < ? AND user_id IS NOT NULL
+        ORDER BY id DESC LIMIT 1`,
+    )
+    .get(row.project_id, row.chat_id ?? null, row.id)?.user_id ?? null;
   return {
     id: row.id,
     project_slug: slug,
@@ -174,6 +184,7 @@ export function messagePublic(db, row, slug) {
     // signs the things they said, the way a deleted helper does.
     user_name: author?.display_name ?? null,
     agent_id: row.agent_id ?? null,
+    answers,
     kind: row.kind ?? null,
     body: row.body,
     created_at: row.created_at,

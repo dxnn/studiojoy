@@ -7,7 +7,9 @@
 // It fires from exactly where the unread mark is set (`applyMessage` in
 // stream.js): somebody other than you spoke, and you are not in that chat.
 // That decision is already made in one place and it is already right, so this
-// borrows it rather than writing a second one that could disagree.
+// borrows it rather than writing a second one that could disagree — narrowed
+// by one rule the mark does not have (`tellsMe`): a helper's message is told
+// only to the person it answers, and a person's to everybody (2026-11-21).
 //
 // The app being closed altogether is rung 2 and wants a server: web push,
 // VAPID and a subscription table. Nothing here is in its way.
