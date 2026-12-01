@@ -3,6 +3,12 @@
 v0 is built and green. `spec/` is the design-of-record; §15 lists what was
 deliberately deferred.
 
+- ⚠️ make the preview player take messages from the studio's origin alone:
+  it checks only `event.source === window.parent`, and `/:slug/_studio.html`
+  may be framed by any site, so that site can post `{tweaks}` and `into()`
+  will write `location.href` or `document.cookie` on the games origin. Needs
+  the games listener told the studio's origin, baked into the wrapper or
+  sent as `frame-ancestors` (found 2026-11-30)
 - ⚠️ a bug report still sizes as a *reply* about one time in three. The
   symptom rule took it from roughly 3-in-9 to 7-in-9 (spec/ §14), which is
   better and not fixed; a kid reporting a broken game is the commonest ask
