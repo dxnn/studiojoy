@@ -855,9 +855,20 @@ the game's tuning files — every `config/` file but the ones that are content
 with editors of their own — as the config form's own rows, `config/play.js`
 open and the rest a click away. A value changed there is **tried**, not saved: it goes into the
 running game at once, the preview player writing it into the live object
-(`PLAY.GRAVITY = 600`; a `const` that is a plain number cannot be written to
-and keeps what the file says), its row lit cyan with a dot, and it is kept in
-this browser for this game. ⚠️ A number's row is lit in place when it is left,
+(`PLAY.GRAVITY = 600`) or, for a plain value, assigning it (`GRAVITY = 600`),
+its row lit cyan with a dot, and it is kept in this browser for this game.
+⚠️ The assignment works because the games origin serves a config file's
+`const` as `let` (§7's route table). Until 2026-11-30 a plain value kept what
+the file said, and its field did nothing: the builder writes every value
+plain (`const NAME = value;`, §8), so 23 games' tweaks — `hehehe`'s 116 of
+123 — were fields that changed nothing. Only a plain value over a plain value
+is assigned, never over an object. Every number has a **slider** beside it,
+dropping under the box when the row has no room for 7rem of it: from 0 to
+twice the file's own value — the tried one never moves it — or as far below
+zero as above for a negative one, in steps of the value's own decimals; a
+number typed past an end widens it, a negative one making it reach both ways,
+and it never narrows. The config form under Code has the same rows, so the
+same sliders. ⚠️ A number's row is lit in place when it is left,
 never by a render: it is left by pressing something else, and a render
 between that press and its release replaced the button under it, so **Save
 them** or **Undo** pressed straight from a number did nothing until pressed
@@ -1966,9 +1977,9 @@ is where the level is seen as the game draws it.
 | POST | `/_signup` | `{name, email, password}` → a `signups` row (§3), rate-limited per IP; answers 202 `{waiting: true}` whether or not it wrote, so the form never says what an address is to this studio |
 | GET, HEAD | `/robots.txt` | `Disallow: /` for every crawler: the games are for whoever was sent the link and the boards were never meant for the whole internet, and a hostname with a certificate is in public logs whether it is linked or not. No slug holds a dot, so no game can shadow it |
 | GET, HEAD | `/:slug/_studio.html` | the wrapper: the project's `index.html` with the reporter and its commit injected (§8), and after it the **preview player** (`server/preview-player.js`, below), and after that where the preview's own save is kept and the saves library, as `/:slug/` has them; the game's `js/robot.js`, when it has one, last of all; 404 when there is no `index.html` |
-| GET, HEAD | `/:slug/` | `<GAMES_DIR>/<slug>/index.html` with one thing put first in its head (`server/saves.js`, since 2026-11-20): `<script type="application/json" id="studio-saves">`, where the game's save is kept — `{mode: 'local', key}` signed out, `{mode: 'player', key, url, save}` with the signed-in player's save in it — and `<script src="studio/saves.js">` after it when the page does not load the library and the game holds it. The one file here that is not its bytes on disk, and `no-store` like all of them |
+| GET, HEAD | `/:slug/` | `<GAMES_DIR>/<slug>/index.html` with one thing put first in its head (`server/saves.js`, since 2026-11-20): `<script type="application/json" id="studio-saves">`, where the game's save is kept — `{mode: 'local', key}` signed out, `{mode: 'player', key, url, save}` with the signed-in player's save in it — and `<script src="studio/saves.js">` after it when the page does not load the library and the game holds it. Not its bytes on disk — nor is a config file (below) — and `no-store` like all of them |
 | PUT | `/_saves/:slug` | `{save}` → 204: the signed-in player's whole save for the game, replaced; `null` forgets it. 401 with nobody signed in, 413 past 256 KB, 400 for anything but `{save}`, sixty a minute per player — the origin's **fourth write** (§3, §7) |
-| GET, HEAD | `/:slug/*path` | that file from the project directory |
+| GET, HEAD | `/:slug/*path` | that file from the project directory — but a `config/*.js` the config reader can read goes out with `let` where each declaration says `const` (`withLet`, `public/config-file.js`, since 2026-11-30), so the preview player can assign a plain number (the tweaks, §6). The same bytes to the public and the preview; the same program for every game that runs, since nothing reassigns a config value without throwing. A file the reader refuses goes out as it is |
 | GET, HEAD | `/_scores/:slug` | the game's scoreboard, best first: `{scores: [{name, score}, …]}`, 10 unless `?limit=` asks for up to 100 |
 | POST | `/_scores/:slug` | add one entry `{score}` under the signed-in player's alias; 401 with nobody signed in; ten a minute per player; answers 201 `{rank}` — null when it missed the board (§3, §10) |
 | GET | `/_gear/:id?v=` | a piece of gear's PNG at version `v` — the one its wearer sees — for the avatars on the catalog's cards; everybody's, cached `immutable`, since a version never changes; with no `v`, the newest, `no-cache`. There is no approval |

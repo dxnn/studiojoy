@@ -83,6 +83,11 @@ is gone unless it is snapshotted and put back.
   is covered — the pixel editor's, the config form's, the level editor's — by
   its type, with no id or class needed. Driven in Chromium; no iPad has felt
   it yet.
+- **A slider being dragged** (`<input type="range">`, since 2026-11-30): a
+  render takes it from under the pointer and the drag stops dead. The same
+  hold, from the press on it to the release (or a cancel), and the owed
+  render runs just after the release. Covered by its type, like a colour box.
+  Never driven in a browser yet.
 - **The open dialog**, which is built once and re-appended as the same node,
   never rebuilt mid-decision — a background render used to wipe what was
   being typed into it. ⚠️ Re-appending is still a leave and a return, and

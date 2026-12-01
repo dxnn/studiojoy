@@ -40,3 +40,16 @@ test('a number left is lit in place, not by a render that takes the button being
   field.handlers.get('change')({ currentTarget: field });
   assert.equal(root.children[0], onScreen, 'leaving a number did not render');
 });
+
+// A slider is laid out around the file's own number, not the one being tried:
+// drawn again with a tweak on, its range has not moved under the thumb.
+test('a tweak\'s slider keeps the file\'s range, and starts where the tweak is', () => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  const lives = all(renderTweaks()).find((n) => n.attrs.id === 'tweak.config/play.js.PLAY.LIVES');
+  lives.value = '5';
+  lives.handlers.get('change')({ currentTarget: lives });
+  const slider = all(renderTweaks()).find((n) => n.attrs.id === 'tweak.config/play.js.PLAY.LIVES:slider');
+  assert.ok(slider, 'LIVES has a slider');
+  assert.deepEqual([slider.min, slider.max, slider.value], ['0', '6', '5'], 'LIVES is 3 in the file and 5 tried');
+});

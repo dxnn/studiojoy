@@ -148,7 +148,8 @@ walk into, each paid for once already.
   Unquoted, a path with an accent comes back escaped and matches nothing.
 - The games listener never reads the `session` cookie and serves nothing but
   static files — ⚠️ a game's `index.html` with where its save is kept put
-  first in its head, `no-store` — the catalog, the wrapper, a live listing of
+  first in its head, `no-store`, and its config files with `let` for
+  `const` — the catalog, the wrapper, a live listing of
   each game's `assets/`, the scoreboard, achievement and save routes, gear's pictures
   (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
   shared behind its link (`/_g/<token>`, the token looked up on every
@@ -206,8 +207,10 @@ walk into, each paid for once already.
   of Play across, under it narrower, each side scrolling on its own, are
   the **tweaks**: config
   values tried in the running game, kept per browser, written only by Save
-  (`public/tweaks.js`). A tweak reaches an object `const` live and never a
-  plain-number one.
+  (`public/tweaks.js`), each number with a slider. ⚠️ A tweak reaches a
+  plain number only because the games origin serves a config file's `const`
+  as `let` (`withLet`, since 2026-11-30): before that, every value the
+  builder writes — `const NAME = value;` — was a field that changed nothing.
 - A reasoning trace is never persisted and never replayed into a later fire.
   The one time one enters a request is the thinking cap's hand-on — the same
   fire, once, as text — and the receipt keeps a placeholder for it (spec/ §8).

@@ -17,6 +17,11 @@
 .cfg .cfg-row:last-child { border-bottom: none; }
 .cfg .cfg-name { overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; }
 .cfg .cfg-num { width: 7rem; }
+/* A number and its slider: side by side while the slider has 7rem of its own,
+   the slider dropping under the number, the column's full width, when not. */
+.cfg .cfg-slide { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.cfg .cfg-slide .cfg-num { flex: none; width: 5.5rem; }
+.cfg .cfg-slide input[type="range"] { flex: 1 1 7rem; min-width: 7rem; margin: 0; accent-color: var(--accent); }
 .cfg .cfg-text { width: 100%; }
 .cfg textarea.cfg-text { font-family: inherit; font-size: inherit; resize: vertical; }
 .cfg .cfg-row .hint { grid-column: 2; font-size: 12px; color: var(--muted); }

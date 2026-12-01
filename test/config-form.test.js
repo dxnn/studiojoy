@@ -70,6 +70,37 @@ test('words are in the file as they are typed', () => {
   assert.equal(field(form(), 'cfg.NAME').value, 'Zoom zoom');
 });
 
+// A slider beside every number: around the file's value, both ways round zero
+// for a negative one, in that value's own steps (D2, 2026-11-30).
+const slider = (nodes, id) => field(nodes, `${id}:slider`);
+
+test('every number has a slider around its value, both ways for a negative one', () => {
+  const nodes = open('const SPEED = 300;\nconst DRAG = 0.72;\nconst FALL = -5;\nconst NONE = 0;\n');
+  const range = (id) => { const s = slider(nodes, id); return [s.min, s.max, s.step, s.value]; };
+  assert.deepEqual(range('cfg.SPEED'), ['0', '600', '1', '300']);
+  assert.deepEqual(range('cfg.DRAG'), ['0', '1.44', '0.01', '0.72']);
+  assert.deepEqual(range('cfg.FALL'), ['-10', '10', '1', '-5'], 'zero in the middle');
+  assert.deepEqual(range('cfg.NONE'), ['0', '10', '1', '0']);
+});
+
+test('a slider dragged is a number typed, and a number typed past its end widens it', () => {
+  const nodes = open(PLAY);
+  const s = slider(nodes, 'cfg.SPEED');
+  s.value = '450.00000000000006';
+  s.handlers.get('input')({ currentTarget: s });
+  assert.match(S.open.content, /const SPEED = 450;/);
+  assert.equal(field(nodes, 'cfg.SPEED').value, '450', 'the box follows, rounded to the step');
+
+  type(field(nodes, 'cfg.SPEED'), '900');
+  assert.deepEqual([s.min, s.max, s.value], ['0', '900', '900'], 'wider to fit');
+  type(field(nodes, 'cfg.SPEED'), '-50');
+  assert.deepEqual([s.min, s.max, s.value], ['-900', '900', '-50'], 'as far below zero as above');
+  type(field(nodes, 'cfg.SPEED'), '2.5');
+  assert.deepEqual([s.min, s.max, s.step], ['-900', '900', '0.1'], 'finer for a finer number, never narrower');
+  type(field(nodes, 'cfg.SPEED'), '-');
+  assert.equal(s.value, '2.5', 'a half-typed number leaves it where it was');
+});
+
 const QUIZ = fs.readFileSync(new URL('../public/game-templates/quiz/config/questions.js', import.meta.url), 'utf8');
 
 test('a quiz field is in the file as it is typed, found again by its id', (t) => {

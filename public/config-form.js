@@ -73,7 +73,54 @@ const FORM = {
   typing: () => markUnsaved(),
   id: fieldId,
   marked: () => false,
+  base: () => null,
 };
+
+// A number's slider runs from nothing to twice the file's value, or as far
+// below zero as above it for a negative one, in steps of the value's own
+// decimals: 32 by ones, 0.72 by hundredths. A number typed past either end
+// widens it to fit — a negative one makes it reach below zero — and it never
+// narrows, so the thumb is never moved by the range moving.
+const decimals = (n) => (String(n).split('.')[1] ?? '').length;
+
+function fit(slider, n) {
+  const hi = Math.max(Number(slider.max), Math.abs(n));
+  slider.max = String(hi);
+  if (n < 0 || Number(slider.min) < 0) slider.min = String(-hi);
+  if (10 ** -decimals(n) < Number(slider.step)) slider.step = String(10 ** -decimals(n));
+  slider.value = String(n);
+}
+
+function numberField(node, path, how) {
+  const box = h('input', {
+    type: 'number', step: 'any', class: 'cfg-num', id: how.id(path),
+    oninput: (e) => {
+      how.typing();
+      how.set(path, 'number', e.currentTarget.value);
+      if (literalFor('number', e.currentTarget.value) !== null) fit(slider, Number(e.currentTarget.value));
+    },
+    onchange: (e) => how.set(path, 'number', e.currentTarget.value, e.currentTarget),
+  });
+  box.value = String(node.value);
+  const slider = h('input', {
+    type: 'range', id: `${how.id(path)}:slider`, 'aria-label': path.join('.'),
+    // Rounded to the step: a range's value can come back as 0.30000000000000004.
+    oninput: (e) => {
+      box.value = String(Number(Number(e.currentTarget.value).toFixed(decimals(slider.step))));
+      how.typing();
+      how.set(path, 'number', box.value);
+    },
+    // Let go is a number settled, as leaving the box is.
+    onchange: () => how.set(path, 'number', box.value, box),
+  });
+  const base = how.base(path) ?? node.value;
+  slider.min = '0';
+  slider.max = String(base === 0 ? 10 : 2 * Math.abs(base));
+  slider.step = String(10 ** -decimals(base));
+  fit(slider, base);
+  fit(slider, node.value);
+  return h('span', { class: 'cfg-slide' }, box, slider);
+}
 
 // Fields write into the open file as they are typed, so a background render
 // rebuilds them with what was typed rather than what the file said before.
@@ -87,15 +134,7 @@ function configField(node, path, how) {
       onchange: (e) => how.set(path, 'boolean', e.currentTarget.checked),
     });
   }
-  if (node.kind === 'number') {
-    const input = h('input', {
-      type: 'number', step: 'any', class: 'cfg-num', id: how.id(path),
-      oninput: (e) => { how.typing(); how.set(path, 'number', e.currentTarget.value); },
-      onchange: (e) => how.set(path, 'number', e.currentTarget.value, e.currentTarget),
-    });
-    input.value = String(node.value);
-    return input;
-  }
+  if (node.kind === 'number') return numberField(node, path, how);
   if (node.kind === 'string' && looksLikeColour(node.value)) {
     const shown = h('span', { class: 'mono hint', text: node.value });
     const input = h('input', {

@@ -1420,8 +1420,20 @@ document.addEventListener('focusout', (e) => {
   });
 });
 
+// A slider being dragged holds renders the same way, from the press to the
+// release: a render takes it from under the pointer and the drag stops dead.
+let sliding = null;
+document.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') sliding = e.target; }, true);
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => {
+    if (!sliding) return;
+    sliding = null;
+    if (renderOwed) setTimeout(render);
+  }, true);
+}
+
 export function render() {
-  if (picker?.isConnected) { renderOwed = true; return; }
+  if (picker?.isConnected || sliding?.isConnected) { renderOwed = true; return; }
   renderOwed = false;
   const focus = focusSnapshot();
   const scrolls = scrollSnapshot();

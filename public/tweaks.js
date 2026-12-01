@@ -216,11 +216,18 @@ function renderFile(path) {
   if (text === undefined) return [head, h('div', { class: 'hint muted', text: 'Reading…' })];
   const parsed = parseConfigFile(tweakedText(text, fileTweaks));
   if (!parsed.ok) return [head, h('div', { class: 'hint muted', text: `Not as fields: ${parsed.reason}` })];
+  const own = parseConfigFile(text);
   const how = {
     set: (at, kind, raw, input) => setTweak(path, at, kind, raw, input),
     typing: () => {},
     id: (at) => `tweak.${path}.${at.join('.')}`,
     marked: (at) => Boolean(fileTweaks[at.join('.')]),
+    // The file's own number, which a slider is laid out around: never the
+    // one being tried, or the range would move each time the rows are drawn.
+    base: (at) => {
+      const node = own.ok ? nodeAt(own.decls, at) : null;
+      return node?.kind === 'number' ? node.value : null;
+    },
   };
   // `cfg` for the config form's own layout: these are its rows.
   return [head, h('div', { class: 'tweaks-body cfg' }, parsed.decls.map((d) => configRows(d.name, d.node, [d.name], how)))];
