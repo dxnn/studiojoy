@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseConfigFile, literalFor, spliceValue } from '../public/config-file.js';
+import {
+  parseConfigFile, literalFor, spliceValue, withLet,
+} from '../public/config-file.js';
 
 // The shape the preamble asks agents for, and the shape space-racer's
 // settings.js was already written in before anything asked it to.
@@ -173,6 +175,18 @@ test('an empty file and a use-strict prologue are both fine', () => {
   const strict = parseConfigFile('"use strict";\nconst A = 1;\n');
   assert.ok(strict.ok, strict.reason);
   assert.equal(strict.decls[0].name, 'A');
+});
+
+// The games origin serves a config file this way (games.js), so the preview
+// player can assign a plain number. Only the declarations' own keywords move.
+test('withLet makes every declaration a let and touches nothing else', () => {
+  const lets = withLet(SAMPLE);
+  assert.equal(lets, SAMPLE.replace(/^const /gm, 'let '));
+  assert.ok(parseConfigFile(SAMPLE).decls.every((d) => SAMPLE.startsWith('const', d.start)));
+  const tricky = '"use strict";\n/* const */ const A = "const B = 1"; // const\n';
+  assert.equal(withLet(tricky), '"use strict";\n/* const */ let A = "const B = 1"; // const\n');
+  const refused = 'const A = 1 + 1;\n';
+  assert.equal(withLet(refused), refused, 'a file the reader refuses goes out as it is');
 });
 
 test('a number the form could not reopen is rejected rather than written', () => {

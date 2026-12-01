@@ -207,6 +207,22 @@ test('a published game wears icon.png and hero.png on its catalog card', async (
   assert.match(html, /<span class="name"><img class="badge" src="\/tank\/icon\.png" alt="">Tank<\/span>/);
 });
 
+// A config file goes out with `let` for `const`, so the preview can assign a
+// plain number (config-file.js withLet) — to everybody, the same bytes. A
+// file the config reader refuses goes out as it is.
+test('a config file is served with let, so a tweak can reach a plain number', async (t) => {
+  const { app, games } = await bothOrigins(t);
+  await put(app, 'config/play.js', '// how fast\nconst SPEED = 4;\nconst PLAY = { JUMP: 2 };\n');
+  await put(app, 'js/game.js', 'const SPEED_TOO = 4;');
+
+  const res = await games.client.request('GET', '/tank/config/play.js');
+  assert.match(res.headers.get('content-type'), /text\/javascript/);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(await res.text(), '// how fast\nlet SPEED = 4;\nlet PLAY = { JUMP: 2 };\n');
+  const js = await games.client.request('GET', '/tank/js/game.js');
+  assert.equal(await js.text(), 'const SPEED_TOO = 4;', 'only config files');
+});
+
 // A game can see its own assets/ live: what is on disk now, paths under
 // assets/ only, and no game-or-not question the public may learn the answer
 // to (spec.md §6).

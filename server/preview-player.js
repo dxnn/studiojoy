@@ -294,8 +294,9 @@ export const PREVIEW_PLAYER_JS = `(function () {
   // {"config/play.js": {"PLAY": {...}}} — written into the live objects the
   // config files made. Kept on this origin too, so the next page has them
   // before the game's own code runs: each file's are put in the moment that
-  // file has run, which is before the script after it starts. A const that is
-  // a plain number cannot be written to and keeps what the file says.
+  // file has run, which is before the script after it starts. An object is
+  // written into; a plain value is assigned, which works because the games
+  // origin serves a config file's \`const\` as \`let\` (config-file.js withLet).
   // ⚠️ The browser's own storage, held before the saves library hands the
   // game a localStorage of its own (studio/saves.js): tweaks are the
   // studio's, never the game's save.
@@ -327,23 +328,37 @@ export const PREVIEW_PLAYER_JS = `(function () {
   // Config is plain data, so its JSON is the whole of it.
   var originals = {};
 
+  // What a declaration holds now, as {value}, or null when there is none.
   function liveOf(name) {
     if (!/^[A-Za-z_$][\\w$]*$/.test(name)) return null;
-    var live;
-    try { live = (0, eval)(name); } catch (err) { return null; }
-    return live && typeof live === 'object' ? live : null;
+    try { return { value: (0, eval)(name) }; } catch (err) { return null; }
+  }
+
+  var plain = function (v) {
+    return v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean';
+  };
+
+  // An object written into, so whatever holds it sees the change; a plain
+  // value assigned, and only over a plain value — never over a global object
+  // of the page's own, which a name like \`location\` would be.
+  function put(name, live, value) {
+    if (live && typeof live === 'object') {
+      if (value && typeof value === 'object') into(live, value);
+    } else if (plain(live) && plain(value)) {
+      try { (0, eval)(name + ' = ' + JSON.stringify(value)); } catch (err) { /* a const: keeps the file's */ }
+    }
   }
 
   function tweak(file, decls) {
     for (var name in decls) {
       if (!Object.prototype.hasOwnProperty.call(decls, name)) continue;
       var live = liveOf(name);
-      if (!live || !decls[name] || typeof decls[name] !== 'object') continue;
+      if (!live) continue;
       var kept = originals[file] || (originals[file] = {});
       if (!Object.prototype.hasOwnProperty.call(kept, name)) {
-        try { kept[name] = JSON.stringify(live); } catch (err) { /* not plain: never put back */ }
+        try { kept[name] = JSON.stringify(live.value); } catch (err) { /* not plain: never put back */ }
       }
-      into(live, decls[name]);
+      put(name, live.value, decls[name]);
     }
   }
 
@@ -355,7 +370,7 @@ export const PREVIEW_PLAYER_JS = `(function () {
         if (!Object.prototype.hasOwnProperty.call(originals[file], name)) continue;
         if (tweaks[file] && Object.prototype.hasOwnProperty.call(tweaks[file], name)) continue;
         var live = liveOf(name);
-        if (live) into(live, JSON.parse(originals[file][name]));
+        if (live && originals[file][name] !== undefined) put(name, live.value, JSON.parse(originals[file][name]));
         delete originals[file][name];
       }
     }

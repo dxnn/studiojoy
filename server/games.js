@@ -5,6 +5,7 @@ import { serveFile } from './http/static.js';
 import { HttpError } from './http/respond.js';
 import { checkSlug, checkProjectPath, resolveInside } from './files/paths.js';
 import { readFileAt, listTree } from './files/tree.js';
+import { isConfigPath, withLet } from '../public/config-file.js';
 import { currentSha, logCommits } from './files/git.js';
 import { ROBOT_FILE, WRAPPER_PATH, wrapHtml } from './reporter.js';
 import { readJson } from './http/body.js';
@@ -568,6 +569,23 @@ export function createGamesApp({
       });
       if (ctx.req.method === 'HEAD') return ctx.res.end();
       return ctx.res.end(page);
+    }
+
+    // The other file that is not its bytes on disk, since 2026-11-30: a config
+    // file goes out with `let` where it says `const` (withLet), so a tweak in
+    // the preview reaches a plain number. Everyone gets the same bytes, public
+    // and preview alike.
+    if (isConfigPath(checked.path)) {
+      const text = await readFileAt(abs);
+      if (text === null) throw new HttpError(404, 'not found');
+      const js = withLet(text.toString('utf8'));
+      ctx.res.writeHead(200, {
+        'Content-Type': 'text/javascript; charset=utf-8',
+        'Content-Length': String(Buffer.byteLength(js)),
+        'Cache-Control': 'no-store',
+      });
+      if (ctx.req.method === 'HEAD') return ctx.res.end();
+      return ctx.res.end(js);
     }
 
     // no-store so iterating on a game shows fresh bytes on reload, with no

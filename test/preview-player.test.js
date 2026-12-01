@@ -254,28 +254,44 @@ test('a jump lays the editor\'s fields over State, loads it, and pins it', () =>
 });
 
 // Tweaks: numbers tried in the studio go into the live objects the config
-// files made — a const is still an object whose insides can change — and are
-// kept, so the next page has them the moment that file has run.
+// files made — a const is still an object whose insides can change — or, for
+// a plain value, are assigned to it, which the `let` the games origin serves
+// allows (config-file.js withLet). Kept, so the next page has them the moment
+// that file has run.
 test('a tweak goes into the running game, and the next page has it before the game does', () => {
   const p = boot();
-  p.run('const PLAY = { SPEED: 4, GROUP: { A: 1, B: 2 }, LIST: [1, 2] }; const PLAIN = 5;');
-  const tweaks = { 'config/play.js': { PLAY: { SPEED: 9, GROUP: { A: 3, B: 2 }, LIST: [7] }, PLAIN: 6 } };
+  p.run('const PLAY = { SPEED: 4, GROUP: { A: 1, B: 2 }, LIST: [1, 2] }; let PLAIN = 5; let WORD = "hi";');
+  const tweaks = { 'config/play.js': { PLAY: { SPEED: 9, GROUP: { A: 3, B: 2 }, LIST: [7] }, PLAIN: 6, WORD: 'ho' } };
   p.studio({ tweaks });
   assert.equal(p.run('JSON.stringify(PLAY)'), '{"SPEED":9,"GROUP":{"A":3,"B":2},"LIST":[7]}');
-  assert.equal(p.run('PLAIN'), 5, 'a plain const keeps what the file says');
+  assert.equal(p.run('PLAIN'), 6, 'a plain number is assigned');
+  assert.equal(p.run('WORD'), 'ho', 'and so are words');
   assert.deepEqual(JSON.parse(p.storage.get('studio-tweaks:tank')), tweaks);
 
   const next = boot({ stored: { 'studio-tweaks:tank': JSON.stringify(tweaks) } });
-  next.run('const PLAY = { SPEED: 4, GROUP: { A: 1, B: 2 }, LIST: [1, 2] };');
+  next.run('const PLAY = { SPEED: 4, GROUP: { A: 1, B: 2 }, LIST: [1, 2] }; let PLAIN = 5;');
   next.ran('config/look.js');
   assert.equal(next.run('PLAY.SPEED'), 4, 'only the file the tweaks are for');
   next.ran('config/play.js');
   assert.equal(next.run('PLAY.SPEED'), 9, 'in, as that file finishes running');
+  assert.equal(next.run('PLAIN'), 6, 'the plain one too');
 
   next.studio({ tweaks: {} });
   assert.equal(next.storage.get('studio-tweaks:tank'), '{}', 'undone, nothing for the page after');
   assert.equal(next.run('JSON.stringify(PLAY)'), '{"SPEED":4,"GROUP":{"A":1,"B":2},"LIST":[1,2]}',
     'and the game is back to what the file says, at once');
+  assert.equal(next.run('PLAIN'), 5, 'the plain one as well');
+});
+
+// Only a plain value is assigned, and only over a plain value: a const that
+// still reached the page (a file served before withLet) keeps what it says,
+// and a name holding an object — `location` is one — is never overwritten.
+test('a tweak assigns nothing it should not', () => {
+  const p = boot();
+  p.run('const STUCK = 1; const PLAY = { SPEED: 4 };');
+  p.studio({ tweaks: { 'config/play.js': { STUCK: 2, PLAY: 3 } } });
+  assert.equal(p.run('STUCK'), 1, 'a const keeps what the file says, and nothing throws');
+  assert.equal(p.run('JSON.stringify(PLAY)'), '{"SPEED":4}', 'an object is not swapped for a number');
 });
 
 // A value put back to what the file says is no tweak at all, so the studio
@@ -283,11 +299,13 @@ test('a tweak goes into the running game, and the next page has it before the ga
 // rather than at the next page (decided 2026-10-05).
 test('a tweak let go puts the game back at once', () => {
   const p = boot();
-  p.run('const PLAY = { SPEED: 4, JUMP: 2 }; const LOOK = { SKY: "#000" };');
-  p.studio({ tweaks: { 'config/play.js': { PLAY: { SPEED: 9, JUMP: 2 } }, 'config/look.js': { LOOK: { SKY: "#fff" } } } });
+  p.run('const PLAY = { SPEED: 4, JUMP: 2 }; const LOOK = { SKY: "#000" }; let GRAVITY = 10;');
+  p.studio({ tweaks: { 'config/play.js': { PLAY: { SPEED: 9, JUMP: 2 }, GRAVITY: 3 }, 'config/look.js': { LOOK: { SKY: "#fff" } } } });
   assert.equal(p.run('PLAY.SPEED'), 9);
+  assert.equal(p.run('GRAVITY'), 3);
   p.studio({ tweaks: { 'config/look.js': { LOOK: { SKY: "#fff" } } } });
   assert.equal(p.run('PLAY.SPEED'), 4, 'the one let go is the file\'s again');
+  assert.equal(p.run('GRAVITY'), 10, 'a plain one too');
   assert.equal(p.run('LOOK.SKY'), '#fff', 'and the one still tried is left alone');
   p.studio({ tweaks: { 'config/play.js': { PLAY: { SPEED: 7, JUMP: 2 } }, 'config/look.js': { LOOK: { SKY: "#fff" } } } });
   p.studio({ tweaks: { 'config/look.js': { LOOK: { SKY: "#fff" } } } });

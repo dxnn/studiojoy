@@ -237,7 +237,7 @@ export function parseConfigFile(text) {
       eat('=');
       const node = value(declStart);
       if (at(';')) i += 1;
-      decls.push({ name, node });
+      decls.push({ name, node, start: declStart });
       skip();
     }
     return { ok: true, decls };
@@ -245,6 +245,20 @@ export function parseConfigFile(text) {
     if (err instanceof Refused) return { ok: false, reason: err.message };
     throw err;
   }
+}
+
+// The file as the games origin serves it: every declaration's `const` a
+// `let`, so the preview player can write a plain number into the running game
+// (server/preview-player.js) — from outside, a `const` can only be changed
+// when it holds an object. The same program for every game that runs: nothing
+// reassigns a config value, or it would have thrown. A file this cannot read
+// goes out as it is. Last declaration first, so each offset still holds.
+export function withLet(text) {
+  const parsed = parseConfigFile(text);
+  if (!parsed.ok) return text;
+  let out = text;
+  for (const d of parsed.decls.toReversed()) out = `${out.slice(0, d.start)}let${out.slice(d.start + 5)}`;
+  return out;
 }
 
 // The source text for a value the form has changed. Strings go through
