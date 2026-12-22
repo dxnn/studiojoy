@@ -14,7 +14,6 @@
   border: 1px solid var(--border); border-radius: var(--radius-lg);
   background: color-mix(in oklab, var(--panel) 80%, transparent);
 }
-.overview-list > * + * { border-top: 1px solid var(--border); }
 .overview-line {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
   min-height: 48px; padding: 8px 14px; text-align: left;
@@ -22,6 +21,9 @@
 }
 button.overview-line, a.overview-line { width: 100%; border: 0; border-radius: 0; background: none; cursor: pointer; }
 button.overview-line:hover:not(:disabled), a.overview-line:hover { background: var(--hover); }
+/* A rule between every two, a line that is a button included: said after the
+   button's own `border: 0`, and by more than it. */
+.overview-list > :not(:first-child) { border-top: 1px solid var(--border); }
 .overview-line-name { flex: 0 0 auto; font-weight: 700; }
 .overview-line-about {
   flex: 1 1 6rem; min-width: 0; color: var(--muted);
