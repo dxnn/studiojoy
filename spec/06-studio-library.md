@@ -349,7 +349,7 @@ shadows yet: `.glb`/`.gltf` are served and uploaded to `assets/models/`
 
 The **multiplayer library** (`studio/multiplayer.js`, the third extra,
 2026-12-21, global `Multiplayer`) is how a game is played together over the
-network, up to 16 in a **play room** the studio keeps (§7). ⚠️ **It is not a
+network, up to 16 in a **room** the studio keeps (§7). ⚠️ **It is not a
 game type**: any game of any type takes it, from the Overview's *Add
 multiplayer* (§6) or *Add a file*, and holding it is also what opens the
 door — the games listener gives rooms only to a game with the file on disk.
@@ -360,19 +360,28 @@ Start for the host — which comes and goes with `state.playing`, so a round's
 end is `set({playing: false})`; `players`, each `{id, name, me, host, level,
 talking, state, smooth}`; `update(patch)`, a player's own state; `state` and
 `set(patch)`, what the room shares; `host`, true for the first seat still
-taken; `send(name, data, to?)` and `on(name, fn)`, things that just
-happened; `drawAvatar(ctx, p, x, y, height)` and `avatar(p, height)`, a
-player's gear on a canvas or as a node, the bare shape where nothing is
-worn; `invite()`, `status`, `room`. Three things it does so a game need not:
+taken; `send(name, data, to?)`, `on(name, fn)` and `off(name, fn)`, things
+that just happened; `drawAvatar(ctx, p, x, y, height)` and `avatar(p,
+height)`, a player's gear on a canvas or as a node, the bare shape where
+nothing is worn; `invite()`, `status`, `room`. Four things it does so a game
+need not:
 
 - **It sends little.** `update` and `set` are called every frame and go out
   twenty times a second, only the keys that changed; `send` is held to
   twenty a second and says so in the console past it. Together that is
   under what a room takes from a player (§7), which matters because a
-  message a room drops might be state, never said twice.
+  message a room drops might be state, never said twice. ⚠️ A key has
+  changed when its **JSON text** has, against the text last sent — not when
+  the value differs from the one held, because `Multiplayer.state` and
+  `me.state` *are* the objects held: a game that pushed onto
+  `state.board` and handed it back was comparing a thing with itself, and
+  the others never saw the move. What cannot travel — `NaN`, a function —
+  takes the key away rather than arriving as something else.
 - **It glides.** `p.smooth` is `p.state` with every number on its way from
   where it was to where it last was said to be, over the time between two
-  updates, so twenty a second draws as sixty.
+  updates, so twenty a second draws as sixty. Every number, so it is for
+  where a player is drawn: an animation frame or a facing glided is a
+  frame that was never set, and those are read from `p.state`.
 - **One order.** A `set` shows at once in the page that made it and is sent;
   the room sends every change back to everybody, its maker included, in the
   order it took them, so two players setting one key end up agreeing. ⚠️ A
@@ -389,22 +398,43 @@ worn; `invite()`, `status`, `room`. Three things it does so a game need not:
   is **not** sent, and the room's state replaces it: a game that sets its
   score to 0 as it loads would otherwise wipe everybody's each time
   somebody joined. The console says so, once; a room's starting state
-  belongs on `ready`, `if (Multiplayer.host)`.
+  belongs on `ready`, `if (Multiplayer.host)`. ⚠️ `ready` is said **once a
+  page** — a game sets its room up on it — and to a handler put on after it
+  was said, since in the preview that is before `join()` returns. A room
+  found again says instead what went by: `leave` and `join` for who went
+  and came, `state` for what changed, `host` if that did.
 
 ⚠️ The studio's preview is **a room of one**: `/_studio.html` owns the
 game's clock and has no player in it, so there the library is alone —
 `status` is `alone`, the lobby shows *You* and Start — and the same is true
-of a page with no studio behind it. Playing with somebody is the game in its
-own tab, signed in. **Voice** is `join({voice: true})`: a 🎤 that is there
-only where the studio's operator set `VOICE_ICE_SERVERS` (§7, §13), a
-WebRTC connection to each of at most eight who are talking, introduced
-through the room under an event name of the library's own, and `p.talking`
-for the game to draw. Keys that start with `_` in a player's own state are
-the library's (`_voice`). ⚠️ A microphone goes only to somebody **the room
-says is talking** — `_voice` in their own state, which the studio relays
-and every page can draw — so nobody with a hand-made client listens without
-being seen to; of any two the lower id rings, and an offer from the other
-side is not answered. The library's logic is run against a scripted room in
+of a page with no studio behind it at all, which it tells by the page
+having no `#studio-saves` (the games origin puts that into every page it
+serves, §7). ⚠️ Behind a studio it is never alone because a room could not
+be reached: it looks again, a second to ten apart and never quite in step
+with everybody else a restart dropped, and the lobby says *Finding the
+others…* until it is in — a studio restarting or a phone's first try
+failing is not a game for one, and a lobby with Start on it would say it
+was. *Too many playing* is looked for again too, ten seconds on. Playing
+with somebody is the game in its own tab, signed in. While the lobby is up
+the body wears `screens-open`, as under a Screens screen, so Input's drawn
+controls hide and let go rather than sit over it.
+
+**Voice** is `join({voice: true})`: a 🎤 that is there unless the studio's
+operator switched voice off (`VOICE_ICE_SERVERS`, §7, §13), a WebRTC
+connection to each of at most eight who are talking, introduced through the
+room under an event name of the library's own, and `p.talking` for the game
+to draw. Keys that start with `_` in a player's own state are the library's
+(`_voice`). ⚠️ A microphone goes only to somebody **the room says is
+talking** — `_voice` in their own state, which the studio relays — and the
+library itself names everybody that is true of, under the 🎤 and on the
+lobby's tiles, whatever the game draws: nobody with a hand-made client
+listens without being seen to. Of any two the lower id rings, an offer from
+the other side is not answered, and a fresh offer replaces a call still
+held from one that failed. One ask of the microphone at a time, and one
+answered after the player left the room is switched straight off. ⚠️ An
+event under one of the library's own names — `ready`, `join`, `leave`,
+`host`, `state`, anything starting `~` — is never taken from another
+player. The library's logic is run against a scripted room in
 `test/multiplayer-library.test.js`; ⚠️ no sound has been heard through it.
 
 Two rules make it a library rather than a folder, both load-bearing:

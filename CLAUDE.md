@@ -155,14 +155,20 @@ walk into, each paid for once already.
   shared behind its link (`/_g/<token>`, the token looked up on every
   request, so a replaced link is a 404 for every file at once). It exists to
   be a separate origin (spec/ §7). ⚠️ One thing on it is not a route: a
-  **play room**'s WebSocket, taken on the listener's `upgrade`
+  **room**'s WebSocket, taken on the listener's `upgrade`
   (`server/rooms.js`, `server/ws.js`). Three doors, each tested — the
   `player` cookie, the page's own `Origin` (a WebSocket is held to no
   same-origin rule, and the cookie rides it), and a game that holds
   `studio/multiplayer.js`. ⚠️ An upgrade's socket arrives with nobody
   listening for its errors and half open, and its handlers are event
   handlers: anything new there listens first, destroys what it ends, and
-  catches what it throws, or one reset connection ends the studio.
+  catches what it throws, or one reset connection ends the studio. ⚠️ A
+  seat is limited in bytes as well as messages: everything it sends goes to
+  every other seat, and a reader a megabyte behind is dropped, so anything
+  new a room relays has to come out of that budget.
+- ⚠️ The catalog says who is playing, and when a game is next played, only
+  to a signed-in player. It is a public page and the people here are kids:
+  nothing on it may say when they are online to somebody signed out.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
@@ -449,13 +455,17 @@ specified:
   studio ticks from names and asks that land in the composer; the person
   presses to earn one (`projects.stage`, one at a time), the checks never
   gate, and the builder is told the stamp in one preamble line. Every step
-  is on the Overview; Building has one line of it, which opens that.
+  is on the Overview, behind the line that says which one the game is on;
+  Building has one line of it, which goes there with them open.
 - **The Overview** (`public/overview.js`, spec/ §6, built 2026-12-21): a
-  game's first pill, the map of the rest — published or not and who may
-  change it, each with its button; Play, Rename, Fork, Archive; the arc and
-  the plan in progress; every chat's last line; pictures as thumbnails. Its
-  choices are `gameChoices`, the `···`'s own list. Not what a new game opens
-  on. Driven in the MCP browser at 1280 and 390; never on a finger.
+  game's first pill, the map of the rest, everything that can be done with
+  a game one press away. ⚠️ Short on purpose: Play; one list, a line a thing
+  with the one button that changes it — published, who may change it, the
+  arc's step, the plan in progress, playtimes; every chat's last line;
+  eight thumbnails; Rename, Fork, Add multiplayer and Archive at the foot.
+  A line says a state and explains nothing, and the arc's steps stay closed
+  until their line is pressed (Budgets, below). Its choices are
+  `gameChoices`, the `···`'s own list. Not what a new game opens on.
 - **Notifications** (`public/notify.js`, §6, ideas/notifications.md): a
   message landing in a room you are not reading, while the studio is not the
   thing on screen. The same decision as the unread mark, made once in
@@ -559,7 +569,8 @@ specified:
   names its version — it is cached `immutable` by it.
   The **wardrobe** is the centre pane at `/wardrobe` and your own page —
   alias, words, colours, joy and chips — from your name in the sidebar's foot
-  or your crew row; anybody else's row opens their **person page** at
+  or your crew row — the Crew is a card a person, their whole avatar over
+  their name and, under it, their alias; anybody else's opens their **person page** at
   `/people/<id>` (2026-10-29, driven in the MCP browser at 1280 and 390); heads in chat and
   the sidebar; the catalog card shows each game's maker. Driven in the MCP browser end to end
   at 1280 and 390, never on a finger. **Hair** (2026-10-13) is a fourth
@@ -577,20 +588,26 @@ specified:
 - **Multiplayer** (spec/ §4, §7, built 2026-12-21): any game, of any type,
   played together over the network once a person adds the **multiplayer
   library** — an extra, from *Add multiplayer* on the Overview. Up to 16
-  signed-in players in a **play room** the studio keeps in memory: seats,
+  signed-in players in a **room** the studio keeps in memory: seats,
   a host, each player's own state, what all share, and the order changes
   landed in; no game code runs on the server, and ⚠️ a restart ends every
   room. The library draws the lobby, glides the other players, draws
-  anybody's avatar, and is a room of one in the preview. Driven in two
+  anybody's avatar, and is a room of one in the preview — ⚠️ and only
+  there: behind a studio, a room it cannot reach is looked for again, never
+  played alone. ⚠️ Its version 1 has reached no game yet, which is the last
+  moment its calls can change (the compatibility law). Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
-  a phone, never behind a proxy, never with more than two. **Scheduled
-  plays** (§3, §6): anybody names a time on a game's Overview, and every
-  bell that is on hears ten minutes ahead and at the start — seen arrive
-  over SSE, never through a real push service. **Gear levels** (§3): a
-  piece goes up with the minutes its owner plays together wearing it; a
-  number, not joy. **Voice** is WebRTC and ⚠️ off unless the operator sets
-  `VOICE_ICE_SERVERS`, since talkers learn each other's addresses; ⚠️ only
-  its signalling has been watched — the browser here connects no WebRTC.
+  a phone, never behind a proxy, never with more than two. **Playtimes**
+  (§3, §6): anybody names a time on a game's Overview, and every bell that
+  is on hears ten minutes ahead and at the start — seen arrive over SSE,
+  never through a real push service. A piece of gear's **level** (§3) goes
+  up with the minutes its owner plays together wearing it; a number, not
+  joy. **Voice** is WebRTC and ⚠️ **on** unless the operator says
+  `VOICE_ICE_SERVERS=off`: with no server named it reaches across one
+  network only, and talkers learn each other's addresses. The library names
+  everybody who is talking, whatever the game draws. ⚠️ Only its signalling
+  has been watched — the browser here connects no WebRTC, so no sound has
+  ever been heard through it.
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere
@@ -690,7 +707,10 @@ Open questions:
   slide between neighbouring drawn buttons — so what is left is the part it
   cannot: whether a finger can hit a pixel, and whether the story editor's
   two tall stacked things are usable. Both are TODO lines.
-- **Does a play room need to outlive a deploy?** It is memory, so pushing
+- **Should voice name a server by default?** Unset, it works on one network
+  and tells nobody outside anything; two homes need a STUN server in
+  `VOICE_ICE_SERVERS`, and whichever is named learns every talker's address.
+- **Does a room need to outlive a deploy?** It is memory, so pushing
   the studio ends every game being played. Fine for a round of tag; not for
   anything long. The answer is either rows or a warning, and nobody has
   played long enough to say which.
@@ -711,6 +731,14 @@ Open questions:
   been parsed and server-tested, and `test/ui/plan-card.ui.js` is written
   for it, but no browser has shown it yet.
 - Deferred by choice: spec/ §15. Typing previews are permanently out (§2).
+
+## Budgets (overrides global)
+
+- UI text: the global 50 words a screen holds, with one page let past it by
+  the operator — the **Overview** with a step of its arc opened, where the
+  steps' own words are the point. Closed it is under 50 of the studio's own
+  words, and `test/overview.test.js` holds it there: a new line on that page
+  takes a word from somewhere else on it.
 
 ## Git policy (overrides global)
 

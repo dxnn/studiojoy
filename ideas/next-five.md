@@ -31,7 +31,7 @@ was wanted.
 
 Networked is built (2026-12-21, spec/ §4, §7), and not as sketched here: the
 ask was real-time and up to 16 players, so it went straight to WebSocket —
-RFC 6455 by hand in `server/ws.js` — with **play rooms** the studio keeps in
+RFC 6455 by hand in `server/ws.js` — with **rooms** the studio keeps in
 memory, signed-in players only, and the **multiplayer library** as an extra
 any game takes. What this page got right is still the rule: the games are
 LLM-written, so a game that floods a room is a normal Tuesday rather than an
@@ -61,6 +61,6 @@ That tradeoff needs its own decision before anyone builds it.
 
 ---
 
-Order: worlds, tier by tier. Tier 3 has its concurrency now — a play room's
+Order: worlds, tier by tier. Tier 3 has its concurrency now — a room's
 shared state is exactly "a world several players mutate at once", kept only
 while somebody is in it — so what is left of it is tier 2's storage.

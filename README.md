@@ -277,7 +277,7 @@ stops all of them hearing anything. Push needs https.
 Any game can be made multiplayer, whatever it started as: on the game's
 Overview, *Add multiplayer* puts the library in and hands the builder the
 ask to use it. Up to 16 signed-in players then share a room the studio
-keeps, and anybody in the studio can *Schedule a play* — everybody with the
+keeps, and anybody in the studio can *Set a playtime* — everybody with the
 bell on is reminded ten minutes before and when it starts.
 
 - The rooms are WebSockets on the **games** hostname. Caddy passes them
@@ -287,11 +287,14 @@ bell on is reminded ten minutes before and when it starts.
   lobby says *Finding the others…* for ever.
 - ⚠️ A room lives in memory. Restarting the studio, which every deploy
   does, ends every game being played.
-- ⚠️ **Voice is off** unless you set `VOICE_ICE_SERVERS`. It is WebRTC,
-  browser to browser: the studio never hears a word, but two players who
-  talk learn each other's network address, and so does any server you name.
-  `[]` is enough for players on one network; across the internet it wants
-  at least a STUN server, `[{"urls":"stun:stun.example.org:3478"}]`.
+- ⚠️ **Voice is on**, for a game that asks for it, unless you set
+  `VOICE_ICE_SERVERS=off`. It is WebRTC, browser to browser: the studio
+  never hears a word, but two players who talk learn each other's network
+  address. Left alone it names no server, so it works between players on
+  one network and tells nobody outside anything. Across the internet it
+  wants at least a STUN server, which learns those addresses too:
+  `VOICE_ICE_SERVERS=[{"urls":"stun:stun.example.org:3478"}]`. A browser
+  only hands over a microphone on https.
 
 ## Configuration
 
@@ -311,7 +314,7 @@ Locally, settings come from the environment. On a server they come from
 | `FFMPEG`, `FFPROBE` | `ffmpeg`, the `ffprobe` beside it | optional; with neither found, galleries compress nothing |
 | `TRUST_PROXY` | unset | `1` behind a proxy, or the sign-in lockout and the rate limits treat every visitor as one; never set it without a proxy |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | unset | web push, all three or none — see above |
-| `VOICE_ICE_SERVERS` | unset | a JSON list of WebRTC ICE servers; unset means no voice in multiplayer games — see above |
+| `VOICE_ICE_SERVERS` | unset | voice in multiplayer games: unset means on, between players on one network; a JSON list of WebRTC ICE servers reaches across the internet; `off` means none — see above |
 
 ## Working on the studio
 

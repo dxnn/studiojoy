@@ -38,8 +38,9 @@ There is no signup route **on this origin**: studio accounts come from
 only feeds a waiting list whose approval makes a player account (§3,
 `signups`). Login requires `studio_access = 1`; a player account takes the
 unknown-email path, same as a removed one. `/api/users` lists who is *in the
-studio* for the sidebar's Crew tab — players excluded — and carries no
-address: a list of names needn't be a list of emails to do its job.
+studio* for the sidebar's Crew tab — players excluded — each with their
+alias and avatar, and carries no address: a list of names needn't be a list
+of emails to do its job.
 
 **Avatars and the wardrobe** (ideas/dreams.md §6, since 2026-10-04). An
 avatar is four pieces of **gear** — a head, a body, legs stacked into one
@@ -77,7 +78,7 @@ n* — the one looked at, the newest included — or go back to *Always have the
 newest*, and *Wear it* or *Take it off*. Somebody who does not own it buys
 the version looked at: an older one is kept as bought, and the newest is
 kept only when *Keep this version* is ticked. The tile of a kept piece says
-which version it keeps. A piece somebody owns also says its **gear level**
+which version it keeps. A piece somebody owns also says its **level**
 there — *Level 3 — it goes up as you play together wearing it* — the number
 in gold (§3, since 2026-12-21). The
 **wardrobe** is the centre pane at `/wardrobe`, and your own page: named
@@ -251,8 +252,8 @@ change to it, so neither authorship nor archiving stands in the way.
 | POST | `/api/projects/:slug/files/duplicate` | `{from, to}` — copies the bytes into a new file, commits; 409 if `to` exists |
 | POST | `/api/projects/:slug/files/import` | `{from_slug, from_path, to_path?}` — copies a file **in from another game**, commits; 409 if `to_path` exists |
 | POST | `/api/projects/:slug/libraries` | `{name}` — an **extra** studio library into the game, the studio's bytes, one commit `added the <name> library`; 400 for a name that is not an extra, 409 if held (§4) |
-| POST | `/api/projects/:slug/plays` | `{at}` — a **scheduled play** (§3): an ISO time ahead of now, at most 60 days. **Anybody in the studio**, whoever's game it is; 409 unless the game holds the multiplayer library, and past ten coming; 201 `{plays}` — the game's list, as on the open project |
-| DELETE | `/api/projects/:slug/plays/:id` | call one off: whoever made it, or anybody who may change the game; 403 otherwise, 404 for one that is not this game's. `{plays}` |
+| POST | `/api/projects/:slug/playtimes` | `{at}` — a **playtime** (§3): an ISO time ahead of now, at most 60 days. **Anybody in the studio**, whoever's game it is; 409 unless the game holds the multiplayer library, and past ten coming; 201 `{playtimes}` — the game's list, as on the open project |
+| DELETE | `/api/projects/:slug/playtimes/:id` | call one off: whoever set it, or anybody who may change the game; 403 otherwise, 404 for one that is not this game's. `{playtimes}` |
 
 `import` is the copy/paste between games: reading the source is every
 account's, so only the destination's rights matter — `write: true` on
@@ -621,10 +622,14 @@ the row or the cards they belong to.
 filter box, not the three stacked foldable sections that fought each other
 for the pane's height before. Crew is everyone in the studio, **Humans** over
 **Helpers**, since both belong to the studio rather than a game, from `GET
-/api/users` — names and ids, no addresses — read once at boot; the empty
-state says where accounts come from, since nothing here makes one. The humans
-are lined up as cards, each their whole avatar over their name (since
-2026-12-21; a head beside a name before). The tab is
+/api/users` — names, aliases and ids, no addresses — read once at boot; the
+empty state says where accounts come from, since nothing here makes one. The
+humans are lined up as cards, each their whole avatar over their name and,
+under it and quieter, their **alias** — the name they chose for themselves,
+which is who they are on the games site — and the filter finds somebody by
+either (since 2026-12-21; a head beside a name before). The `@` menu and
+the sidebar's foot say the name alone: a mention is typed by a name. The
+tab is
 remembered per browser; the filter isn't, since a
 stale filter is a list with things missing. The button above the tabs makes
 whatever it holds, so `+ New chat` is never a click away.
@@ -802,55 +807,76 @@ ask for by asking for it. The stamp is the person's call: *This one's done*
 moves `projects.stage` (§3) by one, the last earned stamp's `···` takes one
 back, and the checks are hints, never gates — publishing never waits for a
 stamp. Editors press; everybody sees. ⚠️ Since 2026-12-21 all of that is on
-the **Overview** (below) — every step, the earned ticked, the one the game is
-on opened — and what is at the top of Building is one line: the dots, *Step
-3: …*, pressed anywhere to open the Overview. An ask pressed there goes to
-Building with the request in the box. (It was a card that folded, in Building
-alone.) With every stamp earned the line is gone — a done game has nothing
-left to guide. The preamble carries the same stamp so the builder's answers
-fit it (§8). Nothing about stamps on the front page or in the sidebar, yet:
-doneness is the maker's.
+the **Overview** (below), behind the line that says which step the game is
+on, and what is at the top of Building is one line: the dots, *Step 3: …*,
+pressed anywhere to open the Overview with every step showing (`showArc`,
+`public/arc-card.js` — kept for the open game, so it is closed again in the
+next one). An ask pressed there goes to Building with the request in the
+box. (It was a card that folded, in Building alone.) With every stamp earned
+Building's line is gone — a done game has nothing left to guide. The
+preamble carries the same stamp so the builder's answers fit it (§8).
+Nothing about stamps on the front page or in the sidebar, yet: doneness is
+the maker's.
 
 **The Overview** (`public/overview.js`, since 2026-12-21): a game's first
 pill, `?mode=overview`, one page that is the map of the rest — asked for
 because too much was behind the `···`, the publish button most of all.
-Nothing on it is only there. In order: two cards, each a state, a line and
-the button that changes it — *Published* / *Not published* / *Archived* with
-Publish or Unpublish, and *Open to the studio* / *Editors only* with the
-editors and Editors; a row with ▶ Play, *Open it in its own tab*, Rename,
-Fork and Archive; **Building it**, the arc above with the plan the game is in
-the middle of as a row over it (*2 of 5 pieces done — paused*), which opens
-its chat; **Chats**, a row a chat — its name, who said the last thing and
-what, the mark if it is waiting for you — with Add chat; and **What is in
-it**, the first twelve pictures as thumbnails, each opening in See, over
-links to See, Hear, Files and Recall with their counts. ⚠️ Every choice is
-an item of `gameChoices` (`public/chat.js`), the list the game's `···` is
-made from, so what somebody may not press is decided once and left out of
-both — nothing is greyed. The open project carries what it needs: each of
-`chats` its `preview` and `preview_from`, and `plan`, the newest plan that is
-a draft, queued, running or paused (`planGlance`, `server/plans.js`), which a
-`plan.update` keeps current. A new game does not open on it: the address,
-then what this browser remembers, then the type's first editor, then the
-chat, as before. Driven in the MCP browser at 1280 and 390; never on a
-finger.
+Nothing on it is only there, and everything that can be done with a game is
+one press from it. ⚠️ It is short on purpose, a person's ask the day it was
+built: a line says a state in a word or two and explains nothing, and the
+one thing that takes room — every step of the arc — is closed until its line
+is pressed. Under 50 of the studio's own words with nothing opened, which
+`test/overview.test.js` holds it to (the game's own words — a chat's name,
+its last line, an editor's name — are not counted). In order:
 
-Between Building it and Chats is **Playing together** (`together`, same
-file). A game without the multiplayer library (§4) says what it would mean
-and, for whoever may change it, has *Add multiplayer*: the library goes in
-(`POST …/libraries`) and the builder's room opens with the ask to use it in
-the box, since the page's `<script>` tag and the game's own code are the
-builder's to write — nothing is sent until the person sends it. A game with
-it has *Schedule a play* for everybody in the studio — a dialog with one
-`datetime-local` field, tomorrow on the hour to start with — over a row a
-**scheduled play** (§3): when, in the reader's own time, and who set it up;
-the row is a link to the game in that play's own room
-(`<play_url>?room=play-<id>`), and its `···` has *Call it off* for whoever
-made it or may change the game. The open project carries `plays`, and
-`plays.changed` keeps every tab's current (§9). The reminders are
-`play.soon`: a notification through the same service worker as a message's
-(`notifyPlay`, `public/notify.js`), shown whenever the bell is on — the
-studio on screen or not, since it is about another place — and pressed, it
-opens that game's Overview. ⚠️ No real push service has carried one.
+- ▶ Play, beside the game's icon, and *Open in a tab*.
+- One list, a line a thing, each with the one button that changes it:
+  *Published* / *Not published* / *Archived* (cyan when published) with
+  Publish, Unpublish or Unarchive; *Open to the studio* / *Editors only*,
+  the editors as heads and names, with Editors; *Step 3 of 6* and the step's
+  name, a line pressed anywhere to open every step under it and pressed
+  again to close them (*All 6 steps done* once they are); *The plan*, only
+  while the builder is in the middle of one (*2 of 5 pieces done — paused*),
+  pressed to open its chat; and, in a game that holds the multiplayer
+  library, *Playtime* with *Set a playtime*, over a line a **playtime**.
+- **Chats**, a row a chat — its name, who said the last thing and what, the
+  mark if it is waiting for you — with Add chat.
+- **What's inside**: the first eight pictures as thumbnails, each opening in
+  See, over links with their counts to See, Hear and Files, and *Every
+  version*.
+- The choices made once in a while, last: Rename, Fork, *Add multiplayer*,
+  Archive.
+
+⚠️ Every choice is an item of `gameChoices` (`public/chat.js`), the list the
+game's `···` is made from, so what somebody may not press is decided once
+and left out of both — nothing is greyed. The open project carries what it
+needs: each of `chats` its `preview` and `preview_from`, and `plan`, the
+newest plan that is a draft, queued, running or paused (`planGlance`,
+`server/plans.js`), which a `plan.update` keeps current. A new game does not
+open on it: the address, then what this browser remembers, then the type's
+first editor, then the chat, as before. Driven in the MCP browser at 1280
+and 390; never on a finger.
+
+**Playing together, on the Overview.** *Add multiplayer* is at the foot of a
+game without the multiplayer library (§4), for whoever may change it: the
+library goes in (`POST …/libraries`) and the builder's room opens with the
+ask to use it in the box — avatars, the lobby, and voice — since the page's
+`<script>` tag and the game's own code are the builder's to write; nothing
+is sent until the person sends it. A game with the library has the
+*Playtime* line instead, and *Set a playtime* on it is everybody's in the
+studio: a dialog with one `datetime-local` field, tomorrow on the hour to
+start with. Each **playtime** (§3) is a line under it — when, in the
+reader's own time, and who set it up — and the line is a link to the game
+in that playtime's own room (`<play_url>?room=play-<id>`); its `···` has
+*Call it off* for whoever set it or may change the game. The open project
+carries `playtimes`, and `playtimes.changed` keeps every tab's current
+(§9). The reminders are `playtime.soon`: a notification through the same
+service worker as a message's (`notifyPlaytime`, `public/notify.js`), shown
+whenever the bell is on — the studio on screen or not, since it is about
+another place — and pressed, it opens that game's Overview. Through web
+push it is kept ten minutes for a phone that is off, where a message's is
+kept four hours: *Playtime now* that evening is worse than nothing. ⚠️ No
+real push service has carried one.
 
 **Typing an `@` in the composer opens the menu of everybody it could reach**
 — the people, then the helpers, in the order the Crew tab lists them, each
@@ -2037,7 +2063,7 @@ is where the level is seen as the game draws it.
 
 | method | path | effect |
 |---|---|---|
-| GET, HEAD | `/` | the catalog: the studio's front door, in its own dark dress — wordmark, halftone, hairline. Published games as cards, names escaped, each wearing its `icon.png` before its name and its `hero.png` behind, when its tree holds them (§6), the hero under a dark wash, and its board's best score in gold; signed in, each card also says how *you* are doing — your *personal best* (gold, a score) and your trophies against what the game's `config/achievements.js` defines (`★ 3 of 7`, not gold: a count is not a score), counting only ids the file still defines. Sign-in and ask-to-join for the signed-out, alias and sign-out for the signed-in. Under each card, *Scores & trophies* links to the game's players page. A game with somebody in a play room says how many are *playing now*, and one with a scheduled play coming says *Playing together* and when — a link into that play's own room, the time written in UTC and turned to the reader's own by the page's script (§3, §7). ⚠️ Sent with `frame-ancestors 'none'` and `COOP: same-origin` (§7) |
+| GET, HEAD | `/` | the catalog: the studio's front door, in its own dark dress — wordmark, halftone, hairline. Published games as cards, names escaped, each wearing its `icon.png` before its name and its `hero.png` behind, when its tree holds them (§6), the hero under a dark wash, and its board's best score in gold; signed in, each card also says how *you* are doing — your *personal best* (gold, a score) and your trophies against what the game's `config/achievements.js` defines (`★ 3 of 7`, not gold: a count is not a score), counting only ids the file still defines. Sign-in and ask-to-join for the signed-out, alias and sign-out for the signed-in. Under each card, *Scores & trophies* links to the game's players page. A game with somebody in a room says how many are *playing now*, and one with a playtime coming says *Playtime* and when — a link into that playtime's own room, the time written in UTC and turned to the reader's own by the page's script (§3, §7). ⚠️ Sent with `frame-ancestors 'none'` and `COOP: same-origin` (§7) |
 | GET, HEAD | `/:slug/_players` | the game's **players page** (`catalog.js`): one *personal best* per person, the game's achievements with who holds each — *nobody yet* when nobody does — and under those the board's top 100, the viewer's own rows marked in cyan. Nothing about scores while the game's `scores_on` is off (a moderated board is not public in either direction, as for both `_scores` routes); the trophies stay, because earned is forever. Everybody on it is their alias, board, bests and trophy holders alike; removed accounts are joined out. A plain 404 for anything that is not a game's. Same headers as the catalog: no form here, but one posture for the two studio-authored pages |
 | GET, HEAD | `/:slug/_assets` | what the game has in `assets/`, live from disk: `{files: [{path, size, mime}]}` sorted by path, nothing outside `assets/` and never a path the validator refuses. `no-store`, like the game's own files, because live is the point. A plain 404 for anything that is not a game's. The preamble names it (§8), so a game can find its own pictures and sounds without a hand-kept list |
 | GET | `/_me` | who is signed in, for game code: `{user: {name}}` or `{user: null}`, never an error. ⚠️ `name` is the **alias**: the key every game and the screens library read stayed, its value changed (§3) |
@@ -2051,8 +2077,8 @@ is where the level is seen as the game draws it.
 | GET, HEAD | `/:slug/*path` | that file from the project directory — but a `config/*.js` the config reader can read goes out with `let` where each declaration says `const` (`withLet`, `public/config-file.js`, since 2026-11-30), so the preview player can assign a plain number (the tweaks, §6). The same bytes to the public and the preview; the same program for every game that runs, since nothing reassigns a config value without throwing. A file the reader refuses goes out as it is |
 | GET, HEAD | `/_scores/:slug` | the game's scoreboard, best first: `{scores: [{name, score}, …]}`, 10 unless `?limit=` asks for up to 100 |
 | POST | `/_scores/:slug` | add one entry `{score}` under the signed-in player's alias; 401 with nobody signed in; ten a minute per player; answers 201 `{rank}` — null when it missed the board (§3, §10) |
-| GET | `/_gear/:id?v=` | a piece of gear's PNG at version `v` — the one its wearer sees — for the avatars on the catalog's cards and in a play room; everybody's, cached `immutable`, since a version never changes; with no `v`, the newest, `no-cache`. There is no approval |
-| GET (WebSocket) | `/_rooms/:slug?room=&max=` | a seat in one of the game's **play rooms** (`server/rooms.js`, §7): taken on the listener's `upgrade`, never a route. 404 unless the game holds the multiplayer library, 403 from any other `Origin`, 400 for a room name outside `[a-z0-9-]`, 24 long; then, as messages, since a page cannot read why an upgrade failed: `{t:'no', why}` and a close — `sign-in` 4401, `full` 4409, `elsewhere` 4410, `busy` 4429 — or `{t:'welcome', you, room, max, host, players, state, voice}`. From the page: `{t:'me', s}` its player's own state, `{t:'set', s}` the room's, `{t:'say', e, d, to?}` something that happened. To it: `join {p}`, `leave {id, host}`, `me {id, s}`, `set {s, by}` — its own back too, in the room's order — `say {e, d, from}`, and `oops {why}` for a change that did not fit. With no `room`, the first open one with a seat; `max` counts only for whoever makes the room |
+| GET | `/_gear/:id?v=` | a piece of gear's PNG at version `v` — the one its wearer sees — for the avatars on the catalog's cards and in a room; everybody's, cached `immutable`, since a version never changes; with no `v`, the newest, `no-cache`. There is no approval |
+| GET (WebSocket) | `/_rooms/:slug?room=&max=` | a seat in one of the game's **rooms** (`server/rooms.js`, §7): taken on the listener's `upgrade`, never a route. 404 unless the game holds the multiplayer library, 403 from any other `Origin`, 400 for a room name outside `[a-z0-9-]`, 24 long; then, as messages, since a page cannot read why an upgrade failed: `{t:'no', why}` and a close — `sign-in` 4401, `full` 4409, `elsewhere` 4410, `busy` 4429 — or `{t:'welcome', you, room, max, host, players, state, voice}`. From the page: `{t:'me', s}` its player's own state, `{t:'set', s}` the room's, `{t:'say', e, d, to?}` something that happened. To it: `join {p}`, `leave {id, host}`, `me {id, s}`, `set {s, by}` — its own back too, in the room's order — `say {e, d, from}`, and `oops {why}` for a change that did not fit. With no `room`, the first open one with a seat; `max` counts only for whoever makes the room |
 | GET | `/_achievements/:slug` | what this game defines and what the signed-in player has: `{achievements: [{id, name, how, icon, got, joy}]}` in the file's order, `got` the ISO time they earned it or null — null throughout when nobody is signed in — and `joy` what it gives whoever earns it |
 | POST | `/_achievements/:slug` | `{id}` → 201 `{new: bool, joy}` when it counts, `joy` what it paid — only the first time, only in a published game, its editors included; 401 with nobody signed in; 404 for an id the file does not define; twenty a minute per player (§3, §10) |
 

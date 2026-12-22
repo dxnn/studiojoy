@@ -20,11 +20,14 @@ Tests enforce each of these.
 - The preview is never on a board: the preview player answers a score or an
   achievement posted with `fetch` or `sendBeacon` inside the page, and those
   requests never reach the games origin (§6).
-- Joy is made in one place: the first time somebody earns an achievement of a
-  published game they are not an editor of, in the transaction that writes
-  the `achievements` row, as much as the chips on it. Chips are made in one
-  place: the weekly grant, into a stash that never passes 50. Both are
-  `ledger` rows and nothing else — no file holds either (§3). ⚠️
+- Joy is made in two places. By holding an achievement of a published game:
+  paid up to what the chips on it give, never twice, its editors included,
+  in the transaction that writes the `achievements` row or tops one up. And,
+  since 2026-12-21, by a **decoration**: 10 in the transaction that makes
+  it, five a person a season, and what an admin awards one that is not their
+  own (`server/decorations.js`). Chips are made in one place: the weekly
+  grant, into a stash that never passes 50. All are `ledger` rows and
+  nothing else — no file holds any of them (§3). ⚠️
 - The robot plays only in the preview: a game's `js/robot.js` is put on the
   page by the preview's wrapper alone, never by a game's own `index.html`
   served to a player, and its rolling savepoints never replace the person's
@@ -85,11 +88,11 @@ Tests enforce each of these.
   and never adds an extra; an extra reaches a game only from its template's
   `libraries` at creation or `POST /api/projects/:slug/libraries`, named by
   key against the studio's own index, the bytes always the studio's.
-- A play room takes nobody who is not signed in, no `Origin` but the games
+- A room (§7) takes nobody who is not signed in, no `Origin` but the games
   listener's own, and no game that does not hold `studio/multiplayer.js`;
   the id on everything a seat says is the seat's; nothing a room holds is a
   row, and nothing in the door, a message or the tick can throw past it (§7).
-- A gear level moves only by the rooms' own minute — a seat that did
+- A piece of gear's level moves only by the rooms' own minute — a seat that did
   something, in a room with somebody else — and never by a route (§3).
 - A chat has nothing on disk: no directory is created for it, every route that
   would reach one answers 409, and the games origin answers 404 for its slug

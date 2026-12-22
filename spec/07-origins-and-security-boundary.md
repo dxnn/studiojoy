@@ -103,7 +103,7 @@ row has no route (§6) — and `npm run deluser -- <email> --scores` for the
 player, and the only real scoping would be an origin per game, a deployment
 change nobody has needed (ideas/scoreboard-trust.md).
 
-⚠️ **A play room is the one thing this origin keeps open** (`server/rooms.js`,
+⚠️ **A room is the one thing this origin keeps open** (`server/rooms.js`,
 since 2026-12-21): a WebSocket at `/_rooms/<slug>?room=<name>&max=<n>`, taken
 on the games listener's `upgrade` and nowhere else, which is how a game is
 played together over the network. `server/ws.js` is RFC 6455 by hand — the
@@ -133,8 +133,17 @@ kept. Every dimension is bounded: 16 seats a room, 32 rooms a game, 400
 sockets in all (past that, `busy`, 4429); a message 16 KB, a player's own
 state 4 KB, a room's 64 KB, a name in either 40 letters — a change that
 would pass one is refused whole and said (`oops`), not cut; 80 messages a
-second with a burst of 120, past which they are dropped — ⚠️ and a dropped
-one may be state, so the library holds itself to 60; one seat an account a
+second with a burst of 120, and 32 KB a second with a burst of 128 KB — a
+whole room's state twice over — past either of which they are dropped,
+and whoever sent them told once each time it starts (`oops`). ⚠️ A dropped
+one may be state, so the library holds itself to 60 and is told when
+something of its own is not coming back. ⚠️ The limit in bytes is what
+keeps a room together: every message is passed on to every other seat, and
+a reader a megabyte behind is let go as not reading (`server/ws.js`), so
+counting messages alone, one seat sending the biggest it may as fast as it
+may emptied its room of everybody else. A browser's ping is answered five
+times a second and no more — a page cannot send one, so a stream of them is
+something else talking, and the socket is closed (1008); one seat an account a
 **game** — not a room, or one account could sit alone in all 32 — a second
 tab taking the first's (`elsewhere`, 4410), though a room that is full is
 said first, so nobody gives up a seat for one they were never getting; a
@@ -144,12 +153,22 @@ room nobody is in is kept 60 s — a reload is not the end of a round — and
 then forgotten, or sooner when the game is at its cap and somebody needs
 one. ⚠️ All of it is memory: a restart ends every room, which is every
 deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
-whatever its link says, a scheduled play's `play-<id>`.
+whatever its link says, a playtime's `play-<id>`.
 
 What is **accepted**: whoever makes a room says how many it seats, so a
-signed-in player with a hand-made request can make a play's room the wrong
-size before anybody arrives, as they can post any score — a game already
-speaks for its player, and the accounts are ones an admin let in.
+signed-in player with a hand-made request can make a playtime's room the
+wrong size before anybody arrives, as they can post any score — a game already
+speaks for its player, and the accounts are ones an admin let in. For the
+same reason a game's code can sit its player in another game's room and
+keep them busy there, which is how a piece of gear's minutes (§3) could be
+run up without playing: so a minute is an **account's**, one however many
+rooms it is in, and a level buys nothing.
+
+⚠️ **Who is playing is said to nobody signed out.** The catalog is public,
+and *playing now* and a game's next playtime both say when the people here
+— kids — are online: each is on a card only for a signed-in player
+(`server/games.js`), who is somebody an admin let in. A room's link works
+for nobody else either, the first door being what it is.
 
 ⚠️ Three things about a socket taken off the listener by hand, each a way
 to take the studio down or fill it up otherwise (`test/ws.test.js`): Node
@@ -161,10 +180,15 @@ is destroyed two seconds later rather than left for a peer that never hangs
 up; and the door, a message and the rooms' tick each **catch what they
 throw** — they are event handlers, where a throw is the whole studio's.
 
-⚠️ **Voice is the operator's switch** (`VOICE_ICE_SERVERS`, §13), off unless
-set. Talking is WebRTC, browser to browser: the room passes two players'
+⚠️ **Voice is the operator's switch** (`VOICE_ICE_SERVERS`, §13), on unless
+it says `off` (since 2026-12-21, the operator's call; it was off unless
+set). Talking is WebRTC, browser to browser: the room passes two players'
 introductions along and never hears a word, but each of the two learns the
-other's network address, as does any server named in the variable. So a
+other's network address — which is why it is a switch at all, and why
+everybody in a room is somebody an admin let in. Unset, no server is named,
+so nobody outside the studio is told anything and two players find each
+other only on one network; a list in the variable names the servers that
+help across two, and each of those learns its talkers' addresses too. So a
 game can only ask for the 🎤; whether there is one is the studio's, and a
 microphone is asked for only when its player presses it.
 

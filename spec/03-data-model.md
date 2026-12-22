@@ -901,42 +901,48 @@ moment they pay. For good — nothing deletes a row. Which version an owner
 sees, in the wardrobe and on their avatar everywhere, is `pinned`, or else
 the piece's `version`.
 
-`xp` is what a piece's **gear level** is read from: `1 + floor(sqrt(xp / 5))`
+`xp` is what a piece's **level** is read from: `1 + floor(sqrt(xp / 5))`
 (`levelOf`, `server/gear.js`), so level 2 is five minutes and level 5 is
 eighty. One a minute to every piece its owner is *wearing*, for each minute
-they did something in a **play room** (§7) with somebody else in it
+they did something in a **room** (§7) with somebody else in it
 (`playedTogether`, from the rooms' own tick) — never alone, never in the
-preview, and never from a route, so no game's code can ask for it. It is the
+preview, never from a route, and one a minute an **account** however many
+rooms it is in. ⚠️ A game's code can still keep its player busy in a room
+with somebody else, which is all a minute is (§7, what is accepted) — so
+it is a number about time spent, and nothing is ever hung on it. It is the
 owner's and not the piece's: a piece bought today starts at 1. ⚠️ Not joy,
 and it buys nothing: a number to look at. `xp` itself goes nowhere; the
 wardrobe is told each piece's `level`, and a room each player's: the levels
 of what they wear added up, 0 with nothing on, and each slot's own beside
 the avatar (`avatar.levels`).
 
-### `scheduled_plays`
+### `playtimes`
 
 | column | type | notes |
 |---|---|---|
-| `id` | INTEGER PK | its play room is `play-<id>` |
+| `id` | INTEGER PK | its room is `play-<id>` |
 | `project_id` | INTEGER NOT NULL → projects | a game holding the multiplayer library |
 | `at` | TEXT NOT NULL | when, ISO, UTC; indexed |
 | `made_by` | INTEGER NOT NULL → users | |
 | `reminded` | INTEGER NOT NULL DEFAULT 0 | 0 nothing said, 1 the ten-minute reminder, 2 the one at its start |
 | `created_at` | TEXT NOT NULL | |
 
-A **scheduled play** (`server/plays.js`): a time somebody said a multiplayer
-game will be played together. Anybody in the studio makes one, for any game
-that holds the library, up to 60 days ahead and ten a game; whoever made it
+A **playtime** (`server/playtimes.js`): a time somebody said a multiplayer
+game will be played together. Anybody in the studio sets one, for any game
+that holds the library, up to 60 days ahead and ten a game; whoever set it
 or may change the game calls it off, which deletes the row — the one thing
 here that is deleted, since a time nobody is coming to is not a record of
 anything. There is no guest list, as there is no membership of a game. A
-play is listed until an hour after it began. Two reminders, each said once
-(`reminded`), looked for three times a minute: ten minutes ahead and at its
-start, to every open studio (`play.soon`, §9) and by web push to every
-browser whose bell is on. The early one says how long it really is — a play
-made for five minutes from now is not *in 10 minutes*. ⚠️ One that was missed by more than ten minutes —
-the studio was down — is not said late, and a player with no studio access
-has no bell to ring.
+playtime is listed until an hour after it began. Two reminders, each said
+once (`reminded`), looked for three times a minute: ten minutes ahead and at
+its start, to every open studio (`playtime.soon`, §9) and by web push to
+every browser whose bell is on — the studios first and the pushes all at
+once, so no push service holds anybody else's up. The early one says how
+long it really is — a playtime set for five minutes from now is not *in 10
+minutes*. ⚠️ One that was missed by more than ten minutes — the studio was
+down — is not said late, a push service keeps one ten minutes and no
+longer, and a player with no studio access has no bell to ring. ⚠️ On the
+games site a playtime is shown only to a signed-in player (§7).
 
 ### `collection_art`
 

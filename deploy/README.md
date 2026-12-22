@@ -241,7 +241,7 @@ table. The two that only matter once there is a proxy in front:
   A game that can never report a problem is a helper that can never be told
   about one.
 - Open a multiplayer game on the games hostname in two browsers, signed in
-  as two people, and confirm each lobby shows both. A play room is a
+  as two people, and confirm each lobby shows both. A room is a
   WebSocket on the **games** listener (`/_rooms/<slug>`, spec/ §7), the one
   thing there a proxy can break on its own: Caddy forwards an upgrade
   without being asked, nginx only with `proxy_http_version 1.1` and the
