@@ -366,11 +366,23 @@ height)`, a player's gear on a canvas or as a node, the bare shape where
 nothing is worn; `invite()`, `status`, `room`. Four things it does so a game
 need not:
 
-- **It sends little.** `update` and `set` are called every frame and go out
-  twenty times a second, only the keys that changed; `send` is held to
-  twenty a second and says so in the console past it. Together that is
-  under what a room takes from a player (§7), which matters because a
-  message a room drops might be state, never said twice. ⚠️ A key has
+- **It sends little, and never more than a room takes.** `update` and `set`
+  are called every frame and go out twenty times a second, only the keys
+  that changed; `send` is held to twenty a second and says so in the console
+  past it. ⚠️ A room limits a seat by bytes as well as by messages (§7) and
+  *drops* what is over, and a dropped message might be state, which is
+  never said twice. So the page keeps its own budget under the room's —
+  24 KB a second, 96 KB at once, against 32 and 128 — and state that does
+  not fit a beat **waits** for the next, merged with whatever is set
+  meanwhile: late, never lost. A `send` that does not fit is dropped, out
+  loud. It counts what a room holds the way the room does, and refuses
+  first — whole, with a line in the console said once — a change that would
+  take a player's own state past 4 KB or the room's past 64 KB, a name over
+  40 letters, and any one value or `send` over 15 KB, since one message is
+  16 KB at most and a bigger one *closes the socket* (§7): refused only by
+  the room, the page had already changed its own copy, the two no longer
+  agreed, and nothing said so. A `set` of several big keys goes out as
+  several messages. ⚠️ A key has
   changed when its **JSON text** has, against the text last sent — not when
   the value differs from the one held, because `Multiplayer.state` and
   `me.state` *are* the objects held: a game that pushed onto
@@ -398,11 +410,29 @@ need not:
   is **not** sent, and the room's state replaces it: a game that sets its
   score to 0 as it loads would otherwise wipe everybody's each time
   somebody joined. The console says so, once; a room's starting state
-  belongs on `ready`, `if (Multiplayer.host)`. ⚠️ `ready` is said **once a
-  page** — a game sets its room up on it — and to a handler put on after it
-  was said, since in the preview that is before `join()` returns. A room
-  found again says instead what went by: `leave` and `join` for who went
-  and came, `state` for what changed, `host` if that did.
+  belongs on `ready`, `if (Multiplayer.host)`. ⚠️ `ready` is said for **a
+  room new to the page** — a game sets its room up on it — and to a handler
+  put on after it was said, since in the preview that is before `join()`
+  returns. The same room found again says instead what went by: `leave` and
+  `join` for who went and came, `state` for what changed (its `by` is null:
+  the room says it, no player), `host` if that did — never `ready`, or a
+  round would be wiped every time a phone blinked. ⚠️ But a name outlives
+  its room: after a restart, or once everybody has been gone a minute, the
+  room that answers to it holds nothing. A welcome says which making of the
+  room it is (`born`, §7), and one that differs is a new room: what was
+  `set` while out is let go rather than said to it, the same four are said,
+  and then `ready` again. Said once a page, as it first was, a host came
+  back from a deploy to a lobby and pressed Start on a state with nothing
+  in it. Whoever was in the room and still is stays **the same object**
+  through all of it — a game keeps things on a player and holds one between
+  frames. `Multiplayer.host` is false for everybody while the room is being
+  looked for: what only the host does must not run on behind *Finding the
+  others…*, to be said over what the player who took over has decided. A
+  handler that throws is thrown again on its own, so the page still reports
+  it and the rest of what arrived is still heard. A room name the studio
+  would refuse — a link mangled on its way — is never asked for (an open
+  room instead), since a refusal before the socket opens says nothing and
+  would be looked for again for ever.
 
 ⚠️ The studio's preview is **a room of one**: `/_studio.html` owns the
 game's clock and has no player in it, so there the library is alone —
@@ -417,7 +447,10 @@ failing is not a game for one, and a lobby with Start on it would say it
 was. *Too many playing* is looked for again too, ten seconds on. Playing
 with somebody is the game in its own tab, signed in. While the lobby is up
 the body wears `screens-open`, as under a Screens screen, so Input's drawn
-controls hide and let go rather than sit over it.
+controls hide and let go rather than sit over it — put on and taken off
+*before* `onStart` and `onEnd` run, so a screen the game opens there keeps
+its own mark. There is one lobby: `lobby()` called again, each round say,
+is the same screen with the new answers.
 
 **Voice** is `join({voice: true})`: a 🎤 that is there unless the studio's
 operator switched voice off (`VOICE_ICE_SERVERS`, §7, §13), a WebRTC
@@ -430,7 +463,9 @@ library itself names everybody that is true of, under the 🎤 and on the
 lobby's tiles, whatever the game draws: nobody with a hand-made client
 listens without being seen to. Of any two the lower id rings, an offer from
 the other side is not answered, and a fresh offer replaces a call still
-held from one that failed. One ask of the microphone at a time, and one
+held from one that failed; only an offer or a ring makes a call, so a
+candidate still on its way from one that was hung up makes none. One ask of
+the microphone at a time, and one
 answered after the player left the room is switched straight off. ⚠️ An
 event under one of the library's own names — `ready`, `join`, `leave`,
 `host`, `state`, anything starting `~` — is never taken from another

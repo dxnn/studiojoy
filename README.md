@@ -196,7 +196,7 @@ Every script here finds the database the same way the studio does, through
 `~/apps/studio.env`, and says so (`using /home/you/apps/studio.env`). A
 `DB_PATH` or `GAMES_DIR` set on the command line still wins.
 
-**6. Check it.** Sign in at your studio hostname and do the two checks in
+**6. Check it.** Sign in at your studio hostname and do the three checks in
 [After the first deploy](./deploy/README.md#after-the-first-deploy). Each
 catches a mistake that otherwise looks like everything working.
 

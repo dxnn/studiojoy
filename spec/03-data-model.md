@@ -107,8 +107,9 @@ Who is signed in on the games origin (§6): any account still in — either
 kind — over a `player` cookie. ⚠️ Deliberately not `sessions` and not the
 `session` cookie: in development the two listeners share a hostname, so both
 cookies travel to both origins, and the separation has to live in the token
-itself. A player token opens exactly three doors — post a score as yourself,
-say who you are, sign out — and resolves to nothing on the studio origin.
+itself. A player token opens a short list of doors, all on the games origin
+(§7) — post a score, earn an achievement, keep a save, sit in a room, say
+who you are, sign out — and resolves to nothing on the studio origin.
 Unlike studio sessions these expire, matching the cookie's `Max-Age`,
 because the public is not the account list. Removal, a password change, and
 the studio-access toggle each end the sessions they should: the first two
@@ -158,7 +159,7 @@ The one exception is the **builder** (`server/builder.js`): a reserved row with
 written onto the row on every open so an upgraded studio gets the new words.
 `GET /api/agents` leaves it out, `PATCH` and `DELETE` answer 403 for it, no
 attach route and no `@mention` puts it anywhere, no detach route takes it
-out, and it sits in every room of a game's but `Humans only` — `Building`
+out, and it sits in every chat of a game's but `Humans only` — `Building`
 and every chat added to the game after it, each a **builder room**
 (`chats.builder`) that takes nobody else. Made the first time a game is,
 since `created_by` has to be somebody; a helper a person had already called
@@ -315,7 +316,7 @@ in the studio may change it. It is an author's decision — see §11.
 | `project_id` | INTEGER NOT NULL → projects | |
 | `name` | TEXT NOT NULL | ≤ 60 chars |
 | `bots` | INTEGER NOT NULL DEFAULT 1 | 0 = human only: no *helper* may be put in it at all |
-| `builder` | INTEGER NOT NULL DEFAULT 0 | 1 = a **builder room**: the *builder*'s one seat, and no other helper may be put in it. Every room in a game but `Humans only` |
+| `builder` | INTEGER NOT NULL DEFAULT 0 | 1 = a **builder room**: the *builder*'s one seat, and no other helper may be put in it. Every chat in a game but `Humans only` |
 | `created_at` | TEXT NOT NULL | |
 
 One conversation inside a project. Every game is born with two: `Humans only`

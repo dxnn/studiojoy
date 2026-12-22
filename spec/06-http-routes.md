@@ -20,7 +20,7 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 | PATCH | `/api/me` | `{alias?, about?, look?}` | your own settings, each changed only when sent, all or nothing: the alias through `setAlias` (§3), `about` ≤ 500 characters with newlines, `look` the four colours replaced whole as a *gallery*'s are. A refusal is a 400 saying why. Changed in the *wardrobe*. ⚠️ No twin on the games origin (§7) |
 | GET | `/api/users/:id` | — | somebody's *person page*: `{id, display_name, about, look, avatar, joy, stash, made, owned}` — `made` and `owned` the gear they made and the gear they bought, each as the wardrobe lists it. Never an address. 404 for nobody, somebody removed, or a player without the studio |
 | PUT | `/api/me/avatar` | `{hair?, head?, body?, legs?}` | what your avatar wears: each a piece of gear you own, of that slot, or null for the bare shape; a slot left out stays as it is. 404 for a piece you do not own, 400 for one of another slot. Answers the avatar |
-| GET | `/api/users` | — | everyone in the studio: `{id, display_name, avatar}` only |
+| GET | `/api/users` | — | everyone in the studio: `{id, display_name, alias, avatar}` only |
 | GET | `/api/gear` | — | the *wardrobe*: every piece, newest first, `{gear: [{id, slot, name, made_by, maker, created_at, version, owned, pinned, shows, mine}], wearing, joy, stash, price, made_this_week, makes_a_week}` — `shows` the version this person sees (`pinned`, else the newest `version`) and `name` its name |
 | GET | `/api/gear/:id` | — | one piece as the wardrobe lists it, with `versions`, `[{version, name, at}]`, every one it has had, newest first. 404 for none |
 | GET | `/api/gear/:id/picture?v=` | — | a piece's PNG at version `v`, cached `immutable` — a version never changes; with no `v`, the newest, `no-cache`. 404 for a version it has not had |
@@ -88,8 +88,8 @@ and *How your page looks* — four colours, as a gallery has — which the page
 wears; then wear and take off what you own, your published games, and gear
 in the order it is yours: made, bought, to buy. Reached from your face and
 name in the sidebar's foot — which turns the list to the Crew too, your own
-row lit — and from your own crew row. Everybody else's crew
-row opens their **person page** at `/people/<id>` (`public/person.js`),
+card lit — and from your own crew card. Everybody else's crew
+card opens their **person page** at `/people/<id>` (`public/person.js`),
 *‹name›’s page*: their words, in their colours, their avatar, joy and chips,
 the games they have published as links out to the games site, and the gear
 they made and bought (since 2026-10-29; it was a dialog). Every person's message in
@@ -784,15 +784,16 @@ says who it is from first (`preview_from`, worded by `lastSaid`): *You*, a
 person's name, *Bot* for any helper, *Studio* for the studio's own notices —
 so a helper's name is never needed for a game that is not open.
 
-**The arc at the top of Building** (`public/arc-card.js`, `public/arc.js`,
-ideas/doneness.md): how done a game is, apart from whether it is out. A game
+**The arc** (`public/arc-card.js`, `public/arc.js`, ideas/doneness.md) — on
+the Overview, and one line of it at the top of Building: how done a game is,
+apart from whether it is out. A game
 collects **stamps** in the order its type sets: seven for the arcade, eight
 for a visual novel — story where the loop is, reading aloud where tuning is —
 five for a quiz, and a blank game takes the arcade's seven with the question a
 template would have answered in front — whose check, a `SPEC.md`, Game Design
 has usually ticked already. A game still in Game Design has no `Building`, so
-no card.
-The card numbers them from their position — *Step 3* — so no stamp's name
+no line there.
+The steps are numbered from their position — *Step 3* — so no stamp's name
 carries a number of its own. ⚠️ The stamps themselves — their ids,
 their order and every word on them — are `public/arc.js` and are not repeated
 here: they are the wording of a card a kid reads, reworded whenever the words
@@ -859,7 +860,7 @@ and 390; never on a finger.
 
 **Playing together, on the Overview.** *Add multiplayer* is at the foot of a
 game without the multiplayer library (§4), for whoever may change it: the
-library goes in (`POST …/libraries`) and the builder's room opens with the
+library goes in (`POST …/libraries`) and the builder's chat opens with the
 ask to use it in the box — avatars, the lobby, and voice — since the page's
 `<script>` tag and the game's own code are the builder's to write; nothing
 is sent until the person sends it. A game with the library has the
@@ -870,7 +871,12 @@ reader's own time, and who set it up — and the line is a link to the game
 in that playtime's own room (`<play_url>?room=play-<id>`); its `···` has
 *Call it off* for whoever set it or may change the game. The open project
 carries `playtimes`, and `playtimes.changed` keeps every tab's current
-(§9). The reminders are `playtime.soon`: a notification through the same
+(§9) — ⚠️ but whoever set or called one off takes the list from the answer
+itself, and a tab back from a dropped stream reads `playtimes` and `plan`
+again (`catchUp`, §17): left to the event alone, a list still saying *None
+yet* got the playtime set twice. *Set it* takes one press at a time, and a
+playtime an hour gone is dropped from an open tab as it is from a fresh
+look. The reminders are `playtime.soon`: a notification through the same
 service worker as a message's (`notifyPlaytime`, `public/notify.js`), shown
 whenever the bell is on — the studio on screen or not, since it is about
 another place — and pressed, it opens that game's Overview. Through web
@@ -994,7 +1000,8 @@ below it.
 
 **The row under it is the mode row**: one pill per surface the centre can
 show, in the order the type gives (`modesFor` in `public/game-types.js`) —
-the chat, then the type's editors (**Write** for a visual novel), then
+the Overview (above), the chat, then the type's editors (**Write** for a
+visual novel), then
 pictures, sounds, controls, the tree, the versions, the public face and, last,
 **Play**: the game. A chat project has no row; a game in Game Design has no
 Play, having no game yet. **The pill you are on, pressed again, closes the open
@@ -1022,8 +1029,9 @@ to "change it in Controls" while the pill in front of them says Touch. One
 string in `orchestrator.js` ends that when the names stay. Which is showing is the centre's one piece of state
 (`S.mode`), in the address as `?mode=`, remembered per game; a game opens on
 what the address says, else what the browser remembers, else its type's
-first editor, else Chat. **Play** is the eighth, and plainly named — no sense
-was left that meant it — `play` in the code too. Leaving a mode lands the
+first editor, else Chat. **Play** is the last, and plainly named — no sense
+was left that meant it — `play` in the code too, as **Overview**, the first,
+is `overview`. Leaving a mode lands the
 game's *pending commit* (§5).
 
 **The body of the centre pane is the mode's.** Chat is the chat's own row —
@@ -2063,7 +2071,7 @@ is where the level is seen as the game draws it.
 
 | method | path | effect |
 |---|---|---|
-| GET, HEAD | `/` | the catalog: the studio's front door, in its own dark dress — wordmark, halftone, hairline. Published games as cards, names escaped, each wearing its `icon.png` before its name and its `hero.png` behind, when its tree holds them (§6), the hero under a dark wash, and its board's best score in gold; signed in, each card also says how *you* are doing — your *personal best* (gold, a score) and your trophies against what the game's `config/achievements.js` defines (`★ 3 of 7`, not gold: a count is not a score), counting only ids the file still defines. Sign-in and ask-to-join for the signed-out, alias and sign-out for the signed-in. Under each card, *Scores & trophies* links to the game's players page. A game with somebody in a room says how many are *playing now*, and one with a playtime coming says *Playtime* and when — a link into that playtime's own room, the time written in UTC and turned to the reader's own by the page's script (§3, §7). ⚠️ Sent with `frame-ancestors 'none'` and `COOP: same-origin` (§7) |
+| GET, HEAD | `/` | the catalog: the studio's front door, in its own dark dress — wordmark, halftone, hairline. Published games as cards, names escaped, each wearing its `icon.png` before its name and its `hero.png` behind, when its tree holds them (§6), the hero under a dark wash, and its board's best score in gold; signed in, each card also says how *you* are doing — your *personal best* (gold, a score) and your trophies against what the game's `config/achievements.js` defines (`★ 3 of 7`, not gold: a count is not a score), counting only ids the file still defines. Sign-in and ask-to-join for the signed-out, alias and sign-out for the signed-in. Under each card, *Scores & trophies* links to the game's players page. ⚠️ To a signed-in player only (§7), a game with somebody in a room says how many are *playing now*, and one with a playtime coming says *Playtime* and when — a link into that playtime's own room, the time written in UTC and turned to the reader's own by the page's script (§3). ⚠️ Sent with `frame-ancestors 'none'` and `COOP: same-origin` (§7) |
 | GET, HEAD | `/:slug/_players` | the game's **players page** (`catalog.js`): one *personal best* per person, the game's achievements with who holds each — *nobody yet* when nobody does — and under those the board's top 100, the viewer's own rows marked in cyan. Nothing about scores while the game's `scores_on` is off (a moderated board is not public in either direction, as for both `_scores` routes); the trophies stay, because earned is forever. Everybody on it is their alias, board, bests and trophy holders alike; removed accounts are joined out. A plain 404 for anything that is not a game's. Same headers as the catalog: no form here, but one posture for the two studio-authored pages |
 | GET, HEAD | `/:slug/_assets` | what the game has in `assets/`, live from disk: `{files: [{path, size, mime}]}` sorted by path, nothing outside `assets/` and never a path the validator refuses. `no-store`, like the game's own files, because live is the point. A plain 404 for anything that is not a game's. The preamble names it (§8), so a game can find its own pictures and sounds without a hand-kept list |
 | GET | `/_me` | who is signed in, for game code: `{user: {name}}` or `{user: null}`, never an error. ⚠️ `name` is the **alias**: the key every game and the screens library read stayed, its value changed (§3) |
@@ -2078,7 +2086,7 @@ is where the level is seen as the game draws it.
 | GET, HEAD | `/_scores/:slug` | the game's scoreboard, best first: `{scores: [{name, score}, …]}`, 10 unless `?limit=` asks for up to 100 |
 | POST | `/_scores/:slug` | add one entry `{score}` under the signed-in player's alias; 401 with nobody signed in; ten a minute per player; answers 201 `{rank}` — null when it missed the board (§3, §10) |
 | GET | `/_gear/:id?v=` | a piece of gear's PNG at version `v` — the one its wearer sees — for the avatars on the catalog's cards and in a room; everybody's, cached `immutable`, since a version never changes; with no `v`, the newest, `no-cache`. There is no approval |
-| GET (WebSocket) | `/_rooms/:slug?room=&max=` | a seat in one of the game's **rooms** (`server/rooms.js`, §7): taken on the listener's `upgrade`, never a route. 404 unless the game holds the multiplayer library, 403 from any other `Origin`, 400 for a room name outside `[a-z0-9-]`, 24 long; then, as messages, since a page cannot read why an upgrade failed: `{t:'no', why}` and a close — `sign-in` 4401, `full` 4409, `elsewhere` 4410, `busy` 4429 — or `{t:'welcome', you, room, max, host, players, state, voice}`. From the page: `{t:'me', s}` its player's own state, `{t:'set', s}` the room's, `{t:'say', e, d, to?}` something that happened. To it: `join {p}`, `leave {id, host}`, `me {id, s}`, `set {s, by}` — its own back too, in the room's order — `say {e, d, from}`, and `oops {why}` for a change that did not fit. With no `room`, the first open one with a seat; `max` counts only for whoever makes the room |
+| GET (WebSocket) | `/_rooms/:slug?room=&max=` | a seat in one of the game's **rooms** (`server/rooms.js`, §7): taken on the listener's `upgrade`, never a route. 404 unless the game holds the multiplayer library, 403 from any other `Origin`, 400 for a room name outside `[a-z0-9-]`, 24 long; then, as messages, since a page cannot read why an upgrade failed: `{t:'no', why}` and a close — `sign-in` 4401, `full` 4409, `elsewhere` 4410, `busy` 4429 — or `{t:'welcome', you, room, born, max, host, players, state, voice}` — `born` is which making of the room it is, different once the name has been given to a new one. From the page: `{t:'me', s}` its player's own state, `{t:'set', s}` the room's, `{t:'say', e, d, to?}` something that happened. To it: `join {p}`, `leave {id, host}`, `me {id, s}`, `set {s, by}` — its own back too, in the room's order — `say {e, d, from}`, and `oops {why}` for a change that did not fit, or — a second apart at most — while a seat's messages are being dropped as too many. With no `room`, the first open one with a seat; `max` counts only for whoever makes the room |
 | GET | `/_achievements/:slug` | what this game defines and what the signed-in player has: `{achievements: [{id, name, how, icon, got, joy}]}` in the file's order, `got` the ISO time they earned it or null — null throughout when nobody is signed in — and `joy` what it gives whoever earns it |
 | POST | `/_achievements/:slug` | `{id}` → 201 `{new: bool, joy}` when it counts, `joy` what it paid — only the first time, only in a published game, its editors included; 401 with nobody signed in; 404 for an id the file does not define; twenty a minute per player (§3, §10) |
 
@@ -2226,8 +2234,9 @@ without cache-busting.
 `player_sessions` (§3) — never `session`, which still opens nothing here.
 Everything a player token can do, LLM-written game code running in that
 player's browser can do silently with it; that is why the authenticated
-surface is exactly three routes, and why the biggest of them is "post a
-score as yourself" — which is what the game was going to do anyway. The
+surface is a handful of routes and one socket (§7 lists them), and why the
+biggest of them is "post a score as yourself" — which is what the game was
+going to do anyway. The
 game files themselves are served to anybody, signed in or not, exactly as
 before.
 
@@ -2235,8 +2244,10 @@ The catalog, the wrapper, and the scoreboard are not the project's own bytes.
 `_studio.html` is reserved in every project — a working tree containing a
 file of that name has it shadowed and never served.
 
-⚠️ The origin's writes are the scoreboard and the waiting list, each one
-bounded table, never a working tree — so a score commits nothing, restarts
+⚠️ The origin's writes are rows — the scoreboard and the waiting list, here,
+and achievements, saves and a room's gear minute, each in its own place
+(§12 has the list) — every one a bounded table, never a working tree — so a
+score commits nothing, restarts
 no preview, and never enters an agent's context, and a sign-up is a row an
 admin has to turn into anything. Both hold the rules a public write needs:
 every field capped (§10), a 1 KB `application/json`-only body, and their own

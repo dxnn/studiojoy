@@ -83,6 +83,13 @@ deliberately deferred.
   multiplayer library instead of having it added from the Overview
 - remind a player with no studio access of a playtime: they have no
   bell to ring, and the catalog's line is all they get (spec/ §3)
+- give the wardrobe's gear-name field an id: without one a render from
+  somewhere else drops the caret while a name is typed (spec/ §17) — the
+  decoration's had the same and was fixed
+- cap how many playtime reminders one person can set off in a day: a
+  playtime set, left to ring and set again is two notifications to
+  everybody each time, and calling one off deletes the row a count would
+  need (spec/ §3)
 - the point-and-click control scheme: `Input.point()`, an answer about
   coordinate space, and a drawn controller cursor (ideas/control-schemes.md,
   "Deferred, and why")

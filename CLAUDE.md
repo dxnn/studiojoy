@@ -165,7 +165,10 @@ walk into, each paid for once already.
   catches what it throws, or one reset connection ends the studio. ⚠️ A
   seat is limited in bytes as well as messages: everything it sends goes to
   every other seat, and a reader a megabyte behind is dropped, so anything
-  new a room relays has to come out of that budget.
+  new a room relays has to come out of that budget. ⚠️ The library keeps
+  its own budget *under* the room's (24 KB a second against 32, in both
+  files) and holds state back to fit: lower the room's past the library's
+  and state is dropped, which is never said twice.
 - ⚠️ The catalog says who is playing, and when a game is next played, only
   to a signed-in player. It is a public page and the people here are kids:
   nothing on it may say when they are online to somebody signed out.
@@ -235,8 +238,8 @@ walk into, each paid for once already.
   replayed into every fire in a chat (spec/ §8).
 - `Humans only` is enforced where a helper would be *put in*
   (`takesHelpers`, read by `assertBotsAllowed` and by a mention's call-in),
-  not where one would answer: a room that promises nobody is listening keeps
-  that promise at the door. ⚠️ Every other room in a game is a **builder
+  not where one would answer: a chat that promises nobody is listening keeps
+  that promise at the door. ⚠️ Every other chat in a game is a **builder
   room**, refused at the same door: the builder's one seat, no `+`, and the
   builder itself goes nowhere else and cannot be taken out. A person's helper
   lives in a chat project, blind — no tree, no tools, no preamble — so there
@@ -569,7 +572,7 @@ specified:
   names its version — it is cached `immutable` by it.
   The **wardrobe** is the centre pane at `/wardrobe` and your own page —
   alias, words, colours, joy and chips — from your name in the sidebar's foot
-  or your crew row — the Crew is a card a person, their whole avatar over
+  or your crew card — the Crew is a card a person, their whole avatar over
   their name and, under it, their alias; anybody else's opens their **person page** at
   `/people/<id>` (2026-10-29, driven in the MCP browser at 1280 and 390); heads in chat and
   the sidebar; the catalog card shows each game's maker. Driven in the MCP browser end to end
@@ -592,9 +595,9 @@ specified:
   a host, each player's own state, what all share, and the order changes
   landed in; no game code runs on the server, and ⚠️ a restart ends every
   room. The library draws the lobby, glides the other players, draws
-  anybody's avatar, and is a room of one in the preview — ⚠️ and only
-  there: behind a studio, a room it cannot reach is looked for again, never
-  played alone. ⚠️ Its version 1 has reached no game yet, which is the last
+  anybody's avatar, and is a room of one in the preview, or on a page with
+  no studio behind it at all — ⚠️ and nowhere else: behind a studio, a room
+  it cannot reach is looked for again, never played alone. ⚠️ Its version 1 has reached no game yet, which is the last
   moment its calls can change (the compatibility law). Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
   a phone, never behind a proxy, never with more than two. **Playtimes**

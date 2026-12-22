@@ -12,8 +12,9 @@ Tests enforce each of these.
   front of it — a live listing of its `assets/`, the scoreboard and
   achievements, and the pictures of gear (`/_gear/:id`, for the makers'
   avatars on the catalog); its writes are scoreboard, personal-best,
-  achievement, save and waiting-list rows: bounded tables, never a working
-  tree. ⚠️
+  achievement, save and waiting-list rows, and the minute a room's tick
+  adds to a piece of gear (`gear_owned.xp`, §3) — which no request asks
+  for: bounded tables, never a working tree. ⚠️
 - The games origin never says an account's `display_name` — only its
   `alias`, on every board, page and answer about a person — and has no route
   that changes either (§3, §7). ⚠️
@@ -64,7 +65,7 @@ Tests enforce each of these.
   enters history (§3, §8).
 - An image never rides the system prompt. The API refuses one there (§14), so
   the ambient file block names a picture and `look_at` shows it.
-- Every room in a game is the humans' or a builder room, and a builder room
+- Every chat in a game is the humans' or a builder room, and a builder room
   holds the builder and nobody else: one rule, `takesHelpers`, refuses every
   other helper there at the attach route and at a mention alike; no route
   puts the builder in a chat project or takes it out of its room, and nothing

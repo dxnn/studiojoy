@@ -79,7 +79,9 @@ everybody else.
   message 16 KB in at most 32 pieces; a player's own state 4 KB, a room's
   64 KB, a name in either and an event's ≤ 40 chars, a room's name ≤ 24 of
   `[a-z0-9-]`; 80 messages / s / seat with a burst of 120, and 32 KB / s
-  / seat with a burst of 128 KB, the rest dropped and its sender told once;
+  / seat with a burst of 128 KB, the rest dropped and its sender told, a
+  second apart at most — the library keeps itself to 24 KB / s and 96 KB,
+  one value or `send` to 15 KB, and holds state back rather than lose it;
   5 pings / s / socket, past which it is closed; a reader a megabyte behind
   is dropped. In memory, like the lockouts. Voice: at most 8 talking in a
   room (the library's own count). A gear minute: one an account, however

@@ -54,9 +54,10 @@ close both hands: `Content-Security-Policy: frame-ancestors 'none'` (the
 studio frames games, never the catalog, so nothing legitimate breaks) and
 `Cross-Origin-Opener-Policy: same-origin`, which severs the opener handle so
 `window.open('/')` from a game hands back a window it cannot touch. What a
-game *can* still do is drive the three authenticated routes with its
-player's cookie — post a score as them, read their alias at `/_me`,
-log them out — which is the accepted floor: a game already speaks for its
+game *can* still do is drive the authenticated routes with its player's
+cookie — post a score as them, earn them an achievement, write their save,
+sit them in a room (below), read their alias at `/_me`, log them out —
+which is the accepted floor: a game already speaks for its
 player, and the token opens nothing anywhere else. The player cookie is
 `HttpOnly`, `SameSite=Lax`, `Secure` in production, `Max-Age` 90 days, like
 the studio's but expiring (§11).
@@ -134,10 +135,12 @@ sockets in all (past that, `busy`, 4429); a message 16 KB, a player's own
 state 4 KB, a room's 64 KB, a name in either 40 letters — a change that
 would pass one is refused whole and said (`oops`), not cut; 80 messages a
 second with a burst of 120, and 32 KB a second with a burst of 128 KB — a
-whole room's state twice over — past either of which they are dropped,
-and whoever sent them told once each time it starts (`oops`). ⚠️ A dropped
-one may be state, so the library holds itself to 60 and is told when
-something of its own is not coming back. ⚠️ The limit in bytes is what
+whole room's state twice over, counted as bytes on the wire — past either
+of which they are dropped, and whoever sent them told so, a second apart
+at most (`oops`). ⚠️ A dropped one may be state, so the library holds
+itself under both — 60 messages and 24 KB a second, state that does not
+fit waiting on the page (§4) — and is told when something of its own is
+not coming back; the `oops` is for whatever else is talking. ⚠️ The limit in bytes is what
 keeps a room together: every message is passed on to every other seat, and
 a reader a megabyte behind is let go as not reading (`server/ws.js`), so
 counting messages alone, one seat sending the biggest it may as fast as it
@@ -151,7 +154,10 @@ ping every 25 s, and a seat that has not answered by the next is let go;
 an account taken out of the studio is out of its seat within the minute; a
 room nobody is in is kept 60 s — a reload is not the end of a round — and
 then forgotten, or sooner when the game is at its cap and somebody needs
-one. ⚠️ All of it is memory: a restart ends every room, which is every
+one. A room's name outlives it, so every welcome says which making of the
+room this is (`born`, the process's start and a count, shared by no other
+room): asked for again by name, a room made since answers with nothing in
+it, and the library has to know that to set it up again (§4). ⚠️ All of it is memory: a restart ends every room, which is every
 deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
 whatever its link says, a playtime's `play-<id>`.
 
