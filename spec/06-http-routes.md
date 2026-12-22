@@ -794,16 +794,41 @@ in a kid's words, with what makers say about it, the **checks** the studio
 ticks from the
 tree and the row (names, never a file's bytes), and two or three **asks** —
 pressed, the request lands in the composer, unsent, so a kid learns what to
-ask for by asking for it. The stamp is the person's call: *This one's earned*
-moves `projects.stage` (§3) by one, the card's `···` takes one back, and the
-checks are hints, never gates — publishing never waits for a stamp. Editors
-press; everybody sees. The head is the fold (per game in `prefs`), and with
-every stamp earned the card is gone — a done game has nothing left to guide —
-and the last stamp's take-back goes with it, a price accepted on 2026-09-30.
-Building only,
-because the arc is a list of things to ask the builder for, and the preamble
-carries the same stamp so the builder's answers fit it (§8). Nothing about
-stamps on the front page or in the sidebar, yet: doneness is the maker's.
+ask for by asking for it. The stamp is the person's call: *This one's done*
+moves `projects.stage` (§3) by one, the last earned stamp's `···` takes one
+back, and the checks are hints, never gates — publishing never waits for a
+stamp. Editors press; everybody sees. ⚠️ Since 2026-12-21 all of that is on
+the **Overview** (below) — every step, the earned ticked, the one the game is
+on opened — and what is at the top of Building is one line: the dots, *Step
+3: …*, pressed anywhere to open the Overview. An ask pressed there goes to
+Building with the request in the box. (It was a card that folded, in Building
+alone.) With every stamp earned the line is gone — a done game has nothing
+left to guide. The preamble carries the same stamp so the builder's answers
+fit it (§8). Nothing about stamps on the front page or in the sidebar, yet:
+doneness is the maker's.
+
+**The Overview** (`public/overview.js`, since 2026-12-21): a game's first
+pill, `?mode=overview`, one page that is the map of the rest — asked for
+because too much was behind the `···`, the publish button most of all.
+Nothing on it is only there. In order: two cards, each a state, a line and
+the button that changes it — *Published* / *Not published* / *Archived* with
+Publish or Unpublish, and *Open to the studio* / *Editors only* with the
+editors and Editors; a row with ▶ Play, *Open it in its own tab*, Rename,
+Fork and Archive; **Building it**, the arc above with the plan the game is in
+the middle of as a row over it (*2 of 5 pieces done — paused*), which opens
+its chat; **Chats**, a row a chat — its name, who said the last thing and
+what, the mark if it is waiting for you — with Add chat; and **What is in
+it**, the first twelve pictures as thumbnails, each opening in See, over
+links to See, Hear, Files and Recall with their counts. ⚠️ Every choice is
+an item of `gameChoices` (`public/chat.js`), the list the game's `···` is
+made from, so what somebody may not press is decided once and left out of
+both — nothing is greyed. The open project carries what it needs: each of
+`chats` its `preview` and `preview_from`, and `plan`, the newest plan that is
+a draft, queued, running or paused (`planGlance`, `server/plans.js`), which a
+`plan.update` keeps current. A new game does not open on it: the address,
+then what this browser remembers, then the type's first editor, then the
+chat, as before. Driven in the MCP browser at 1280 and 390; never on a
+finger.
 
 **Typing an `@` in the composer opens the menu of everybody it could reach**
 — the people, then the helpers, in the order the Crew tab lists them, each

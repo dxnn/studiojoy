@@ -725,7 +725,10 @@ async function unarchiveProject() {
 // name before that. The rule that put them here is not the one that made the
 // drawer — three buttons never needed hiding — but that every thing in the
 // studio has one ···, and the game is a thing.
-function renderMore(p) {
+//
+// The same list is the Overview's row of choices (overview.js), each by its
+// `kind` — one list, so what may be pressed is decided once.
+export function gameChoices(p) {
   const yours = Boolean(p.mine);
   // A game has all of these; a gallery has editors and archiving, which are
   // a project's, and none of what is about a game being played.
@@ -733,9 +736,9 @@ function renderMore(p) {
   const owned = rooms || p.kind === 'gallery';
   const what = rooms ? 'game' : 'gallery';
   const item = (text, kind, { danger = false, title = null } = {}) => ({
-    text, title, danger, onPick: () => { S.dialog = { kind }; render(); },
+    text, title, danger, kind, onPick: () => { S.dialog = { kind }; render(); },
   });
-  return more('game', [
+  return [
     !frozen() && item('Rename…', 'rename'),
     rooms && !p.archived && item('Fork…', 'fork', {
       title: 'Start a new game from a copy of this one',
@@ -754,10 +757,12 @@ function renderMore(p) {
     }),
     p.originator && p.archived && {
       text: 'Unarchive', title: 'Bring this game back — everybody can change it again',
-      danger: false, onPick: unarchiveProject,
+      danger: false, kind: 'unarchive', onPick: unarchiveProject,
     },
-  ], { label: 'More about this game', small: false });
+  ].filter(Boolean);
 }
+
+const renderMore = (p) => more('game', gameChoices(p), { label: 'More about this game', small: false });
 
 // The row of modes over the centre (spec.md §6, public/game-types.js): one
 // pill per surface the centre can show, the chat first. A chat project is one
@@ -837,7 +842,10 @@ function renderViewChanger(p) {
   if (modes.length < 2) return null;
   const at = Math.max(0, modes.findIndex((m) => m.id === S.mode));
   const waiting = S.mode !== 'chat' && marked(p) ? readMark(p) : null;
-  const leftward = at <= modes.length - at;
+  // How far back to Speak against how far on, round the row either way.
+  const speak = modes.findIndex((m) => m.id === 'chat');
+  const back = (at - speak + modes.length) % modes.length;
+  const leftward = back <= modes.length - back;
   // ⚠️ Returned, not fired, as the pills' is (see syncUrl).
   const go = (id) => { S.narrowPane = 'chat'; return openMode(id); };
   const step = (by, arrow) => {

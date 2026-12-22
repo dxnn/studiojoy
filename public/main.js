@@ -48,6 +48,7 @@ import { renderPlayerControls, renderRobotNote, settlePlayer } from './preview-p
 import { renderWardrobe, openWardrobe, closeWardrobe } from './wardrobe.js';
 import { renderPerson, openPerson, closePerson } from './person.js';
 import { renderDecorations, openDecorations, closeDecorations } from './decorations.js';
+import { renderOverview } from './overview.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
 import { connectStream, liveMapFor, pendingMapFor } from './stream.js';
@@ -1354,6 +1355,7 @@ function renderPlayMode() {
 export function renderModeBody() {
   const editor = editorShowing();
   if (editor) return editor.render();
+  if (S.mode === 'overview') return renderOverview();
   if (S.mode === 'play') return renderPlayMode();
   if (S.mode === 'pics') return renderPicsMode();
   if (S.mode === 'hear') return renderHearMode();

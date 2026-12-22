@@ -18,10 +18,11 @@ const labelsOf = (project) => modesFor(project).map((m) => m.label);
 // …with Files, Share and Play plainly named: Files was Taste and Share was
 // Smell until 2026-10-29, and Play is the game itself, which was the rail
 // beside every other mode until 2026-10-05 (spec/ §6).
-test('the pills are the senses and three plain words, in the row order the code has always had', () => {
+// …and the Overview first, the map of the rest, since 2026-12-21.
+test('the pills are the Overview, the senses and three plain words, in the row order the code has always had', () => {
   assert.deepEqual(
     labelsOf(game()),
-    ['Speak', 'See', 'Hear', 'Touch', 'Files', 'Recall', 'Share', 'Play'],
+    ['Overview', 'Speak', 'See', 'Hear', 'Touch', 'Files', 'Recall', 'Share', 'Play'],
   );
 });
 
@@ -36,30 +37,30 @@ test('⚠️ the ids are the code\'s own words, whatever the pills say', () => {
   // label moving must never move one. See spec/ §6.
   assert.deepEqual(
     idsOf(game()),
-    ['chat', 'pics', 'hear', 'controls', 'code', 'versions', 'share', 'play'],
+    ['overview', 'chat', 'pics', 'hear', 'controls', 'code', 'versions', 'share', 'play'],
   );
 });
 
 test('a type\'s editors sit after the chat, keeping their plain names', () => {
-  assert.deepEqual(labelsOf(game('visual-novel')).slice(0, 2), ['Speak', 'Write']);
-  assert.deepEqual(labelsOf(game('quiz')).slice(0, 2), ['Speak', 'Questions']);
-  assert.deepEqual(labelsOf(game('adventure')).slice(0, 2), ['Speak', 'Scenes']);
-  assert.deepEqual(labelsOf(game('racing')).slice(0, 2), ['Speak', 'Track']);
-  assert.deepEqual(idsOf(game('visual-novel')).slice(0, 2), ['chat', 'story']);
-  assert.deepEqual(idsOf(game('adventure')).slice(0, 2), ['chat', 'adventure']);
-  assert.deepEqual(idsOf(game('racing')).slice(0, 2), ['chat', 'track']);
-  assert.deepEqual(labelsOf(game('knockdown')).slice(0, 2), ['Speak', 'World']);
-  assert.deepEqual(idsOf(game('knockdown')).slice(0, 2), ['chat', 'world']);
-  assert.deepEqual(labelsOf(game('rollball')).slice(0, 2), ['Speak', 'Level']);
-  assert.deepEqual(idsOf(game('rollball')).slice(0, 2), ['chat', 'level']);
+  assert.deepEqual(labelsOf(game('visual-novel')).slice(1, 3), ['Speak', 'Write']);
+  assert.deepEqual(labelsOf(game('quiz')).slice(1, 3), ['Speak', 'Questions']);
+  assert.deepEqual(labelsOf(game('adventure')).slice(1, 3), ['Speak', 'Scenes']);
+  assert.deepEqual(labelsOf(game('racing')).slice(1, 3), ['Speak', 'Track']);
+  assert.deepEqual(idsOf(game('visual-novel')).slice(1, 3), ['chat', 'story']);
+  assert.deepEqual(idsOf(game('adventure')).slice(1, 3), ['chat', 'adventure']);
+  assert.deepEqual(idsOf(game('racing')).slice(1, 3), ['chat', 'track']);
+  assert.deepEqual(labelsOf(game('knockdown')).slice(1, 3), ['Speak', 'World']);
+  assert.deepEqual(idsOf(game('knockdown')).slice(1, 3), ['chat', 'world']);
+  assert.deepEqual(labelsOf(game('rollball')).slice(1, 3), ['Speak', 'Level']);
+  assert.deepEqual(idsOf(game('rollball')).slice(1, 3), ['chat', 'level']);
   assert.equal(editorsFor(null).length, 0, 'a free-form game brings none');
 });
 
 // A game born in Game Design opens on the cards, and has no Controls: how it
 // is held is one of them, and Make it writes the file.
 test('a game in Game Design has the cards and no Controls', () => {
-  assert.deepEqual(idsOf(game('design')), ['chat', 'design', 'pics', 'hear', 'code', 'versions', 'share']);
-  assert.deepEqual(labelsOf(game('design')).slice(0, 2), ['Speak', 'Game Design']);
+  assert.deepEqual(idsOf(game('design')), ['overview', 'chat', 'design', 'pics', 'hear', 'code', 'versions', 'share']);
+  assert.deepEqual(labelsOf(game('design')).slice(1, 3), ['Speak', 'Game Design']);
   assert.equal(editorsFor('design')[0].id, 'design', 'so it is what a new game opens on');
 });
 

@@ -157,6 +157,24 @@ export const planPublic = (db, plan) => (plan ? {
   })),
 } : null);
 
+// The plan a game is in the middle of — waiting to be built, building or
+// paused, newest first — as the Overview shows it: where it is and how far
+// it has got. Null when every plan is done or dropped. The same shape a
+// `plan.update` can be read as (public/stream.js), which keeps it current.
+export function planGlance(db, projectId) {
+  const plan = parse(db.prepare(
+    `SELECT * FROM plans WHERE project_id = ? AND status IN ('draft', 'queued', 'running', 'paused')
+      ORDER BY message_id DESC LIMIT 1`,
+  ).get(projectId));
+  return plan ? {
+    chat_id: plan.chat_id,
+    message_id: plan.message_id,
+    status: plan.status,
+    summary: plan.summary,
+    pieces: plan.pieces.map((p) => ({ title: p.title, status: p.status })),
+  } : null;
+}
+
 // The card moving along: the checklist to every tab, and the card's own body
 // rewritten from the same shape — it is what the thread shows for the plan
 // and what history replays, so it carries the plan's words, each piece's

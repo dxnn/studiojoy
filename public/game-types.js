@@ -199,6 +199,10 @@ export const editorsFor = (type) => GAME_TYPES[type]?.editors ?? [];
 // ⚠️ `what` is doing more work than a tooltip usually does: Recall says
 // nothing about what is behind it, and the senses little more, so the words under the pointer
 // are the whole of the explanation. Keep them saying what the surface holds.
+// Plainly named, like Play: it is the map of the rest (overview.js).
+const OVERVIEW_MODE = {
+  id: 'overview', label: 'Overview', what: 'The whole game on one page — where it has got to, and its big choices',
+};
 const CHAT_MODE = { id: 'chat', label: 'Speak', what: 'Talk with the people and helpers in this game' };
 const PICS_MODE = { id: 'pics', label: 'See', what: 'Every picture in the game, by what it is' };
 const HEAR_MODE = { id: 'hear', label: 'Hear', what: 'The sounds and the music' };
@@ -229,7 +233,8 @@ const GALLERY_CHAT_MODE = { ...CHAT_MODE, what: 'Talk with the people making thi
 const GALLERY_SHARE_MODE = { ...SHARE_MODE, what: 'A secret link anybody can open, without signing in' };
 
 // The row of modes over a project's centre pane. A chat project is one room
-// and has only the chat; a game has the chat, its type's editors, then Pics,
+// and has only the chat; a game has its Overview (since 2026-12-21), the
+// chat, its type's editors, then Pics,
 // Hear, Controls, Code, Versions, Share and, last, Play — the game itself,
 // which was the rail beside all of them until 2026-10-05. Controls sits after
 // the two that are about what a game is made of and before the tree, because
@@ -239,7 +244,7 @@ const GALLERY_SHARE_MODE = { ...SHARE_MODE, what: 'A secret link anybody can ope
 export const modesFor = (project) => (!project || project.kind === 'chat'
   ? [CHAT_MODE]
   : project.kind === 'gallery' ? [GALLERY_MODE, GALLERY_CHAT_MODE, GALLERY_SHARE_MODE] : [
-    CHAT_MODE, ...editorsFor(project.type),
+    OVERVIEW_MODE, CHAT_MODE, ...editorsFor(project.type),
     PICS_MODE, HEAR_MODE, project.type === 'design' ? null : CONTROLS_MODE,
     CODE_MODE, VERSIONS_MODE, SHARE_MODE, project.type === 'design' ? null : PLAY_MODE,
   ].filter(Boolean));

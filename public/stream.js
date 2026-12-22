@@ -262,6 +262,9 @@ export function applyMessage(data) {
       kind: data.kind, user_id: data.user_id, user_name: data.user_name, agent_id: data.agent_id,
     };
   }
+  // And the open game's own row for that chat, which the Overview lists.
+  const room = mine(data) ? S.chats.find((c) => c.id === data.chat_id) : null;
+  if (room && row) Object.assign(room, { preview: row.preview, preview_from: row.preview_from });
   // A piece's row lands behind its plan card (spec.md §8): the card's own
   // update carries what the thread shows of it, so this adds nothing to the
   // thread and marks nothing unread — the card did that when it arrived. It is
@@ -437,6 +440,16 @@ function onEvent(name, data) {
       // The checklist on a plan card moving along (spec.md §8). The card is an
       // ordinary message in the rendered tree, so a render is the repaint; a
       // card in a chat that is not on screen gets its state when that loads.
+      // The Overview says how far the game's plan has got, whichever chat it
+      // is in: the newest one still going, or none.
+      if (mine(data) && S.project && data.message_id >= (S.project.plan?.message_id ?? 0)) {
+        const going = ['draft', 'queued', 'running', 'paused'].includes(data.plan.status);
+        S.project.plan = going ? {
+          chat_id: data.chat_id, message_id: data.message_id, status: data.plan.status,
+          summary: data.plan.summary, pieces: data.plan.pieces.map((p) => ({ title: p.title, status: p.status })),
+        } : null;
+        if (S.mode === 'overview') render();
+      }
       if (!here(data)) return;
       const msg = S.project?.messages.find((m) => m.id === data.message_id);
       if (!msg) return;

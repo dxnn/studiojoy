@@ -440,7 +440,14 @@ specified:
   type's order, each a game-making principle in a kid's words with checks the
   studio ticks from names and asks that land in the composer; the person
   presses to earn one (`projects.stage`, one at a time), the checks never
-  gate, and the builder is told the stamp in one preamble line.
+  gate, and the builder is told the stamp in one preamble line. Every step
+  is on the Overview; Building has one line of it, which opens that.
+- **The Overview** (`public/overview.js`, spec/ §6, built 2026-12-21): a
+  game's first pill, the map of the rest — published or not and who may
+  change it, each with its button; Play, Rename, Fork, Archive; the arc and
+  the plan in progress; every chat's last line; pictures as thumbnails. Its
+  choices are `gameChoices`, the `···`'s own list. Not what a new game opens
+  on. Driven in the MCP browser at 1280 and 390; never on a finger.
 - **Notifications** (`public/notify.js`, §6, ideas/notifications.md): a
   message landing in a room you are not reading, while the studio is not the
   thing on screen. The same decision as the unread mark, made once in

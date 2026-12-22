@@ -1,22 +1,22 @@
-// The arc at the top of Building (spec.md §6, ideas/doneness.md): the stamps
-// this game holds, the next one to earn — its principle, what makers say, the
-// checks the studio ticks from the tree, and the things to ask the builder for
-// — and the one button that earns it. The stamp is the person's call; the
-// checks are hints, never gates. Folds to its row of dots per game (prefs), so
-// a room being used for talking is not crowded by it.
+// The arc, in its two places (spec.md §6, ideas/doneness.md). On the Overview
+// it is every step of the game's type, in order: the stamps it holds ticked,
+// the next one open — its principle, what makers say, the checks the studio
+// ticks from the tree, the things to ask the builder for and the one button
+// that earns it — and the ones after it named. At the top of Building it is
+// one line, the dots and the step the game is on, which opens the Overview:
+// a room being used for talking is not crowded by it (2026-12-21; it was a
+// card that folded, there, and nowhere else). The stamp is the person's call;
+// the checks are hints, never gates.
 //
 // In the studio's own voice: cyan for an earned stamp and never gold, because
 // a stamp is not a number.
 
 import { h } from './dom.js';
 import {
-  S, api, say, render, prefs, frozen, more, isChat, problem,
+  S, api, say, render, frozen, more, isChat, problem, openMode,
 } from './main.js';
 import { arcFor, checks } from './arc.js';
-import { askBuilder } from './chats.js';
-
-const key = () => `arc-${S.slug}`;
-const folded = () => prefs.get(key(), 'open') === 'closed';
+import { askBuilder, openChat } from './chats.js';
 
 async function setStage(stage) {
   const res = await api('POST', `/api/projects/${S.slug}/stage`, { stage });
@@ -25,71 +25,91 @@ async function setStage(stage) {
   render();
 }
 
+const stageOf = (p, arc) => Math.min(p.stage ?? 0, arc.length);
+
+// The one line at the top of the builder's room. Pressed anywhere, it goes
+// to the Overview. ⚠️ Returned: it opens a place (spec/ §17).
 export function renderArcCard(p) {
   // Games only, and only in the builder's room: the arc is a list of things to
   // ask for, and Building is where asking happens.
   if (isChat() || !S.chat?.builder) return null;
   const arc = arcFor(p.type);
-  const stage = Math.min(p.stage ?? 0, arc.length);
+  const stage = stageOf(p, arc);
   const next = arc[stage] ?? null;
-  // A done game has nothing left to guide, so the card goes — and the last
-  // stamp's take-back with it, which is the price, and accepted.
+  // A done game has nothing left to guide, so the line goes.
   if (!next) return null;
-  const editor = !frozen();
-  const shut = folded();
-
-  const dots = h('div', { class: 'arc-dots', 'aria-label': `${stage} of ${arc.length} stamps` },
+  return h('div', { class: 'arc' }, h('button', {
+    class: 'arc-head',
+    title: 'Every step, and what this one asks for — on the Overview',
+    onclick: () => openMode('overview'),
+  },
+  h('div', { class: 'arc-dots', 'aria-label': `${stage} of ${arc.length} stamps` },
     arc.map((s, i) => h('span', {
       class: `arc-dot${i < stage ? ' earned' : ''}`, title: s.name, text: i < stage ? '●' : '○',
-    })));
-  // The head is the fold: the same control, its caret flipped, as the sidebar's
-  // groups.
-  const head = h('button', {
-    class: `arc-head${shut ? '' : ' open'}`,
-    'aria-expanded': shut ? 'false' : 'true',
-    title: shut ? 'Show the arc' : 'Fold the arc away',
-    onclick: () => { prefs.set(key(), shut ? 'open' : 'closed'); render(); },
-  },
-  dots,
+    }))),
   // "Step 3: It loops!" — the number is this stamp's place in the arc, written
   // here rather than typed into its name (public/arc.js), so the words are
   // free to change and a stamp can move. `data-stamp` is the same identity in
   // a form a test can hold, since the words are not one.
   h('span', { class: 'arc-next', 'data-stamp': next.id, text: `Step ${stage + 1}: ${next.name}` }),
-  h('span', { class: 'caret', text: shut ? '▾' : '▴' }));
-  // One way backwards, for a press by mistake; absent for anybody who may not
-  // press it, and with nothing to take back.
-  const menu = editor && stage > 0
-    ? more(`arc:${S.slug}`, [
-      { text: 'Take the last stamp back', title: `Un-earn “${arc[stage - 1].name}”`, onPick: () => setStage(stage - 1) },
-    ], { label: 'More about the arc' })
-    : null;
-
-  let body = null;
-  if (!shut) {
-    const ticks = checks(next, { files: S.files ?? [], project: p });
-    body = h('div', { class: 'arc-body' },
-      h('div', { class: 'arc-principle', text: next.principle }),
-      h('div', { class: 'arc-makers muted', text: next.makers }),
-      ticks.length
-        ? h('ul', { class: 'arc-checks' }, ticks.map((t) => h('li', { class: t.ok ? 'ok' : null },
-          h('span', { class: 'arc-tick', text: t.ok ? '✓' : '○' }), t.text)))
-        : h('div', { class: 'arc-checks muted', text: 'Nothing to tick here — this one is yours to judge.' }),
-      editor ? h('div', { class: 'arc-actions' },
-        h('span', { class: 'muted', text: 'Ask the builder:' }),
-        next.asks.map((a) => h('button', {
-          class: 'tiny', text: a.label, title: 'Puts the request in the box below — change it, or send it as it is',
-          onclick: () => askBuilder(a.text),
-        })),
-        h('div', { class: 'spacer' }),
-        // The studio's ordinary button size, not `tiny`: this is the one
-        // button on the card a kid presses on a phone, and a thumb wants 32px
-        // (test/ui/arc-card.ui.js). The asks beside it stay small — a row of
-        // them at full size would push the earn button off the line.
-        h('button', {
-          class: 'filled', text: 'This one’s done ✓', title: `Give the game its “${next.name}” stamp`,
-          onclick: () => setStage(stage + 1),
-        })) : null);
-  }
-  return h('div', { class: 'arc' }, h('div', { class: 'arc-bar' }, head, menu), body);
+  h('span', { class: 'caret', text: '›' })));
 }
+
+// An ask goes to the builder's room with the request waiting in the box —
+// the kid can change it or send it as it stands.
+async function ask(text) {
+  S.narrowPane = 'chat';
+  await openChat(S.chats.find((c) => c.builder)?.id);
+  askBuilder(text);
+}
+
+// The step the game is on, opened.
+function stepBody(next, p, stage) {
+  const editor = !frozen();
+  const ticks = checks(next, { files: S.files ?? [], project: p });
+  const asks = S.chats.some((c) => c.builder) ? next.asks : [];
+  return h('div', { class: 'arc-body' },
+    h('div', { class: 'arc-principle', text: next.principle }),
+    h('div', { class: 'arc-makers muted', text: next.makers }),
+    ticks.length
+      ? h('ul', { class: 'arc-checks' }, ticks.map((t) => h('li', { class: t.ok ? 'ok' : null },
+        h('span', { class: 'arc-tick', text: t.ok ? '✓' : '○' }), t.text)))
+      : h('div', { class: 'arc-checks muted', text: 'Nothing to tick here — this one is yours to judge.' }),
+    editor ? h('div', { class: 'arc-actions' },
+      asks.length ? h('span', { class: 'muted', text: 'Ask the builder:' }) : null,
+      asks.map((a) => h('button', {
+        class: 'tiny', text: a.label, title: 'Goes to Building with the request in the box — change it, or send it as it is',
+        onclick: () => ask(a.text),
+      })),
+      h('div', { class: 'spacer' }),
+      // The studio's ordinary button size, not `tiny`: this is the one
+      // button here a kid presses on a phone, and a thumb wants 32px.
+      h('button', {
+        class: 'filled', text: 'This one’s done ✓', title: `Give the game its “${next.name}” stamp`,
+        onclick: () => setStage(stage + 1),
+      })) : null);
+}
+
+// Every step, for the Overview. One way backwards, for a press by mistake:
+// the last stamp earned has it in its ···, absent for anybody who may not
+// press it.
+export function renderArcSteps(p) {
+  const arc = arcFor(p.type);
+  const stage = stageOf(p, arc);
+  return h('ol', { class: 'arc-steps' }, arc.map((s, i) => h('li', {
+    class: `arc-step${i < stage ? ' earned' : i === stage ? ' next' : ''}`,
+  },
+  h('div', { class: 'arc-step-head' },
+    h('span', { class: 'arc-tick', text: i < stage ? '✓' : `${i + 1}` }),
+    h('span', { class: 'arc-next', 'data-stamp': s.id, text: s.name }),
+    i === stage - 1 && !frozen() ? more(`arc:${S.slug}`, [
+      { text: 'Take this stamp back', title: `Un-earn “${s.name}”`, onPick: () => setStage(stage - 1) },
+    ], { label: 'More about this stamp' }) : null),
+  i === stage ? stepBody(s, p, stage) : null)));
+}
+
+// How many of its stamps a game holds, as the Overview's heading says it.
+export const arcCount = (p) => {
+  const arc = arcFor(p.type);
+  return { held: stageOf(p, arc), of: arc.length };
+};

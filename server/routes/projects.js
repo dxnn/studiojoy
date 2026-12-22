@@ -33,6 +33,7 @@ import { unseenInProject, unseenInChat } from '../mentions.js';
 import { projectHasUnread, chatHasUnread } from '../reads.js';
 import { arcFor } from '../../public/arc.js';
 import { settleJoy } from '../joy.js';
+import { planGlance } from '../plans.js';
 
 const MAX_PROJECT_NAME = 200;
 const RECENT_MESSAGES = 100;
@@ -51,17 +52,34 @@ function typeOf(ctx, row) {
   return row.type ?? null;
 }
 
-function projectPublic(ctx, row, user = null) {
-  const db = ctx.db;
-  // The person's name without minding `deleted`, as messagePublic does: what
-  // somebody said is still theirs after they have left.
+// The last thing said in a project, or — `chat_id` — in one of its chats, as
+// the sidebar's row and the Overview's say it: the first 80 characters, and
+// who they are from, as a message says it. The person's name without minding
+// `deleted`, as messagePublic does: what somebody said is still theirs after
+// they have left.
+function lastSaid(db, column, id) {
   const last = db
     .prepare(
       `SELECT m.body, m.created_at, m.kind, m.user_id, m.agent_id, u.display_name AS user_name
          FROM messages m LEFT JOIN users u ON u.id = m.user_id
-        WHERE m.project_id = ? ORDER BY m.id DESC LIMIT 1`,
+        WHERE m.${column} = ? ORDER BY m.id DESC LIMIT 1`,
     )
-    .get(row.id);
+    .get(id);
+  return {
+    at: last?.created_at ?? null,
+    preview: last ? last.body.slice(0, 80) : '',
+    preview_from: last
+      ? {
+        kind: last.kind ?? null, user_id: last.user_id ?? null,
+        user_name: last.user_name ?? null, agent_id: last.agent_id ?? null,
+      }
+      : null,
+  };
+}
+
+function projectPublic(ctx, row, user = null) {
+  const db = ctx.db;
+  const { at, ...last } = lastSaid(db, 'project_id', row.id);
   return {
     slug: row.slug,
     name: row.name,
@@ -97,16 +115,10 @@ function projectPublic(ctx, row, user = null) {
     updated_at: row.updated_at,
     // How many stamps it holds on its arc (§6, public/arc.js).
     stage: row.stage ?? 0,
-    last_message_at: last?.created_at ?? row.created_at,
-    preview: last ? last.body.slice(0, 80) : '',
-    // Who said it, as a message says it: the sidebar names them before the
+    last_message_at: at ?? row.created_at,
+    // What was said last and who said it: the sidebar names them before the
     // words, and the stream keeps this current (public/stream.js).
-    preview_from: last
-      ? {
-        kind: last.kind ?? null, user_id: last.user_id ?? null,
-        user_name: last.user_name ?? null, agent_id: last.agent_id ?? null,
-      }
-      : null,
+    ...last,
     // How many messages in this project have called *you* by name and not
     // been read. Yours alone — every list in the sidebar is drawn for one
     // person, so this is never somebody else's mark.
@@ -310,12 +322,20 @@ export function projectRoutes(r) {
       ...projectPublic(ctx, project, user),
       // Per chat as well as per project: the mark on the game says somebody
       // called you, and the mark on the pill says where.
-      chats: listChats(ctx.db, project.id).map((c) => ({
-        ...chatPublic(c),
-        mentions: unseenInChat(ctx.db, user.id, c.id),
-        unread: chatHasUnread(ctx.db, user.id, c.id),
-      })),
+      // And what was said last in each, for the Overview's row of it.
+      chats: listChats(ctx.db, project.id).map((c) => {
+        const { at, ...last } = lastSaid(ctx.db, 'chat_id', c.id);
+        return {
+          ...chatPublic(c),
+          mentions: unseenInChat(ctx.db, user.id, c.id),
+          unread: chatHasUnread(ctx.db, user.id, c.id),
+          ...last,
+        };
+      }),
       chat: chatPublic(chat),
+      // The plan the game is in the middle of, whichever chat it is in, or
+      // null (the Overview's Building; a `plan.update` keeps it current).
+      plan: planGlance(ctx.db, project.id),
       // No games origin means the request carried no usable hostname to build
       // one from, which is a null play url rather than a URL around a guess.
       play_url: treeless || !ctx.gamesUrl ? null : `${ctx.gamesUrl}/${project.slug}/`,

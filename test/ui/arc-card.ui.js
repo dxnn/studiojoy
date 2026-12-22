@@ -16,7 +16,9 @@ import { arcFor } from '../../public/arc.js';
 const BLANK = arcFor(null);
 const stampAt = (i) => BLANK[i];
 
-test('the arc shows in Building, folds on its head, and a press earns a stamp', async (t) => {
+// ⚠️ Rewritten 2026-12-21, when the card became one line that opens the
+// Overview, and not run since: an agent cannot run these (CLAUDE.md).
+test('the arc is one line in Building, every step on the Overview, and a press earns a stamp', async (t) => {
   const { app, browser } = await openStudio(t);
   await signIn(app);
   const made = await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank' } });
@@ -25,35 +27,38 @@ test('the arc shows in Building, folds on its head, and a press earns a stamp', 
   await page.locator('.arc').waitFor();
 
   // A blank game: a dot per stamp, none earned, the first one up next — and
-  // the step number written by the card, since no name carries one.
-  const next = page.locator('.arc-next');
+  // the step number written by the line, since no name carries one.
+  const line = page.locator('.arc .arc-next');
   assert.equal(await page.locator('.arc-dot').count(), BLANK.length);
   assert.equal(await page.locator('.arc-dot.earned').count(), 0);
+  assert.equal(await line.getAttribute('data-stamp'), stampAt(0).id);
+  assert.equal(await line.textContent(), `Step 1: ${stampAt(0).name}`);
+  assert.equal(await page.locator('.arc-body').count(), 0, 'nothing to unfold in the room');
+
+  // The line opens the Overview: every step, the one the game is on opened.
+  await page.locator('.arc-head').click();
+  await page.locator('.arc-steps').waitFor();
+  assert.equal(await page.locator('.arc-step').count(), BLANK.length);
+  const next = page.locator('.arc-step.next .arc-next');
   assert.equal(await next.getAttribute('data-stamp'), stampAt(0).id);
-  assert.equal(await next.textContent(), `Step 1: ${stampAt(0).name}`);
 
   // The button is a thumb's size.
   const earn = page.getByRole('button', { name: /This one’s done/ });
   const box = await earn.boundingBox();
   assert.ok(box.height >= 32, `the earn button is ${box.height}px tall`);
   await earn.click();
-  await page.locator('.arc-dot.earned').first().waitFor();
-  assert.equal(await page.locator('.arc-dot.earned').count(), 1);
+  await page.locator('.arc-step.earned').first().waitFor();
+  assert.equal(await page.locator('.arc-step.earned').count(), 1);
   assert.equal(await next.getAttribute('data-stamp'), stampAt(1).id);
-  assert.equal(await next.textContent(), `Step 2: ${stampAt(1).name}`);
   assert.equal(app.db.prepare("SELECT stage FROM projects WHERE slug = 'tank'").get().stage, 1);
 
-  // An ask lands in the composer, unsent and word for word.
+  // An ask goes to Building with the request in the box, unsent and word for word.
   const [ask] = stampAt(1).asks;
   await page.getByRole('button', { name: ask.label }).click();
+  await page.locator('textarea').waitFor();
   assert.equal(await page.locator('textarea').inputValue(), ask.text);
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM messages WHERE user_id IS NOT NULL').get().n, 0);
-
-  // The head folds the card to its row and back.
-  await page.locator('.arc-head').click();
-  assert.equal(await page.locator('.arc-body').count(), 0);
-  await page.locator('.arc-head').click();
-  assert.equal(await page.locator('.arc-body').count(), 1);
+  assert.equal(await line.textContent(), `Step 2: ${stampAt(1).name}`);
 });
 
 test('a game with every stamp earned has no card at all', async (t) => {

@@ -98,7 +98,9 @@ test('a chat project has the bar and no view changer: there is nothing to step t
 test('a call in Speak rides the arrow that reaches Speak sooner, and only one', () => {
   const modes = modesFor(GAME);
   const marks = (tree) => steps(tree).map((s) => withClass(s, 'called').length);
-  assert.deepEqual(marks(head({ mode: modes[1].id, mentions: 2 })), [1, 0], 'one step back');
-  assert.deepEqual(marks(head({ mode: modes.at(-1).id, mentions: 2 })), [0, 1], 'one step on');
+  const speak = modes.findIndex((m) => m.id === 'chat');
+  assert.deepEqual(marks(head({ mode: modes[speak + 1].id, mentions: 2 })), [1, 0], 'one step back');
+  assert.deepEqual(marks(head({ mode: modes[speak - 1].id, mentions: 2 })), [0, 1], 'one step on, from the Overview');
+  assert.deepEqual(marks(head({ mode: modes.at(-1).id, mentions: 2 })), [0, 1], 'round the end is sooner');
   assert.deepEqual(marks(head({ mode: 'chat', mentions: 2 })), [0, 0], 'none while Speak is up');
 });
