@@ -27,6 +27,8 @@ test('a tab back from a drop reads the room on screen and the sidebar again', as
         messages: [{ id: 1, body: 'before' }, { id: 2, body: 'said while you were away' }],
         agents: [{ agent_id: 3, responding: false }, { agent_id: 4, responding: true }],
         chats: [{ id: 7, unread: true, mentions: 0 }],
+        playtimes: [{ id: 3, at: '2026-12-24T10:00:00.000Z', room: 'play-3' }],
+        plan: null,
       });
     }
     return json({});
@@ -34,7 +36,9 @@ test('a tab back from a drop reads the room on screen and the sidebar again', as
 
   Object.assign(S, {
     slug: 'frog', mode: 'chat', chat: { id: 7 }, chats: [{ id: 7 }],
-    project: { kind: 'chat', messages: [{ id: 1, body: 'before' }], agents: [] },
+    project: {
+      kind: 'chat', messages: [{ id: 1, body: 'before' }], agents: [], playtimes: [], plan: { status: 'running', pieces: [] },
+    },
   });
   const live = liveMapFor('frog', 7);
   live.set(3, { reply: 'half a reply', error: false });
@@ -47,4 +51,8 @@ test('a tab back from a drop reads the room on screen and the sidebar again', as
   assert.deepEqual(S.project.messages.map((m) => m.id), [1, 2]);
   assert.deepEqual([...live.keys()], [4, 5], 'a finished fire\'s row goes; a running one and a wall stay');
   assert.equal(S.chats[0].unread, false, 'the room on screen is read');
+  // What the Overview shows and only events kept current: a playtime set in
+  // the gap, which its own reminder then brings somebody here to find.
+  assert.deepEqual(S.project.playtimes.map((p) => p.id), [3]);
+  assert.equal(S.project.plan, null, 'and a plan that finished meanwhile');
 });

@@ -85,6 +85,11 @@ export async function catchUp() {
       S.project.agents = res.body.agents;
       S.chats = res.body.chats ?? S.chats;
       if (res.body.gallery) S.project.gallery = res.body.gallery;
+      // What the Overview shows, which only events kept current: a playtime
+      // set during the gap is otherwise *None yet* to whoever its reminder
+      // brings here, and a plan stands where it stood.
+      if ('playtimes' in res.body) S.project.playtimes = res.body.playtimes;
+      if ('plan' in res.body) S.project.plan = res.body.plan;
       const live = liveMapFor(slug, chat);
       for (const [id, entry] of live) {
         if (!entry.error && !res.body.agents.some((a) => a.agent_id === id && a.responding)) live.delete(id);

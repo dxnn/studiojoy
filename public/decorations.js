@@ -119,9 +119,10 @@ export function renderDecorations() {
     ...kids);
 
   if (st.drawing) {
+    // An id, so a render from somewhere else puts the caret back (spec/ §17).
     const name = h('input', {
-      type: 'text', class: 'cfg-text gear-name-field', maxlength: '40', placeholder: 'What it is called',
-      'aria-label': 'Its name',
+      type: 'text', id: 'decoration-name', class: 'cfg-text gear-name-field', maxlength: '40',
+      placeholder: 'What it is called', 'aria-label': 'Its name',
       oninput: (e) => { st.drawing.name = e.currentTarget.value; },
     });
     name.value = st.drawing.name;

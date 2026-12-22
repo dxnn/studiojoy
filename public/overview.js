@@ -32,6 +32,8 @@ import { plural } from './history.js';
 import { avatarHead, avatarOf } from './avatar.js';
 
 const THUMBS = 8;
+// server/playtimes.js's, which decides what a fresh look is sent.
+const LISTED_AFTER_MS = 60 * 60 * 1000;
 
 const section = (label, ...beside) => h('div', { class: 'section-row' },
   h('div', { class: 'section-label', text: label }), ...beside);
@@ -64,7 +66,8 @@ function top(p) {
     class: 'filled', text: '▶ Play', title: 'The game, running, here in the studio',
     onclick: () => openMode('play'),
   });
-  const tab = p.play_url ? h('a', {
+  // A game still in Game Design has no game to open, either.
+  const tab = p.play_url && p.type !== 'design' ? h('a', {
     class: 'hint', href: p.play_url, target: '_blank', rel: 'noopener', text: 'Open in a tab',
   }) : null;
   return icon || play || tab ? h('div', { class: 'overview-top' },
@@ -130,9 +133,13 @@ const MULTIPLAYER_ASK = 'Make this a game people play together, with the Multipl
 // The library first — the studio's bytes, a person's to add — and then the
 // ask, waiting in the builder's box: the page's own code is the builder's.
 async function addMultiplayer() {
-  const res = await api('POST', `/api/projects/${S.slug}/libraries`, { name: 'multiplayer' });
+  const slug = S.slug;
+  const res = await api('POST', `/api/projects/${slug}/libraries`, { name: 'multiplayer' });
   if (!res.ok) { say(problem(res, 'Could not add multiplayer.'), true); return; }
+  // ⚠️ Another game opened meanwhile: the ask is not put in its builder's box.
+  if (S.slug !== slug) return;
   await refreshFiles();
+  if (S.slug !== slug) return;
   S.narrowPane = 'chat';
   await openChat(S.chats.find((c) => c.builder)?.id);
   askBuilder(MULTIPLAYER_ASK);
@@ -166,8 +173,13 @@ function playtimeRow(p, playtime) {
       text: 'Call it off',
       danger: true,
       onPick: async () => {
-        const res = await api('DELETE', `/api/projects/${S.slug}/playtimes/${playtime.id}`);
-        if (!res.ok) say(problem(res, 'Could not call it off.'), true);
+        const slug = S.slug;
+        const res = await api('DELETE', `/api/projects/${slug}/playtimes/${playtime.id}`);
+        if (!res.ok) { say(problem(res, 'Could not call it off.'), true); return; }
+        // From the answer: the stream says it too, when it is up.
+        if (S.slug !== slug || !S.project) return;
+        S.project.playtimes = res.body.playtimes;
+        render();
       },
     }], { label: 'More about this playtime' }) : null);
 }
@@ -176,7 +188,9 @@ function playtimeRow(p, playtime) {
 // that is not one has no line — making it one is a choice, at the foot.
 function playtimes(p) {
   if (p.type === 'design' || !p.play_url || !multiplayer()) return null;
-  const coming = p.playtimes ?? [];
+  // Listed until an hour after it began, as the server lists them — here
+  // too, or a tab left open says yesterday's is on now.
+  const coming = (p.playtimes ?? []).filter((x) => Date.parse(x.at) > Date.now() - LISTED_AFTER_MS);
   return [
     line('Playtime', coming.length ? null : 'None yet', [p.archived ? null : h('button', {
       text: 'Set a playtime',

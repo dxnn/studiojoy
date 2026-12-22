@@ -20,8 +20,11 @@ import { arcFor, checks } from './arc.js';
 import { askBuilder, openChat } from './chats.js';
 
 async function setStage(stage) {
-  const res = await api('POST', `/api/projects/${S.slug}/stage`, { stage });
+  const slug = S.slug;
+  const res = await api('POST', `/api/projects/${slug}/stage`, { stage });
   if (!res.ok) { say(problem(res, 'Could not change that.'), true); return; }
+  // Another game opened meanwhile: the step is not written onto it.
+  if (S.slug !== slug || !S.project) return;
   S.project.stage = stage;
   render();
 }

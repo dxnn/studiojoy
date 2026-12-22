@@ -118,6 +118,11 @@ test('a choice somebody may not make is left out, never greyed', () => {
   const away = game({ archived: true });
   assert.match(textOf(away), /Archived/);
   assert.ok(buttons(away).includes('Unarchive'));
+
+  // Still in Game Design: no game yet, so nothing to play here or in a tab.
+  const design = game({ type: 'design' });
+  assert.ok(!buttons(design).includes('▶ Play'));
+  assert.doesNotMatch(textOf(design), /Open in a tab/);
   assert.ok(!buttons(away).includes('Publish'));
 });
 
@@ -210,12 +215,14 @@ test('playtime: the way to make it a game for more than one, then its playtimes'
     playtimes: [
       { id: 3, at: soon, made_by: 2, maker: 'Robin', room: 'play-3' },
       { id: 4, at: new Date(Date.now() - 60 * 1000).toISOString(), made_by: 1, maker: 'Dann', room: 'play-4' },
+      // Still in a tab left open since this morning: over long ago.
+      { id: 2, at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), made_by: 1, maker: 'Dann', room: 'play-2' },
     ],
   });
   const tree = held();
   assert.ok(buttons(tree).includes('Set a playtime'), 'asking people to a game is anybody\'s');
   const rows = withClass(tree, 'overview-playtime');
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 2, 'one that began over an hour ago is not on now');
   const [link] = withClass(rows[0], 'overview-line');
   assert.equal(link.tag, 'a');
   assert.equal(link.attrs.href, 'http://games.test/tank/?room=play-3', 'the playtime\'s own room');
@@ -224,6 +231,35 @@ test('playtime: the way to make it a game for more than one, then its playtimes'
   assert.equal(withClass(rows[0], 'more').length, 0, 'somebody else\'s, in a game that is not yours to change');
   assert.equal(withClass(rows[1], 'more').length, 1, 'your own to call off');
   assert.deepEqual(conventionBreaks(tree), []);
+});
+
+// Enter and then a click, or two taps on a slow phone: two playtimes, and two
+// of every reminder. And the list is taken from the answer — a stream that
+// has dropped says nothing, and *None yet* gets the playtime set again.
+test('⚠️ Set it pressed twice is one playtime, shown from the answer itself', async (t) => {
+  const { dialogFor } = await import('../public/dialogs.js');
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const posts = [];
+  let answer;
+  globalThis.fetch = (url, init) => {
+    if (init?.method !== 'POST') return real(url, init);
+    posts.push([url, JSON.parse(init.body)]);
+    return new Promise((resolve) => { answer = resolve; });
+  };
+  game({ playtimes: [] });
+  S.dialog = { kind: 'playtime' };
+  const go = all(dialogFor(S.dialog)).find((n) => n.tag === 'button' && n.textContent === 'Set it');
+  const first = press(go);
+  press(go);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0][0], '/api/projects/tank/playtimes');
+  assert.ok(Date.parse(posts[0][1].at) > Date.now(), 'the moment, which is everybody\'s');
+  const made = [{ id: 9, at: posts[0][1].at, made_by: 1, maker: 'Dann', room: 'play-9' }];
+  answer(new Response(JSON.stringify({ playtimes: made }), { status: 201, headers: { 'content-type': 'application/json' } }));
+  await first;
+  assert.deepEqual(S.project.playtimes, made);
+  assert.equal(S.dialog, null);
 });
 
 test('its pictures are thumbnails, and the counts are links into the rest', () => {

@@ -201,8 +201,17 @@ export function dialogFor(d) {
         onclick: async () => {
           const at = new Date(when.value);
           if (Number.isNaN(at.getTime())) { say('Pick a day and a time.', true); return; }
-          const res = await api('POST', `/api/projects/${S.slug}/playtimes`, { at: at.toISOString() });
+          // One press, one playtime: Enter and then a click, before the first
+          // is answered, was two of them and two of every reminder.
+          if (d.busy) return;
+          d.busy = true;
+          const slug = S.slug;
+          const res = await api('POST', `/api/projects/${slug}/playtimes`, { at: at.toISOString() });
+          d.busy = false;
           if (!res.ok) { say(problem(res, 'Could not set that playtime.'), true); return; }
+          // ⚠️ From the answer, not only the stream: one that has dropped says
+          // nothing, and a list still reading *None yet* gets set again.
+          if (S.slug === slug && S.project) S.project.playtimes = res.body.playtimes;
           close();
         },
       })));
