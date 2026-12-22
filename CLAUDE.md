@@ -154,7 +154,15 @@ walk into, each paid for once already.
   (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
   shared behind its link (`/_g/<token>`, the token looked up on every
   request, so a replaced link is a 404 for every file at once). It exists to
-  be a separate origin (spec/ §7).
+  be a separate origin (spec/ §7). ⚠️ One thing on it is not a route: a
+  **play room**'s WebSocket, taken on the listener's `upgrade`
+  (`server/rooms.js`, `server/ws.js`). Three doors, each tested — the
+  `player` cookie, the page's own `Origin` (a WebSocket is held to no
+  same-origin rule, and the cookie rides it), and a game that holds
+  `studio/multiplayer.js`. ⚠️ An upgrade's socket arrives with nobody
+  listening for its errors and half open, and its handlers are event
+  handlers: anything new there listens first, destroys what it ends, and
+  catches what it throws, or one reset connection ends the studio.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
@@ -490,11 +498,12 @@ specified:
   was moved by hand and is live (2026-10-04, ideas/state-migration.md) —
   ⚠️ except eight archived ones, whose library commit is still to push. A
   game without State says it cannot be pinned. An **extra** goes only where a template
-  names it or a person adds it, and the sweep never adds one. Two exist:
-  **physics**, a façade over vendored planck.js, and **render3d**, one over
+  names it or a person adds it, and the sweep never adds one. Three exist:
+  **physics**, a façade over vendored planck.js, **render3d**, one over
   vendored three.js — ⚠️ a module, so a game using it has its own code as a
   module too, and calls `Screens.fit` once, before `Render3D.start`, since
-  the WebGL buffer is the canvas's width and height (§4). Each library carries its own shape lines and
+  the WebGL buffer is the canvas's width and height (§4) — and
+  **multiplayer**, below. Each library carries its own shape lines and
   each type its own preamble paragraph, in the two index files, so neither
   needs an orchestrator edit (ideas/modularity.md). Screens owns how big a game is on the screen
   (`Screens.fit`) as well as its words: a game that sizes its own canvas on
@@ -565,6 +574,23 @@ specified:
   shape, 10 joy each, five a person a season, and an admin's `+5/+10/+20` on
   anybody's but their own. ⚠️ The second thing that makes joy. Driven in the
   MCP browser at 1280 and 390 with a real pointer; never on a finger.
+- **Multiplayer** (spec/ §4, §7, built 2026-12-21): any game, of any type,
+  played together over the network once a person adds the **multiplayer
+  library** — an extra, from *Add multiplayer* on the Overview. Up to 16
+  signed-in players in a **play room** the studio keeps in memory: seats,
+  a host, each player's own state, what all share, and the order changes
+  landed in; no game code runs on the server, and ⚠️ a restart ends every
+  room. The library draws the lobby, glides the other players, draws
+  anybody's avatar, and is a room of one in the preview. Driven in two
+  Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
+  a phone, never behind a proxy, never with more than two. **Scheduled
+  plays** (§3, §6): anybody names a time on a game's Overview, and every
+  bell that is on hears ten minutes ahead and at the start — seen arrive
+  over SSE, never through a real push service. **Gear levels** (§3): a
+  piece goes up with the minutes its owner plays together wearing it; a
+  number, not joy. **Voice** is WebRTC and ⚠️ off unless the operator sets
+  `VOICE_ICE_SERVERS`, since talkers learn each other's addresses; ⚠️ only
+  its signalling has been watched — the browser here connects no WebRTC.
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere
@@ -664,8 +690,10 @@ Open questions:
   slide between neighbouring drawn buttons — so what is left is the part it
   cannot: whether a finger can hit a pixel, and whether the story editor's
   two tall stacked things are usable. Both are TODO lines.
-- Networked multiplayer is unbuilt and no longer blocked — the scoreboard
-  settled whether the games origin can hold state. See `ideas/next-five.md`.
+- **Does a play room need to outlive a deploy?** It is memory, so pushing
+  the studio ends every game being played. Fine for a round of tag; not for
+  anything long. The answer is either rows or a warning, and nobody has
+  played long enough to say which.
 - **The builder's second chapter** (ideas/planner.md, decided 2026-09-06).
   Built: the sizing rules stand in the builder's preamble behind a short
   trigger, every fire in `Building` is the sizing's transcript plus one turn,

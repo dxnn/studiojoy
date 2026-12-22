@@ -174,10 +174,17 @@ const card = (g) => {
     has(g.best) ? `<span class="best"><small>your best</small> ${num(g.best)}</span>` : '',
     g.achievements ? `<span class="got"><small>★</small> ${g.achievements.got} of ${g.achievements.of}</span>` : '',
     has(g.joy) ? `<span class="joy"><small>joy to earn</small> ${num(g.joy)}</span>` : '',
+    g.playing ? `<span class="now"><small>playing now</small> ${num(g.playing)}</span>` : '',
   ].join('');
+  // The next time it is played together (server/plays.js): the way into that
+  // play's room, its time put into the reader's own by the page's script.
+  const play = g.play
+    ? `<a class="players" href="/${slug}/?room=${escapeHtml(g.play.room)}">Playing together `
+      + `<time datetime="${escapeHtml(g.play.at)}">${escapeHtml(g.play.at.slice(0, 16).replace('T', ' '))} UTC</time></a>`
+    : '';
   return `<li><a href="/${slug}/"${hero}>${figure(g.maker)}<span class="name">${icon}${escapeHtml(g.name)}</span>`
     + `${nums ? `<span class="nums">${nums}</span>` : ''}</a>`
-    + `<a class="players" href="/${slug}/_players">Scores &amp; trophies</a></li>`;
+    + `<a class="players" href="/${slug}/_players">Scores &amp; trophies</a>${play}</li>`;
 };
 
 export function catalogPage({ games, player = null }) {
@@ -324,6 +331,12 @@ export function catalogPage({ games, player = null }) {
 
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/_sw.js');
+    // A play's time, as this reader's own clock says it.
+    for (const t of document.querySelectorAll('time[datetime]')) {
+      t.textContent = new Date(t.dateTime).toLocaleString(undefined, {
+        weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+      });
+    }
     const $ = (id) => document.getElementById(id);
     const post = async (path, body) => {
       const res = await fetch(path, {

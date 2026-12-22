@@ -1,0 +1,109 @@
+// Scheduled plays (spec/ §3, §6): a time somebody said a multiplayer game
+// will be played together, and the reminders that get people there. A row a
+// play; each has a room of its own (`play-<id>`, server/rooms.js), so
+// everybody who follows its link lands in the same one.
+//
+// Everybody in the studio is asked: there is no guest list, as there is no
+// membership of a game (spec/ §3). ⚠️ Reminders reach studio accounts only —
+// a player with no studio access has no bell to ring — and only while this
+// process is up: one that was down across a play's time says nothing late.
+
+import { HttpError } from './http/respond.js';
+import { audience } from './notify.js';
+import { sendOne } from './push.js';
+
+export const PLAYS_A_GAME = 10;
+export const DAYS_AHEAD = 60;
+// The first reminder; the second is when it starts.
+export const EARLY_MS = 10 * 60 * 1000;
+// A play is listed, and joined from its row, until this long after it began.
+export const LISTED_AFTER_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const roomOf = (id) => `play-${id}`;
+
+// What is coming for one game, soonest first.
+export function upcomingPlays(db, projectId, now = new Date()) {
+  return db.prepare(
+    `SELECT s.id, s.at, s.made_by, u.display_name AS maker
+       FROM scheduled_plays s JOIN users u ON u.id = s.made_by
+      WHERE s.project_id = ? AND s.at > ? ORDER BY s.at`,
+  ).all(projectId, new Date(now.getTime() - LISTED_AFTER_MS).toISOString())
+    .map((p) => ({ ...p, room: roomOf(p.id) }));
+}
+
+export function schedulePlay(db, userId, projectId, at, now = new Date()) {
+  const when = typeof at === 'string' ? Date.parse(at) : NaN;
+  if (!Number.isFinite(when)) throw new HttpError(400, 'at must be a time');
+  if (when <= now.getTime()) throw new HttpError(400, 'that time has gone already');
+  if (when > now.getTime() + DAYS_AHEAD * DAY_MS) {
+    throw new HttpError(400, `a play is at most ${DAYS_AHEAD} days ahead`);
+  }
+  if (upcomingPlays(db, projectId, now).length >= PLAYS_A_GAME) {
+    throw new HttpError(409, `a game has at most ${PLAYS_A_GAME} plays coming`);
+  }
+  const { lastInsertRowid } = db.prepare(
+    'INSERT INTO scheduled_plays (project_id, at, made_by, created_at) VALUES (?, ?, ?, ?)',
+  ).run(projectId, new Date(when).toISOString(), userId, now.toISOString());
+  return Number(lastInsertRowid);
+}
+
+export function cancelPlay(db, projectId, id) {
+  return db.prepare('DELETE FROM scheduled_plays WHERE id = ? AND project_id = ?').run(id, projectId).changes;
+}
+
+// The reminders owed now, each marked as it is handed over so it is said
+// once: `soon` ten minutes ahead, `now` when it starts. One that was missed
+// by more than the ten minutes is not said late.
+export function dueReminders(db, now = new Date()) {
+  const due = db.prepare(
+    `SELECT s.id, s.at, s.reminded, p.slug, p.name
+       FROM scheduled_plays s JOIN projects p ON p.id = s.project_id
+      WHERE s.reminded < 2 AND s.at <= ? AND s.at > ? AND p.archived = 0`,
+  ).all(new Date(now.getTime() + EARLY_MS).toISOString(), new Date(now.getTime() - EARLY_MS).toISOString());
+  const out = [];
+  for (const play of due) {
+    const started = Date.parse(play.at) <= now.getTime();
+    if (!started && play.reminded >= 1) continue;
+    db.prepare('UPDATE scheduled_plays SET reminded = ? WHERE id = ?').run(started ? 2 : 1, play.id);
+    // A play made for five minutes from now is not in ten.
+    const minutes = Math.ceil((Date.parse(play.at) - now.getTime()) / 60000);
+    out.push({
+      slug: play.slug,
+      title: play.name,
+      body: started ? 'Playing together now — come and join'
+        : `Playing together in ${minutes === 1 ? 'a minute' : `${minutes} minutes`}`,
+      mode: 'overview',
+      chat: null,
+    });
+  }
+  return out;
+}
+
+// Say each one: to every open studio, which shows its own, and through web
+// push to every browser whose bell is on. Returns how many reminders.
+export async function remind(db, broker, push, now = new Date(), fetcher = fetch) {
+  const due = dueReminders(db, now);
+  for (const reminder of due) {
+    broker.broadcast('play.soon', { project_slug: reminder.slug, title: reminder.title, body: reminder.body });
+    if (!push) continue;
+    const payload = JSON.stringify(reminder);
+    await Promise.all(audience(db, null).map(async (row) => {
+      // One browser's bad keys are not everybody else's missed reminder.
+      const status = await sendOne(row, payload, push, fetcher).catch(() => 0);
+      if (status === 404 || status === 410) {
+        try { db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id); } catch { /* closed */ }
+      }
+    }));
+  }
+  return due.length;
+}
+
+// Looked at three times a minute, for as long as the studio runs.
+export function startReminders({ db, broker, push = null, everyMs = 20 * 1000 }) {
+  const timer = setInterval(() => {
+    remind(db, broker, push).catch((err) => console.error(`play reminders: ${err.message}`));
+  }, everyMs);
+  timer.unref();
+  return { stop: () => clearInterval(timer) };
+}

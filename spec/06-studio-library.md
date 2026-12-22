@@ -347,6 +347,66 @@ helper told to look at the game would have seen nothing. No models or
 shadows yet: `.glb`/`.gltf` are served and uploaded to `assets/models/`
 (§4), and loading one wants three.js's GLTFLoader vendored beside it.
 
+The **multiplayer library** (`studio/multiplayer.js`, the third extra,
+2026-12-21, global `Multiplayer`) is how a game is played together over the
+network, up to 16 in a **play room** the studio keeps (§7). ⚠️ **It is not a
+game type**: any game of any type takes it, from the Overview's *Add
+multiplayer* (§6) or *Add a file*, and holding it is also what opens the
+door — the games listener gives rooms only to a game with the file on disk.
+A classic script, and all of it the studio's own: nothing is vendored.
+`join({max, voice})` once; `lobby({min, onStart, onEnd})`, a waiting screen
+the library draws itself — who is here as avatars, the link to the room,
+Start for the host — which comes and goes with `state.playing`, so a round's
+end is `set({playing: false})`; `players`, each `{id, name, me, host, level,
+talking, state, smooth}`; `update(patch)`, a player's own state; `state` and
+`set(patch)`, what the room shares; `host`, true for the first seat still
+taken; `send(name, data, to?)` and `on(name, fn)`, things that just
+happened; `drawAvatar(ctx, p, x, y, height)` and `avatar(p, height)`, a
+player's gear on a canvas or as a node, the bare shape where nothing is
+worn; `invite()`, `status`, `room`. Three things it does so a game need not:
+
+- **It sends little.** `update` and `set` are called every frame and go out
+  twenty times a second, only the keys that changed; `send` is held to
+  twenty a second and says so in the console past it. Together that is
+  under what a room takes from a player (§7), which matters because a
+  message a room drops might be state, never said twice.
+- **It glides.** `p.smooth` is `p.state` with every number on its way from
+  where it was to where it last was said to be, over the time between two
+  updates, so twenty a second draws as sixty.
+- **One order.** A `set` shows at once in the page that made it and is sent;
+  the room sends every change back to everybody, its maker included, in the
+  order it took them, so two players setting one key end up agreeing. ⚠️ A
+  page's own change coming back is old news if it has set that key again
+  since, so a key is taken only from the last of its own sets still owed
+  (`owed`): taken as it came, a room 200 ms away wound a counter back on
+  every press — which two browsers on one laptop never showed, and a
+  reviewer reading the code did.
+- **It comes back to where it was.** A lost socket is looked for again, a
+  second to ten apart, and asked for *by the room's name*, since asked for
+  none it would be seated in the next open one, alone, while its own seat
+  waited. What the player is is said again whole; what was `set` while out
+  is kept and said once in. ⚠️ A `set` made before the room was ever found
+  is **not** sent, and the room's state replaces it: a game that sets its
+  score to 0 as it loads would otherwise wipe everybody's each time
+  somebody joined. The console says so, once; a room's starting state
+  belongs on `ready`, `if (Multiplayer.host)`.
+
+⚠️ The studio's preview is **a room of one**: `/_studio.html` owns the
+game's clock and has no player in it, so there the library is alone —
+`status` is `alone`, the lobby shows *You* and Start — and the same is true
+of a page with no studio behind it. Playing with somebody is the game in its
+own tab, signed in. **Voice** is `join({voice: true})`: a 🎤 that is there
+only where the studio's operator set `VOICE_ICE_SERVERS` (§7, §13), a
+WebRTC connection to each of at most eight who are talking, introduced
+through the room under an event name of the library's own, and `p.talking`
+for the game to draw. Keys that start with `_` in a player's own state are
+the library's (`_voice`). ⚠️ A microphone goes only to somebody **the room
+says is talking** — `_voice` in their own state, which the studio relays
+and every page can draw — so nobody with a hand-made client listens without
+being seen to; of any two the lower id rings, and an offer from the other
+side is not answered. The library's logic is run against a scripted room in
+`test/multiplayer-library.test.js`; ⚠️ no sound has been heard through it.
+
 Two rules make it a library rather than a folder, both load-bearing:
 
 - ⚠️ **A helper may read it and may not write it.** `isLibraryPath` in

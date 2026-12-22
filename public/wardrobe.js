@@ -483,6 +483,10 @@ export function gearDialog(d, wrap, close) {
       picture,
       h('p', { class: 'hint muted', text: `${SLOT_WORDS[g.slot]} by ${who} · ${versionWord(at)}` }),
       versions,
+      // Its level is its owner's own (server/gear.js): a number, so gold.
+      g.owned ? h('p', { class: 'hint' },
+        'Level ', h('span', { class: 'wardrobe-joy', text: `${g.level ?? 1}` }),
+        h('span', { class: 'muted', text: ' — it goes up as you play together wearing it.' })) : null,
       line ? h('p', { class: 'hint', text: line }) : null,
       buying),
     h('div', { class: 'actions' }, h('button', { class: 'quiet', text: 'Done', onclick: close }), ...actions));

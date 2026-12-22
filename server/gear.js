@@ -71,6 +71,32 @@ export function avatarOf(db, userId) {
   };
 }
 
+// A piece's **level**, for its owner: it goes up with the minutes they have
+// played a multiplayer game with somebody while wearing it (server/rooms.js)
+// — 5 minutes for level 2, 20 for 3, 45 for 4, each further apart. Theirs
+// alone: a piece somebody else owns too is level 1 for them until they play
+// in it. ⚠️ Not joy and not for sale: nothing is bought with a level, so a
+// tab left open in a room buys nothing either.
+export const levelOf = (xp) => 1 + Math.floor(Math.sqrt((xp ?? 0) / 5));
+
+const WORN = `SELECT w.gear_id FROM gear_owned w JOIN users u ON u.id = w.user_id
+               WHERE w.user_id = ? AND w.gear_id IN (u.wear_hair, u.wear_head, u.wear_body, u.wear_legs)`;
+
+// The level of each piece somebody is wearing, by slot.
+export function gearLevels(db, userId) {
+  const levels = {};
+  for (const g of db.prepare(
+    `SELECT g.slot, o.xp FROM gear g JOIN gear_owned o ON o.gear_id = g.id AND o.user_id = ?
+      WHERE g.id IN (${WORN})`,
+  ).all(userId, userId)) levels[g.slot] = levelOf(g.xp);
+  return levels;
+}
+
+// A minute played with somebody: one more for everything worn.
+export function playedTogether(db, userId) {
+  db.prepare(`UPDATE gear_owned SET xp = xp + 1 WHERE user_id = ? AND gear_id IN (${WORN})`).run(userId, userId);
+}
+
 // The wardrobe: every piece, newest first, with who made it and whether this
 // person owns it — and, as this person sees it, `shows`, the version they
 // pinned or else the newest, and its name. Everything but the bytes, which
@@ -79,7 +105,7 @@ export function listGear(db, userId) {
   return db
     .prepare(
       `SELECT g.id, g.slot, COALESCE(pv.name, g.name) AS name, g.made_by, u.display_name AS maker,
-              g.created_at, g.version, o.user_id IS NOT NULL AS owned, o.pinned,
+              g.created_at, g.version, o.user_id IS NOT NULL AS owned, o.pinned, COALESCE(o.xp, 0) AS xp,
               COALESCE(o.pinned, g.version) AS shows
          FROM gear g JOIN users u ON u.id = g.made_by
          LEFT JOIN gear_owned o ON o.gear_id = g.id AND o.user_id = ?
@@ -87,8 +113,8 @@ export function listGear(db, userId) {
         ORDER BY g.id DESC`,
     )
     .all(userId)
-    .map((g) => ({
-      ...g, owned: Boolean(g.owned), pinned: g.pinned ?? null, mine: g.made_by === userId,
+    .map(({ xp, ...g }) => ({
+      ...g, owned: Boolean(g.owned), pinned: g.pinned ?? null, mine: g.made_by === userId, level: levelOf(xp),
     }));
 }
 

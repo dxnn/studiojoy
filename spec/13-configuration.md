@@ -15,6 +15,7 @@
 | `VAPID_PUBLIC_KEY` | unset | web push (§6). All three or none: with any missing, the push routes are 404 and only a live tab is told anything |
 | `VAPID_PRIVATE_KEY` | unset | ⚠️ a signing key. `npm run pushkeys -- mailto:you@example.com` makes the pair, **once** — a new pair silently stops every browser already subscribed from hearing anything |
 | `VAPID_SUBJECT` | unset | `mailto:` or `https:`, who a push service contacts if this studio misbehaves |
+| `VOICE_ICE_SERVERS` | unset | ⚠️ voice in multiplayer games (§4, §7), **off unless set**: a JSON list of WebRTC ICE servers, handed to every player in a play room — `[{"urls":"stun:stun.example.org:3478"}]`, or `[]` for players who share a network. Anything but a JSON list is said at boot and read as unset. Setting it means two players who talk learn each other's network address, and so does each server named |
 
 The scripts in `bin/` take `DB_PATH`, `GAMES_DIR` and `MEDIA_DIR` from the
 environment, then from the studio's env file (`$STUDIO_ENV`, or

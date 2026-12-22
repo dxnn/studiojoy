@@ -36,7 +36,8 @@ self.addEventListener('push', (event) => {
       renotify: true,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { slug: said.slug ?? null, chat: said.chat ?? null },
+      // `mode` is a reminder of a play's: it opens on the game's Overview.
+      data: { slug: said.slug ?? null, chat: said.chat ?? null, mode: said.mode ?? null },
     });
   })());
 });
@@ -47,21 +48,22 @@ self.addEventListener('push', (event) => {
 // returns, which without it is a press that focuses nothing.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { slug = null, chat = null } = event.notification.data ?? {};
+  const { slug = null, chat = null, mode = null } = event.notification.data ?? {};
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of open) {
       if (new URL(client.url).origin !== self.location.origin) continue;
       await client.focus();
-      client.postMessage({ type: 'notification', slug, chat });
+      client.postMessage({
+        type: 'notification', slug, chat, mode,
+      });
       return;
     }
     // No tab: the address is the view (§17), so the conversation is in it and
     // the studio opens straight there — `/p/<slug>?chat=<id>`, which is what
     // urlNow() writes.
-    const at = slug
-      ? `/p/${encodeURIComponent(slug)}${chat ? `?chat=${encodeURIComponent(chat)}` : ''}`
-      : '/';
+    const query = mode ? `?mode=${encodeURIComponent(mode)}` : chat ? `?chat=${encodeURIComponent(chat)}` : '';
+    const at = slug ? `/p/${encodeURIComponent(slug)}${query}` : '/';
     await self.clients.openWindow(at);
   })());
 });

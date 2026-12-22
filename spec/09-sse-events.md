@@ -23,6 +23,8 @@ broker entirely.
 | `game.errors` | `{project_slug, errors: [{id, message, location, times, at}]}` — the whole current list, not a delta |
 | `gallery.changed` | `{project_slug}` — something in a *gallery* was added, changed, moved or taken out, or how it looks changed. The open gallery is fetched again rather than sent; the broker stamps its `updated_at` as for `files.changed` (§3) |
 | `collection.changed` | `{}` — the *studio collection* gained or lost a picture. The only event with no `project_slug`, because the collection belongs to no game: every tab drops its copy of the *shelf*'s index and repaints |
+| `plays.changed` | `{project_slug, plays}` — a *scheduled play* was made or called off: the game's whole list, as the open project carries it (§6) |
+| `play.soon` | `{project_slug, title, body}` — a scheduled play's reminder, ten minutes ahead and again at its start (§3). Not filtered by which game is open: every tab whose bell is on shows it as a notification |
 
 ⚠️ **`STREAM_EVENTS` in `public/stream.js` is an allow-list.** `EventSource` delivers
 only what has been subscribed to by name, so a handler added to `onEvent`

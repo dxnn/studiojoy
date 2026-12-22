@@ -20,7 +20,7 @@ import {
 import { LOOK_FILE, loadPalette } from './drawing.js';
 import { loadHistory } from './history.js';
 import { problemPanelLive, paintProblems } from './telemetry.js';
-import { notifyMessage } from './notify.js';
+import { notifyMessage, notifyPlay } from './notify.js';
 import { reloadGallery } from './gallery.js';
 
 /* Live events ------------------------------------------------------------- */
@@ -33,7 +33,7 @@ const STREAM_EVENTS = [
   'project.new', 'project.updated', 'message.new', 'message.reaction',
   'agent.stream.start', 'agent.stream.reasoning', 'agent.stream.chunk',
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
-  'collection.changed', 'plan.update', 'gallery.changed',
+  'collection.changed', 'plan.update', 'gallery.changed', 'plays.changed', 'play.soon',
 ];
 
 export function connectStream() {
@@ -461,6 +461,18 @@ function onEvent(name, data) {
       render();
       return;
     }
+
+    // A time to play a game together was named or called off: the whole list,
+    // for whoever has that game open. And the reminder for one, for everybody.
+    case 'plays.changed':
+      if (!mine(data) || !S.project) return;
+      S.project.plays = data.plays;
+      if (S.mode === 'overview') render();
+      return;
+
+    case 'play.soon':
+      notifyPlay(data);
+      return;
 
     case 'game.errors': {
       if (!mine(data)) return;

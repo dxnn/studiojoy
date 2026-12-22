@@ -497,6 +497,18 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_decorations_season ON decorations (season, made_by)`,
+  // A time a multiplayer game will be played together (server/plays.js).
+  // `at` is UTC; `reminded` is how far its reminders have got — 0 none, 1 the
+  // one ten minutes ahead, 2 the one when it starts.
+  `CREATE TABLE IF NOT EXISTS scheduled_plays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects,
+    at TEXT NOT NULL,
+    made_by INTEGER NOT NULL REFERENCES users,
+    reminded INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_scheduled_plays_at ON scheduled_plays (at)`,
 ];
 
 export function openDb(dbPath) {
@@ -647,6 +659,9 @@ export function openDb(dbPath) {
   addColumnIfMissing(db, 'gear', 'version', 'INTEGER NOT NULL DEFAULT 1');
   addColumnIfMissing(db, 'gear', 'changed_at', 'TEXT');
   addColumnIfMissing(db, 'gear_owned', 'pinned', 'INTEGER');
+  // The minutes its owner has played together wearing it, which is its level
+  // (levelOf, server/gear.js).
+  addColumnIfMissing(db, 'gear_owned', 'xp', 'INTEGER NOT NULL DEFAULT 0');
   // On, any account in the studio may change this project; off, only its
   // authors. The column's default is the safe one, and every game a person
   // makes overrides it to open at the INSERT — a database written before this

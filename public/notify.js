@@ -14,7 +14,7 @@
 // The app being closed altogether is rung 2 and wants a server: web push,
 // VAPID and a subscription table. Nothing here is in its way.
 
-import { S, prefs, openProject, render, say, send } from './main.js';
+import { S, prefs, openProject, openMode, render, say, send } from './main.js';
 import { openChat } from './chats.js';
 
 // A notification is one line, not a message. Long enough to know whether to
@@ -177,6 +177,19 @@ export function notifyMessage(data) {
   });
 }
 
+// A game is about to be played together (server/plays.js). Said whether or
+// not the studio is on screen — it is a time, not a mark, and nothing in the
+// page says it — and a press lands on that game's Overview, where the way in
+// is. The same tag as the push for it, so nobody is told twice.
+export function notifyPlay(data) {
+  if (notifyState() !== 'on') return;
+  show(data.title, {
+    body: data.body,
+    tag: `${data.project_slug}:`,
+    data: { slug: data.project_slug, chat: null, mode: 'overview' },
+  });
+}
+
 // ⚠️ Through the service worker's registration where there is one: the plain
 // `new Notification` constructor never fires on an installed iOS PWA, and
 // throws outright on Android Chrome. The constructor is the fallback for a
@@ -209,8 +222,9 @@ async function show(title, options) {
 function goTo(target) {
   if (!target?.slug) return Promise.resolve();
   if (target.slug !== S.slug) {
-    return openProject(target.slug, { view: { chat: target.chat ?? undefined } });
+    return openProject(target.slug, { view: { chat: target.chat ?? undefined, mode: target.mode ?? undefined } });
   }
+  if (target.mode) return openMode(target.mode);
   return target.chat ? openChat(target.chat) : Promise.resolve();
 }
 

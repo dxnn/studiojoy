@@ -29,19 +29,14 @@ Couch multiplayer is done — one device, two pads or a split keyboard, no
 server, no state. It came with the input module and is probably most of what
 was wanted.
 
-Networked is a room relay on the games origin: SSE down, `POST` up, rooms keyed
-by slug plus a short code, no persistence, no auth. `broker.js` is 46 lines and
-already does exactly this fan-out keyed by tab; keyed by room it is maybe 70,
-plus about 130 for rooms and caps.
-
-Turn-based works well on that. Real-time action wants WebSocket, and Node ships
-a *client* `WebSocket`, not a server — zero-dep means hand-rolling RFC 6455
-framing, ~250 lines of the kind of code that is fine until it isn't.
-
-The hard part is not the transport. The games are LLM-written, so a game that
-opens a room per frame is a normal Tuesday rather than an attack. Every cap has
-to be real: rooms per slug, members per room, bytes per message, messages per
-second, and a sweeper for rooms nobody left.
+Networked is built (2026-12-21, spec/ §4, §7), and not as sketched here: the
+ask was real-time and up to 16 players, so it went straight to WebSocket —
+RFC 6455 by hand in `server/ws.js` — with **play rooms** the studio keeps in
+memory, signed-in players only, and the **multiplayer library** as an extra
+any game takes. What this page got right is still the rule: the games are
+LLM-written, so a game that floods a room is a normal Tuesday rather than an
+attack, and every cap is real — rooms per game, seats per room, bytes per
+message, messages per second, and a sweeper for rooms nobody left.
 
 ## persistent worlds
 
@@ -66,6 +61,6 @@ That tradeoff needs its own decision before anyone builds it.
 
 ---
 
-Order: the turn-based relay next — the boundary rules it needed are settled
-and tested. WebSocket only if a real game demands it. Worlds after the relay,
-tier by tier.
+Order: worlds, tier by tier. Tier 3 has its concurrency now — a play room's
+shared state is exactly "a world several players mutate at once", kept only
+while somebody is in it — so what is left of it is tier 2's storage.

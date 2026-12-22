@@ -240,3 +240,13 @@ table. The two that only matter once there is a proxy in front:
   configured with, so every report is dropped in silence (`public/main.js`).
   A game that can never report a problem is a helper that can never be told
   about one.
+- Open a multiplayer game on the games hostname in two browsers, signed in
+  as two people, and confirm each lobby shows both. A play room is a
+  WebSocket on the **games** listener (`/_rooms/<slug>`, spec/ §7), the one
+  thing there a proxy can break on its own: Caddy forwards an upgrade
+  without being asked, nginx only with `proxy_http_version 1.1` and the
+  `Upgrade` and `Connection` headers set. A lobby that says *Finding the
+  others…* and never changes is that. ⚠️ The room also checks the page's
+  `Origin` against the `Host` it was asked for and against `GAMES_URL`, so a
+  proxy that rewrites `Host` needs `GAMES_URL` right — which the reporter
+  check above already demands.

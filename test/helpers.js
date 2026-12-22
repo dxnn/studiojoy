@@ -206,18 +206,26 @@ export async function setup({
 // fixture. Separate server, separate origin — which is the whole point.
 export async function startGames(fixture, opts = {}) {
   const { createGamesApp } = await import('../server/games.js');
+  // The rooms a multiplayer game's players meet in, as server/index.js wires
+  // them; `opts.rooms` is theirs alone.
+  const { createRooms } = await import('../server/rooms.js');
+  const { rooms: roomOpts, ...gamesOpts } = opts;
+  const rooms = createRooms({ db: fixture.db, gamesDir: fixture.gamesDir, ...roomOpts });
   const handler = createGamesApp({
-    db: fixture.db, gamesDir: fixture.gamesDir, mediaDir: fixture.mediaDir, pending: fixture.pending, ...opts,
+    db: fixture.db, gamesDir: fixture.gamesDir, mediaDir: fixture.mediaDir, pending: fixture.pending, rooms, ...gamesOpts,
   });
   const server = http.createServer(handler);
+  server.on('upgrade', rooms.upgrade);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
     base,
+    rooms,
     client: makeClient(base),
     // A second player is a second browser: their own cookie jar.
     newClient: () => makeClient(base),
     async close() {
+      rooms.close();
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));
     },

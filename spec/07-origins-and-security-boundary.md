@@ -103,9 +103,76 @@ row has no route (§6) — and `npm run deluser -- <email> --scores` for the
 player, and the only real scoping would be an origin per game, a deployment
 change nobody has needed (ideas/scoreboard-trust.md).
 
+⚠️ **A play room is the one thing this origin keeps open** (`server/rooms.js`,
+since 2026-12-21): a WebSocket at `/_rooms/<slug>?room=<name>&max=<n>`, taken
+on the games listener's `upgrade` and nowhere else, which is how a game is
+played together over the network. `server/ws.js` is RFC 6455 by hand — the
+studio has no runtime dependency — text frames only, checked against the
+RFC's own examples. Three doors, all on the handshake, each tested:
+
+- **Signed in.** The `player` cookie, as every write here. Nobody signed in
+  is taken, told `sign-in` and closed (4401), so the lobby can say why —
+  nobody plays with a stranger, and there is no guest.
+- **Its own origin.** A browser sends `Origin` with every WebSocket and no
+  preflight, and the cookie rides along, so a page anywhere could otherwise
+  open a room as its visitor. An `Origin` that is not this listener — the
+  request's own `Host`, the forwarded one behind a trusted proxy, or
+  `GAMES_URL` — is a 403, and so is none at all.
+- **A game that asked.** The game holds `studio/multiplayer.js` on disk, so
+  a room exists only where a person added the library (§4): a 404 for a
+  chat, a gallery, and every game without it.
+
+The studio **keeps** the room and runs none of a game's code: who is in it,
+in the order they came, the first of them its **host**; what each player
+last said of themselves; what the room shares; and the order two changes at
+once landed in, which is the order everybody is told. A player's own state
+is theirs alone to change — the id on every message is the seat's, never the
+sender's word — and what the room shares is anybody's in it, since a game
+already speaks for its player. What a player `send`s is passed on and never
+kept. Every dimension is bounded: 16 seats a room, 32 rooms a game, 400
+sockets in all (past that, `busy`, 4429); a message 16 KB, a player's own
+state 4 KB, a room's 64 KB, a name in either 40 letters — a change that
+would pass one is refused whole and said (`oops`), not cut; 80 messages a
+second with a burst of 120, past which they are dropped — ⚠️ and a dropped
+one may be state, so the library holds itself to 60; one seat an account a
+**game** — not a room, or one account could sit alone in all 32 — a second
+tab taking the first's (`elsewhere`, 4410), though a room that is full is
+said first, so nobody gives up a seat for one they were never getting; a
+ping every 25 s, and a seat that has not answered by the next is let go;
+an account taken out of the studio is out of its seat within the minute; a
+room nobody is in is kept 60 s — a reload is not the end of a round — and
+then forgotten, or sooner when the game is at its cap and somebody needs
+one. ⚠️ All of it is memory: a restart ends every room, which is every
+deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
+whatever its link says, a scheduled play's `play-<id>`.
+
+What is **accepted**: whoever makes a room says how many it seats, so a
+signed-in player with a hand-made request can make a play's room the wrong
+size before anybody arrives, as they can post any score — a game already
+speaks for its player, and the accounts are ones an admin let in.
+
+⚠️ Three things about a socket taken off the listener by hand, each a way
+to take the studio down or fill it up otherwise (`test/ws.test.js`): Node
+hands an upgrade's socket over with **nobody listening for its errors**, so
+it is listened to before anything is written — a peer resetting mid-refusal
+is otherwise an error nobody heard, which ends the process; the listener's
+sockets are **half open**, so one that has been refused or said goodbye to
+is destroyed two seconds later rather than left for a peer that never hangs
+up; and the door, a message and the rooms' tick each **catch what they
+throw** — they are event handlers, where a throw is the whole studio's.
+
+⚠️ **Voice is the operator's switch** (`VOICE_ICE_SERVERS`, §13), off unless
+set. Talking is WebRTC, browser to browser: the room passes two players'
+introductions along and never hears a word, but each of the two learns the
+other's network address, as does any server named in the variable. So a
+game can only ask for the 🎤; whether there is one is the studio's, and a
+microphone is asked for only when its player presses it.
+
 In production the two listeners sit behind separate hostnames
 (`studio.example.com`, `games.example.com`), and `GAMES_URL` names the games
-one. Left unset — the default — the studio derives the games origin from each
+one. ⚠️ Whatever sits in front of the games one has to pass a WebSocket
+upgrade through (`Upgrade` and `Connection`, HTTP/1.1), or every room is a
+lobby that never finds anybody. Left unset — the default — the studio derives the games origin from each
 request's own `Host`: same hostname, `GAMES_PORT` in place of `PORT`. So no
 hostname is configured anywhere and the studio answers correctly at every name
 it can be reached by; reached at `chunk.local:8100`, it plays games at

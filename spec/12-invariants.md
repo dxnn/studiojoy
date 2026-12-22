@@ -85,6 +85,12 @@ Tests enforce each of these.
   and never adds an extra; an extra reaches a game only from its template's
   `libraries` at creation or `POST /api/projects/:slug/libraries`, named by
   key against the studio's own index, the bytes always the studio's.
+- A play room takes nobody who is not signed in, no `Origin` but the games
+  listener's own, and no game that does not hold `studio/multiplayer.js`;
+  the id on everything a seat says is the seat's; nothing a room holds is a
+  row, and nothing in the door, a message or the tick can throw past it (§7).
+- A gear level moves only by the rooms' own minute — a seat that did
+  something, in a room with somebody else — and never by a route (§3).
 - A chat has nothing on disk: no directory is created for it, every route that
   would reach one answers 409, and the games origin answers 404 for its slug
   even if a directory with that name exists. ⚠️ The same holds for a gallery,

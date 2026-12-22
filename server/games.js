@@ -39,6 +39,7 @@ import {
 } from './saves.js';
 import { galleryForToken, galleryPublic, sharedMediaIn } from './galleries.js';
 import { mediaPath } from './media.js';
+import { upcomingPlays } from './plays.js';
 
 const ENTRY_FILE = 'index.html';
 // Login and sign-up bodies: three short strings.
@@ -70,7 +71,7 @@ const FEATURED_COUNT = 4;
 const DEFAULT_PUBLIC_DIR = path.resolve(import.meta.dirname, '..', 'public');
 
 export function createGamesApp({
-  db, gamesDir, mediaDir = null, pending = null, scoreRate, signupRate, unlockRate, saveRate,
+  db, gamesDir, mediaDir = null, pending = null, rooms = null, scoreRate, signupRate, unlockRate, saveRate,
   trustProxy = false, secureCookies = false,
   publicDir = DEFAULT_PUBLIC_DIR,
   emailLockout = createLockout(DEFAULT_EMAIL_LOCKOUT),
@@ -188,6 +189,10 @@ export function createGamesApp({
           joy: toEarn || null,
           // Whoever made it, as their avatar and alias — never a name here.
           maker: { alias: g.maker, ...avatarOf(db, g.maker_id) },
+          // Played together: who is in its rooms now, and the next time
+          // somebody named for it (server/rooms.js, server/plays.js).
+          playing: rooms ? rooms.playing(g.id) : 0,
+          play: upcomingPlays(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null,
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,

@@ -148,6 +148,24 @@
       "seeds": [],
       "scripts": ["studio/render3d.js"],
       "module": true
+    },
+    "multiplayer": {
+      "version": 1,
+      "core": false,
+      "what": "Playing together over the network — up to 16 signed-in players in a room the studio keeps: who is here, what each says about themselves, the state they share. With a waiting screen, everybody's avatar, and a way to tell the others what just happened.",
+      "shape": [
+        "- A game played together is Multiplayer: join once at boot, and Multiplayer.lobby is its title",
+        "  screen, its waiting room and its play-again, in place of Screens.title — never a WebSocket, a",
+        "  fetch loop or a player list of the game's own.",
+        "- What is true now is state — a player's own through Multiplayer.update, what all share through",
+        "  Multiplayer.set — and what just happened is Multiplayer.send. Every frame draws everybody in",
+        "  Multiplayer.players, the others from p.smooth, with Multiplayer.drawAvatar; what only one",
+        "  player should decide goes in if (Multiplayer.host).",
+        "- It plays alone too: the studio's preview is a room of one, and the game has to start in it."
+      ],
+      "files": ["multiplayer.js"],
+      "seeds": [],
+      "scripts": ["studio/multiplayer.js"]
     }
   }
 }

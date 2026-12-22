@@ -139,6 +139,46 @@ test('each chat with the last thing said in it, and who said it', () => {
   for (const row of rows) assert.ok(pressable(row), 'a row that lights up opens');
 });
 
+test('playing together: the way to make it a game for more than one, then its plays', () => {
+  // Not a multiplayer game yet: offered to whoever could make it one.
+  const plain = game();
+  assert.match(textOf(plain), /Up to 16 players/);
+  assert.ok(buttons(plain).includes('Add multiplayer'));
+  const theirs = game({ can_edit: false, mine: false, originator: false, open_edit: false });
+  assert.doesNotMatch(textOf(theirs), /Playing together/i, 'nothing to say to somebody who cannot add it');
+
+  // Holding the library: a time can be named, by anybody.
+  const soon = new Date(Date.now() + 3600 * 1000).toISOString();
+  const held = () => { S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' }); return renderModeBody(); };
+  game({ plays: [] });
+  const empty = held();
+  assert.match(textOf(empty), /No time set yet/);
+  assert.ok(!buttons(empty).includes('Add multiplayer'));
+  press(all(empty).find((n) => n.tag === 'button' && n.textContent === 'Schedule a play'));
+  assert.deepEqual(S.dialog, { kind: 'schedule-play' });
+  S.dialog = null;
+
+  game({
+    can_edit: false, mine: false, originator: false, open_edit: false,
+    plays: [
+      { id: 3, at: soon, made_by: 2, maker: 'Robin', room: 'play-3' },
+      { id: 4, at: new Date(Date.now() - 60 * 1000).toISOString(), made_by: 1, maker: 'Dann', room: 'play-4' },
+    ],
+  });
+  const tree = held();
+  assert.ok(buttons(tree).includes('Schedule a play'), 'asking people to a game is anybody\'s');
+  const rows = withClass(tree, 'overview-play');
+  assert.equal(rows.length, 2);
+  const [link] = withClass(rows[0], 'overview-row');
+  assert.equal(link.tag, 'a');
+  assert.equal(link.attrs.href, 'http://games.test/tank/?room=play-3', 'the play\'s own room');
+  assert.match(textOf(rows[0]), /Robin set it up/);
+  assert.match(textOf(rows[1]), /On now — come and join/);
+  assert.equal(withClass(rows[0], 'more').length, 0, 'somebody else\'s, in a game that is not yours to change');
+  assert.equal(withClass(rows[1], 'more').length, 1, 'your own to call off');
+  assert.deepEqual(conventionBreaks(tree), []);
+});
+
 test('its pictures are thumbnails, and the counts are links into the rest', () => {
   const tree = game();
   const thumbs = withClass(tree, 'overview-thumb');

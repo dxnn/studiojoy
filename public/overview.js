@@ -11,14 +11,16 @@
 
 import { h } from './dom.js';
 import {
-  S, render, openMode, showMode, urlAs,
+  S, api, say, problem, more, render, openMode, showMode, urlAs,
 } from './main.js';
 import { gameChoices } from './chat.js';
 import { renderArcSteps, arcCount } from './arc-card.js';
-import { openChat, readMark, marked } from './chats.js';
+import {
+  askBuilder, openChat, readMark, marked,
+} from './chats.js';
 import { lastSaid } from './sidebar.js';
 import { pictureInto } from './story-form.js';
-import { chooseFile } from './files.js';
+import { chooseFile, refreshFiles } from './files.js';
 import { plural } from './history.js';
 import { avatarHead, avatarOf } from './avatar.js';
 
@@ -106,6 +108,83 @@ const chatRow = (c) => h('button', {
 h('span', { class: 'overview-row-name' }, c.name, readMark(c)),
 h('span', { class: 'overview-row-sub', text: lastSaid(c, 'Nothing said yet') }));
 
+const MULTIPLAYER = 'studio/multiplayer.js';
+const MULTIPLAYER_ASK = 'Make this a game people play together, with the Multiplayer library: '
+  + 'everybody in the room on screen as their avatar, and the lobby as its start and its play-again.';
+
+// The library first — the studio's bytes, a person's to add — and then the
+// ask, waiting in the builder's box: the page's own code is the builder's.
+async function addMultiplayer() {
+  const res = await api('POST', `/api/projects/${S.slug}/libraries`, { name: 'multiplayer' });
+  if (!res.ok) { say(problem(res, 'Could not add multiplayer.'), true); return; }
+  await refreshFiles();
+  S.narrowPane = 'chat';
+  await openChat(S.chats.find((c) => c.builder)?.id);
+  askBuilder(MULTIPLAYER_ASK);
+}
+
+// A time, as this person's own clock and calendar say it.
+export const playTime = (at) => new Date(at).toLocaleString(undefined, {
+  weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+});
+
+// A play somebody named a time for: pressed anywhere, it is the game in that
+// play's own room, in a tab of its own — the way in, for everybody.
+function playRow(p, play) {
+  const mine = play.made_by === S.me.id;
+  return h('div', { class: 'overview-play' },
+    h('a', {
+      class: 'overview-row',
+      href: `${p.play_url}?room=${play.room}`,
+      target: '_blank',
+      rel: 'noopener',
+      title: 'Open the game in this play’s room',
+    },
+    h('span', { class: 'overview-row-name', text: playTime(play.at) }),
+    h('span', {
+      class: 'overview-row-sub',
+      text: Date.parse(play.at) <= Date.now() ? 'On now — come and join' : `${mine ? 'You' : play.maker} set it up`,
+    })),
+    mine || (p.can_edit && !p.archived) ? more(`play:${play.id}`, [{
+      text: 'Call it off',
+      danger: true,
+      onPick: async () => {
+        const res = await api('DELETE', `/api/projects/${S.slug}/plays/${play.id}`);
+        if (!res.ok) say(problem(res, 'Could not call it off.'), true);
+      },
+    }], { label: 'More about this play' }) : null);
+}
+
+// Whether this is a game for more than one, and when it is next played. A
+// game that is not one yet says so only to somebody who could make it one.
+function together(p) {
+  if (p.type === 'design' || !p.play_url) return null;
+  if (!S.files.some((f) => f.path === MULTIPLAYER)) {
+    return p.can_edit && !p.archived ? [
+      section('Playing together'),
+      h('div', { class: 'row wrap overview-note' },
+        h('span', { class: 'hint muted', text: 'Up to 16 players over the network, each as their avatar.' }),
+        h('div', { class: 'spacer' }),
+        h('button', {
+          text: 'Add multiplayer',
+          title: 'Give this game the multiplayer library, and an ask for the builder to use it',
+          onclick: addMultiplayer,
+        })),
+    ] : null;
+  }
+  const plays = p.plays ?? [];
+  return [
+    section('Playing together', p.archived ? null : h('button', {
+      text: 'Schedule a play',
+      title: 'Name a time; everybody is reminded',
+      onclick: () => { S.dialog = { kind: 'schedule-play' }; render(); },
+    })),
+    plays.length
+      ? plays.map((play) => playRow(p, play))
+      : h('div', { class: 'hint muted overview-note', text: 'No time set yet.' }),
+  ];
+}
+
 // A picture, small: pressed, it opens in See. One step, so one Back undoes it.
 function thumb(f) {
   const img = h('img', { alt: '' });
@@ -142,6 +221,8 @@ export function renderOverview() {
       p.plan ? planLine(p.plan) : null,
       renderArcSteps(p),
     ] : null,
+
+    together(p),
 
     section('Chats', choice(choices, 'new-chat')),
     S.chats.map(chatRow),

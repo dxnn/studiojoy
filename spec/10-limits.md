@@ -74,6 +74,14 @@ everybody else.
   gallery. Nor a cap on how long it takes: the studio's listener has
   `requestTimeout = 0` (Node's default would cut a request off at five
   minutes); the 60 s for its headers still holds.
+- Play rooms (§7): 16 seats a room, 32 rooms a game, one seat an account a
+  game, 400 sockets in all; a
+  message 16 KB in at most 32 pieces; a player's own state 4 KB, a room's
+  64 KB, a name in either and an event's ≤ 40 chars, a room's name ≤ 24 of
+  `[a-z0-9-]`; 80 messages / s / seat with a burst of 120, the rest
+  dropped; a reader a megabyte behind is dropped. In memory, like the
+  lockouts. Voice: at most 8 talking in a room (the library's own count).
+- Scheduled plays: 10 coming a game, at most 60 days ahead.
 - Sign-up: 5 / 10 min / IP; name ≤ 100 chars and control-free, password
   6–200 chars, email ≤ 254; body 1 KB, as is `/_login`'s.
 - Player sessions: 90 days, cookie `Max-Age` and row age both.

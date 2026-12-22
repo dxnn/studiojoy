@@ -271,6 +271,27 @@ and put the three lines it prints into `~/apps/studio.env`. ⚠️ Once means
 once: every browser subscribes with the public half, so a new pair silently
 stops all of them hearing anything. Push needs https.
 
+## Playing together
+
+Any game can be made multiplayer, whatever it started as: on the game's
+Overview, *Add multiplayer* puts the library in and hands the builder the
+ask to use it. Up to 16 signed-in players then share a room the studio
+keeps, and anybody in the studio can *Schedule a play* — everybody with the
+bell on is reminded ten minutes before and when it starts.
+
+- The rooms are WebSockets on the **games** hostname. Caddy passes them
+  through on its own. Any other proxy has to be told to forward the upgrade
+  — in nginx, `proxy_http_version 1.1`, `proxy_set_header Upgrade
+  $http_upgrade` and `proxy_set_header Connection "upgrade"` — or every
+  lobby says *Finding the others…* for ever.
+- ⚠️ A room lives in memory. Restarting the studio, which every deploy
+  does, ends every game being played.
+- ⚠️ **Voice is off** unless you set `VOICE_ICE_SERVERS`. It is WebRTC,
+  browser to browser: the studio never hears a word, but two players who
+  talk learn each other's network address, and so does any server you name.
+  `[]` is enough for players on one network; across the internet it wants
+  at least a STUN server, `[{"urls":"stun:stun.example.org:3478"}]`.
+
 ## Configuration
 
 Locally, settings come from the environment. On a server they come from
@@ -289,6 +310,7 @@ Locally, settings come from the environment. On a server they come from
 | `FFMPEG`, `FFPROBE` | `ffmpeg`, the `ffprobe` beside it | optional; with neither found, galleries compress nothing |
 | `TRUST_PROXY` | unset | `1` behind a proxy, or the sign-in lockout and the rate limits treat every visitor as one; never set it without a proxy |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | unset | web push, all three or none — see above |
+| `VOICE_ICE_SERVERS` | unset | a JSON list of WebRTC ICE servers; unset means no voice in multiplayer games — see above |
 
 ## Working on the studio
 

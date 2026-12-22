@@ -70,9 +70,19 @@ deliberately deferred.
   with several moods, or the same animals redrawn — `npm test` checks the
   shape, and ⚠️ a portrait must never measure a whole multiple of its height
   or the sprites library animates it (spec/ §6)
-- networked multiplayer: a turn-based room relay on the games origin — see
-  ideas/next-five.md. The boundary rules it needs (no cookie, its own rate
-  limit, caps) are settled and tested by the scoreboard now
+- ! play a multiplayer game on two real phones and behind the real proxy:
+  the WebSocket upgrade, a screen that locks and comes back, a full room.
+  Two desktop Chromiums on one laptop are all it has met (spec/ §7)
+- ⚠️ hear voice between two real browsers before `VOICE_ICE_SERVERS` is set
+  anywhere: its introductions were watched going both ways, and nothing
+  more — the headless browser here connects no WebRTC at all, a hand-wired
+  loopback on one page included (spec/ §4, §7)
+- keep a play room across a restart, or warn the players of one: every
+  deploy ends every game being played (spec/ §7)
+- ask *played together?* in Game Design, so a game can be born holding the
+  multiplayer library instead of having it added from the Overview
+- remind a player with no studio access of a scheduled play: they have no
+  bell to ring, and the catalog's line is all they get (spec/ §3)
 - the point-and-click control scheme: `Input.point()`, an answer about
   coordinate space, and a drawn controller cursor (ideas/control-schemes.md,
   "Deferred, and why")

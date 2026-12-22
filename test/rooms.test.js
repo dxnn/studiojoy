@@ -1,0 +1,359 @@
+// Rooms (server/rooms.js, spec/ §7): where a multiplayer game's players meet,
+// driven with Node's own WebSocket client against the games listener — the
+// three doors, what the studio keeps for a room, and its caps.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import {
+  setup, signIn, startGames, playerSignIn,
+} from './helpers.js';
+import {
+  MAX_STATE_BYTES, MAX_OWN_BYTES, MAX_PLAYERS, MAX_ROOMS_A_GAME, WHY, voiceConfig,
+} from '../server/rooms.js';
+import {
+  levelOf, gearLevels, playedTogether, makeGear, wearGear, listGear,
+} from '../server/gear.js';
+
+// The studio's real public/, so the library a game is given is the real one.
+const PUBLIC = path.resolve(import.meta.dirname, '..', 'public');
+
+async function studio(t, { library = true } = {}) {
+  const app = await setup({ publicDir: PUBLIC });
+  const games = await startGames(app);
+  t.after(async () => {
+    await games.close();
+    await app.close();
+  });
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tag', slug: 'tag' } });
+  if (library) {
+    const added = await app.client.json('POST', '/api/projects/tag/libraries', { body: { name: 'multiplayer' } });
+    assert.equal(added.status, 200);
+  }
+  return { app, games };
+}
+
+// Somebody's browser on the game's page: every message kept, and `next`
+// resolving with the first that fits — one that already came included.
+function connect(games, client, query = '', { origin = games.base, slug = 'tag' } = {}) {
+  const ws = new WebSocket(`${games.base.replace('http', 'ws')}/_rooms/${slug}${query}`, {
+    headers: { origin, ...(client?.peek() ? { cookie: client.peek() } : {}) },
+  });
+  const got = [];
+  const waiting = [];
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    const at = waiting.findIndex((w) => w.fits(m));
+    if (at === -1) got.push(m);
+    else waiting.splice(at, 1)[0].resolve(m);
+  };
+  ws.onerror = () => {};
+  return {
+    ws,
+    got,
+    send: (m) => ws.send(JSON.stringify(m)),
+    next(fits = () => true) {
+      const at = got.findIndex(fits);
+      if (at !== -1) return Promise.resolve(got.splice(at, 1)[0]);
+      return new Promise((resolve) => { waiting.push({ fits, resolve }); });
+    },
+    closed: new Promise((resolve) => { ws.onclose = (e) => resolve(e.code); }),
+  };
+}
+
+// An upgrade handed straight to the door, for what no client would send.
+function fakeUpgrade(url) {
+  const socket = {
+    destroyed: false, ended: false, end() { socket.ended = true; }, destroy() { socket.destroyed = true; }, on() {},
+  };
+  return { req: { url, method: 'GET', headers: {} }, socket };
+}
+
+const player = (app, games, n) => playerSignIn(app, games, {
+  email: `p${n}@example.com`, displayName: `Player ${n}`, alias: `Ace${n}`, client: games.newClient(),
+});
+const is = (t) => (m) => m.t === t;
+
+test('⚠️ the three doors: a game with the library, its own origin, and signed in', async (t) => {
+  const { app, games } = await studio(t);
+  const pat = await player(app, games, 1);
+
+  // No library: a person never said this game is one to play together.
+  await app.client.json('POST', '/api/projects', { body: { name: 'Solo', slug: 'solo' } });
+  assert.equal(await connect(games, pat, '', { slug: 'solo' }).closed, 1006);
+  assert.equal(await connect(games, pat, '', { slug: 'nothing-here' }).closed, 1006);
+  // Somebody else's page, with this player's cookie riding along.
+  assert.equal(await connect(games, pat, '', { origin: 'http://evil.example' }).closed, 1006);
+  assert.equal(await connect(games, pat, '?room=Not%20A%20Name').closed, 1006);
+
+  // An address that is not one: refused, and the studio is still standing.
+  const junk = fakeUpgrade('//');
+  games.rooms.upgrade(junk.req, junk.socket, Buffer.alloc(0));
+  assert.ok(junk.socket.destroyed || junk.socket.ended);
+
+  // Nobody signed in: taken, told why, and closed with the code that says so.
+  const stranger = connect(games, null);
+  assert.deepEqual(await stranger.next(), { t: 'no', why: 'sign-in' });
+  assert.equal(await stranger.closed, WHY['sign-in']);
+
+  const inside = connect(games, pat);
+  const welcome = await inside.next(is('welcome'));
+  assert.equal(welcome.room, 'open-1');
+  assert.equal(welcome.max, MAX_PLAYERS);
+  assert.equal(games.rooms.playing(app.db.prepare("SELECT id FROM projects WHERE slug = 'tag'").get().id), 1);
+});
+
+test('the studio keeps the room: who is here, what each said, what all share', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two, three] = await Promise.all([1, 2, 3].map((n) => player(app, games, n)));
+  const id = (n) => app.db.prepare('SELECT id FROM users WHERE email = ?').get(`p${n}@example.com`).id;
+
+  const a = connect(games, one);
+  const first = await a.next(is('welcome'));
+  assert.equal(first.you, id(1));
+  assert.equal(first.host, id(1), 'whoever came first runs the room');
+  assert.deepEqual(first.players.map((p) => [p.id, p.name]), [[id(1), 'Ace1']], '⚠️ an alias, never a name');
+  assert.deepEqual(first.state, {});
+  assert.deepEqual(Object.keys(first.players[0].avatar).sort(), ['body', 'hair', 'head', 'legs', 'levels', 'versions']);
+
+  a.send({ t: 'me', s: { x: 1, y: 2 } });
+  a.send({ t: 'set', s: { round: 1, coin3: { x: 5 } } });
+  assert.deepEqual(await a.next(is('set')), { t: 'set', s: { round: 1, coin3: { x: 5 } }, by: id(1) },
+    'what all share comes back to whoever set it, in its place in the order');
+
+  // Somebody who joins late is handed the game as it stands.
+  const b = connect(games, two);
+  const second = await b.next(is('welcome'));
+  assert.equal(second.host, id(1));
+  assert.deepEqual(second.state, { round: 1, coin3: { x: 5 } });
+  assert.deepEqual(second.players.map((p) => [p.id, p.state]), [[id(1), { x: 1, y: 2 }], [id(2), {}]]);
+  assert.deepEqual((await a.next(is('join'))).p, { ...second.players[1] });
+
+  // A player's own is theirs: merged, a null taking a key away, told to the others only.
+  b.send({ t: 'me', s: { x: 9 } });
+  b.send({ t: 'me', s: { x: null, hp: 3 } });
+  assert.deepEqual(await a.next(is('me')), { t: 'me', id: id(2), s: { x: 9 } });
+  assert.deepEqual(await a.next(is('me')), { t: 'me', id: id(2), s: { x: null, hp: 3 } });
+  b.send({ t: 'set', s: { coin3: null, round: 2 } });
+  await a.next(is('set'));
+  await b.next(is('set'));
+
+  // What just happened goes to everybody else, or to one.
+  const c = connect(games, three);
+  const third = await c.next(is('welcome'));
+  assert.deepEqual(third.state, { round: 2 });
+  assert.deepEqual(third.players.map((p) => p.state), [{ x: 1, y: 2 }, { hp: 3 }, {}]);
+  a.send({ t: 'say', e: 'boom', d: { x: 4 } });
+  a.send({ t: 'say', e: 'gift', d: 1, to: id(3) });
+  a.send({ t: 'say', e: 'done' });
+  assert.deepEqual(await b.next(is('say')), { t: 'say', e: 'boom', d: { x: 4 }, from: id(1) });
+  assert.deepEqual(await c.next(is('say')), { t: 'say', e: 'boom', d: { x: 4 }, from: id(1) });
+  assert.deepEqual(await c.next(is('say')), { t: 'say', e: 'gift', d: 1, from: id(1) });
+  assert.deepEqual(await b.next(is('say')), { t: 'say', e: 'done', d: null, from: id(1) }, 'the gift was not b\'s');
+  assert.equal(a.got.filter(is('say')).length, 0, 'never back to whoever said it');
+
+  // The host leaves: the next one in is the host, and the room goes on.
+  a.ws.close();
+  assert.deepEqual(await b.next(is('leave')), { t: 'leave', id: id(1), host: id(2) });
+  b.send({ t: 'say', e: 'still here' });
+  assert.equal((await c.next((m) => m.e === 'still here')).from, id(2));
+});
+
+test('seats: a room fills, the next opens, and an account has one seat', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two, three] = await Promise.all([1, 2, 3].map((n) => player(app, games, n)));
+
+  // Whoever opens a room says how many it seats.
+  const a = connect(games, one, '?max=2');
+  const b = connect(games, two, '?max=2');
+  assert.equal((await a.next(is('welcome'))).max, 2);
+  assert.equal((await b.next(is('welcome'))).room, 'open-1');
+  const c = connect(games, three, '?max=2');
+  assert.equal((await c.next(is('welcome'))).room, 'open-2', 'the open room was full');
+
+  // A room asked for by name is that room or nothing. ⚠️ And an account has
+  // one seat in a game: taking this one gives up the one it had.
+  const d = connect(games, one, '?room=saturday&max=1');
+  assert.equal((await d.next(is('welcome'))).room, 'saturday');
+  assert.deepEqual(await a.next(is('no')), { t: 'no', why: 'elsewhere' });
+  assert.equal(await a.closed, WHY.elsewhere);
+  const e = connect(games, two, '?room=saturday');
+  assert.deepEqual(await e.next(), { t: 'no', why: 'full' });
+  assert.equal(await e.closed, WHY.full);
+  assert.equal(b.ws.readyState, WebSocket.OPEN, 'refused a full room, the seat they had is still theirs');
+
+  // The same account in another tab takes its seat over, full room or not.
+  const again = connect(games, one, '?room=saturday');
+  assert.equal((await again.next(is('welcome'))).players.length, 1);
+  assert.deepEqual(await d.next(is('no')), { t: 'no', why: 'elsewhere' });
+  assert.equal(await d.closed, WHY.elsewhere);
+
+  // ⚠️ So one account cannot hold every room a game may have: each one it
+  // leaves is empty, and an empty one makes way at the cap.
+  let last = again;
+  for (let i = 0; i < MAX_ROOMS_A_GAME + 2; i += 1) {
+    last = connect(games, one, `?room=hop-${i}`);
+    assert.equal((await last.next()).t, 'welcome', `room ${i}`);
+  }
+  const fresh = connect(games, three, '?room=somewhere-new');
+  assert.equal((await fresh.next()).t, 'welcome');
+
+  // Somebody taken out of the studio is out of the room within the minute.
+  app.db.prepare('UPDATE users SET deleted = 1 WHERE email = ?').run('p3@example.com');
+  games.rooms.tick();
+  assert.equal(fresh.ws.readyState, WebSocket.OPEN, 'not before the minute');
+  // (A tick is a ping too: a beat for its answer, or that is why it goes.)
+  await new Promise((resolve) => { setTimeout(resolve, 30); });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61 * 1000 });
+  games.rooms.tick();
+  assert.equal(await fresh.closed, WHY['sign-in']);
+});
+
+test('⚠️ a room is capped: its state, a player\'s own, and how fast anybody talks', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  const a = connect(games, one);
+  const b = connect(games, two);
+  await a.next(is('welcome'));
+  await b.next(is('welcome'));
+
+  // One message is at most 16 KB, so a room fills a piece at a time.
+  const piece = 'x'.repeat(15000);
+  const fits = Math.floor(MAX_STATE_BYTES / 15010);
+  a.send({ t: 'set', s: { fine: 1 } });
+  for (let i = 0; i < fits; i += 1) a.send({ t: 'set', s: { [`k${i}`]: piece } });
+  a.send({ t: 'set', s: { fine: 2, over: piece } });
+  assert.match((await a.next(is('oops'))).why, /64 KB/);
+  a.send({ t: 'me', s: { big: 'x'.repeat(MAX_OWN_BYTES) } });
+  assert.match((await a.next(is('oops'))).why, /4 KB/);
+  // ⚠️ A name that is no key at all: it would be what the state *is*.
+  a.ws.send('{"t":"set","s":{"__proto__":{"polluted":true},"sneaked":1}}');
+  assert.match((await a.next(is('oops'))).why, /64 KB/);
+  // Nothing of a patch that did not fit was kept, and nobody else heard it.
+  // Taking a key away makes room again.
+  a.send({ t: 'set', s: { k0: null, after: piece } });
+  await b.next((m) => m.t === 'set' && m.s.after);
+  assert.equal(b.got.filter(is('me')).length, 0);
+  assert.equal(b.got.filter((m) => m.t === 'set' && m.s.over).length, 0);
+  const late = connect(games, await player(app, games, 3));
+  const { state } = await late.next(is('welcome'));
+  assert.equal(state.fine, 1);
+  assert.deepEqual(Object.keys(state).sort(), ['after', 'fine', 'k1', 'k2', 'k3']);
+  assert.equal(state.polluted, undefined);
+
+  // What is not a message is not answered, and does not end anything.
+  a.ws.send('not json');
+  a.ws.send(JSON.stringify({ t: 'set', s: [1, 2] }));
+  a.ws.send(JSON.stringify({ t: 'say', e: 'x'.repeat(41) }));
+  a.ws.send(JSON.stringify({ t: 'nonsense' }));
+
+  // A flood: a burst gets through and the rest is dropped, not queued.
+  for (let i = 0; i < 400; i += 1) a.send({ t: 'say', e: 'spam', d: i });
+  a.send({ t: 'say', e: 'last' });
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  const heard = b.got.filter((m) => m.e === 'spam').length;
+  assert.ok(heard >= 100 && heard < 200, `${heard} of 400 got through`);
+});
+
+test('⚠️ voice is off until the operator names its servers, and then every welcome carries them', async (t) => {
+  assert.equal(voiceConfig({}), null);
+  assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: '[]' }), [], 'on, for players on one network');
+  assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: '[{"urls":"stun:stun.example:3478"}]' }), [{ urls: 'stun:stun.example:3478' }]);
+  t.mock.method(console, 'error', () => {});
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: 'stun:stun.example' }), null, 'not a list: off, and said');
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: '{"urls":"x"}' }), null);
+  assert.equal(console.error.mock.callCount(), 2);
+
+  const { app, games } = await studio(t);
+  const pat = await player(app, games, 1);
+  assert.equal((await connect(games, pat).next(is('welcome'))).voice, null);
+  const loud = await startGames(app, { rooms: { voice: [{ urls: 'stun:stun.example:3478' }] } });
+  t.after(() => loud.close());
+  const there = loud.newClient();
+  there.use(pat.peek());
+  assert.deepEqual((await connect(loud, there).next(is('welcome'))).voice, [{ urls: 'stun:stun.example:3478' }]);
+});
+
+// A real PNG of a size, as the pixel editor saves one.
+function png(width, height) {
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(zlib.crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.alloc((width * 4 + 1) * height))), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+test('gear levels up with the minutes its owner plays together in it', async (t) => {
+  assert.deepEqual([0, 4, 5, 19, 20, 45, 80, 500].map(levelOf), [1, 1, 2, 2, 3, 4, 5, 11]);
+
+  const { app, games } = await studio(t);
+  const [one, two] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  const id = (n) => app.db.prepare('SELECT id FROM users WHERE email = ?').get(`p${n}@example.com`).id;
+  const hat = makeGear(app.db, id(1), { slot: 'head', name: 'Hat', bytes: png(32, 32) });
+  const spare = makeGear(app.db, id(1), { slot: 'body', name: 'Coat', bytes: png(32, 28) });
+  wearGear(app.db, id(1), { head: hat.id });
+  assert.deepEqual(gearLevels(app.db, id(1)), { head: 1 });
+
+  for (let i = 0; i < 5; i += 1) playedTogether(app.db, id(1));
+  assert.deepEqual(gearLevels(app.db, id(1)), { head: 2 }, 'five minutes in it');
+  const mine = listGear(app.db, id(1));
+  assert.equal(mine.find((g) => g.id === hat.id).level, 2);
+  assert.equal(mine.find((g) => g.id === spare.id).level, 1, 'only what was worn');
+  assert.equal(listGear(app.db, id(2)).find((g) => g.id === hat.id).level, 1, 'a level is its owner\'s own');
+
+  // In a room: the avatar says its levels, and a minute counts for whoever
+  // did something in it with somebody else there.
+  let clock = Date.now();
+  const timed = await startGames(app, { rooms: { now: () => clock } });
+  t.after(() => timed.close());
+  const cookies = (client) => { const c = timed.newClient(); c.use(client.peek()); return c; };
+  const a = connect(timed, cookies(one));
+  const welcome = await a.next(is('welcome'));
+  assert.deepEqual(welcome.players[0].avatar.levels, { head: 2 });
+  assert.equal(welcome.players[0].level, 2);
+
+  const xp = () => app.db.prepare('SELECT xp FROM gear_owned WHERE user_id = ? AND gear_id = ?').get(id(1), hat.id).xp;
+  a.send({ t: 'me', s: { x: 1 } });
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  clock += 61 * 1000;
+  timed.rooms.tick();
+  assert.equal(xp(), 5, 'alone in a room is not playing together');
+
+  const b = connect(timed, cookies(two));
+  await b.next(is('welcome'));
+  a.send({ t: 'me', s: { x: 2 } });
+  await b.next(is('me'));
+  clock += 61 * 1000;
+  timed.rooms.tick();
+  assert.equal(xp(), 6);
+  // A tick is a ping too, and a seat that has not answered the last is let
+  // go: a beat for the answers, or the room is empty and proves nothing.
+  const beat = () => new Promise((resolve) => { setTimeout(resolve, 30); });
+  await beat();
+  clock += 61 * 1000;
+  timed.rooms.tick();
+  assert.equal(xp(), 6, 'a minute nothing was done in is not played');
+  assert.equal(timed.rooms.playing(app.db.prepare('SELECT id FROM projects WHERE slug = ?').get('tag').id), 2);
+
+  // ⚠️ The ticks are 25 s apart, and a minute is still a minute: five in five.
+  for (let i = 0; i < 12; i += 1) {
+    a.send({ t: 'me', s: { x: 10 + i } });
+    await beat();
+    clock += 25 * 1000;
+    timed.rooms.tick();
+  }
+  assert.equal(xp(), 11);
+});

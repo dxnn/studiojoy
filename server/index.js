@@ -4,6 +4,8 @@ import path from 'node:path';
 import { openDb } from './db.js';
 import { createApp } from './app.js';
 import { createGamesApp } from './games.js';
+import { createRooms, voiceConfig } from './rooms.js';
+import { startReminders } from './plays.js';
 import { createBroker } from './broker.js';
 import { createMutex } from './files/mutex.js';
 import { createPending } from './files/pending.js';
@@ -85,14 +87,24 @@ const studio = http.createServer(createApp({
   push: pushConfig(),
   compressor,
 }));
+// Where a multiplayer game's players meet: WebSockets, on the games origin
+// alone (server/rooms.js). ⚠️ A proxy in front has to pass the upgrade on.
+const rooms = createRooms({
+  db, gamesDir, gamesUrl, trustProxy: process.env.TRUST_PROXY === '1', voice: voiceConfig(),
+});
 const games = http.createServer(createGamesApp({
   db,
   gamesDir,
   mediaDir,
   pending,
+  rooms,
   trustProxy: process.env.TRUST_PROXY === '1',
   secureCookies: process.env.NODE_ENV === 'production',
 }));
+games.on('upgrade', rooms.upgrade);
+// And the reminders that get people to a play somebody scheduled
+// (server/plays.js): said only while this process is up.
+startReminders({ db, broker, push: pushConfig() });
 
 // Without these, a port clash surfaces as an unhandled 'error' event and a
 // stack trace, which says nothing useful about what to do next.
@@ -144,6 +156,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     if (closing) process.exit(1);
     closing = true;
     console.log('\nshutting down');
+    rooms.close();
     studio.closeAllConnections();
     games.closeAllConnections();
     let open = 2;
