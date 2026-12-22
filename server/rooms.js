@@ -41,6 +41,13 @@ export const MAX_SOCKETS = 400;
 // one may be state — so the library's own numbers have to stay under these.
 const BURST = 120;
 const A_SECOND = 80;
+// ⚠️ And bytes, not only messages: every one is passed on to every other
+// seat, and a reader a megabyte behind is dropped (server/ws.js) — so by
+// count alone, one seat sending the biggest message it may, as fast as it
+// may, got everybody else in its room dropped. A game's own traffic is a few
+// KB a second; the burst is a whole room's state set at once, twice over.
+const BYTES_BURST = 2 * MAX_STATE_BYTES;
+const BYTES_A_SECOND = 32 * 1024;
 const EVENT_CHARS = 40;
 const PING_MS = 25 * 1000;
 // A room everybody has left is kept this long, for whoever's wifi blinked.
@@ -183,15 +190,25 @@ export function createRooms({
   function heard(room, seat, text) {
     // A second's worth comes back every second, up to the burst.
     const at = now();
-    seat.tokens = Math.min(BURST, seat.tokens + (at - seat.at) / 1000 * A_SECOND);
+    const seconds = (at - seat.at) / 1000;
+    seat.tokens = Math.min(BURST, seat.tokens + seconds * A_SECOND);
+    seat.bytes = Math.min(BYTES_BURST, seat.bytes + seconds * BYTES_A_SECOND);
     seat.at = at;
-    if (seat.tokens < 1) return;
+    const oops = (why) => seat.ws.send(JSON.stringify({ t: 'oops', why }));
+    if (seat.tokens < 1 || seat.bytes < text.length) {
+      // Said once each time it starts, not once a message: the library is
+      // waiting to hear its own `set` back, and has to know it will not.
+      if (!seat.hushed) oops('too much at once — some of it was dropped');
+      seat.hushed = true;
+      return;
+    }
+    seat.hushed = false;
     seat.tokens -= 1;
+    seat.bytes -= text.length;
     let m;
     try { m = JSON.parse(text); } catch { return; }
     if (!plain(m)) return;
     seat.active = true;
-    const oops = (why) => seat.ws.send(JSON.stringify({ t: 'oops', why }));
     if (m.t === 'me' && plain(m.s)) {
       if (!patch(seat.own, m.s, MAX_OWN_BYTES)) {
         return oops('a player\'s own state is at most 4 KB, each name in it at most 40 letters');
@@ -273,6 +290,7 @@ export function createRooms({
       own: holding(),
       ws,
       tokens: BURST,
+      bytes: BYTES_BURST,
       at: now(),
       ponged: true,
       active: false,
@@ -319,6 +337,10 @@ export function createRooms({
     // counted from now a minute would be 75. Never more than one behind, so a
     // laptop that slept does not wake up owing an hour of them.
     if (minute) lastMinute = Math.max(lastMinute + MINUTE_MS, now() - MINUTE_MS);
+    // ⚠️ A minute an account, not a minute a seat: somebody in three games at
+    // once has played one minute, and a game's own code can open a seat in
+    // any other game its player could.
+    const played = new Set();
     for (const room of rooms.values()) {
       for (const seat of [...room.seats.values()]) {
         if (!seat.ponged) {
@@ -335,11 +357,12 @@ export function createRooms({
           if (!stillIn.get(seat.id)) seat.ws.close(WHY['sign-in']);
         }
         const playing = [...room.seats.values()].filter((s) => s.active);
-        if (room.seats.size > 1) for (const seat of playing) playedTogether(db, seat.id);
+        if (room.seats.size > 1) for (const seat of playing) played.add(seat.id);
         for (const seat of playing) seat.active = false;
       }
       if (room.seats.size === 0 && now() - room.emptySince >= EMPTY_MS) rooms.delete(room.key);
     }
+    for (const id of played) playedTogether(db, id);
   }
   // ⚠️ A timer is an event handler too: nothing thrown in a tick gets out.
   const timer = setInterval(() => {

@@ -16,6 +16,10 @@ const MAX_WAITING_BYTES = 1024 * 1024;
 const MAX_PIECES = 32;
 // How long a socket that has been said goodbye to is waited on.
 const LINGER_MS = 2000;
+// The most pings answered in a second. ⚠️ A page cannot send one — only a
+// browser's own plumbing can, and rarely — so a stream of them is something
+// else talking, and every answer is a write no room's limit counts.
+const PINGS_A_SECOND = 5;
 
 const TEXT = 1;
 const BINARY = 2;
@@ -86,6 +90,8 @@ export function accept(req, socket, head, { maxBytes = MAX_MESSAGE_BYTES } = {})
   // A message that arrives in pieces, until its last.
   let parts = [];
   let partsBytes = 0;
+  let pings = 0;
+  let pingSecond = 0;
 
   function over(code) {
     if (!ws.open) return;
@@ -155,6 +161,13 @@ export function accept(req, socket, head, { maxBytes = MAX_MESSAGE_BYTES } = {})
         if (!fin || length > 125) return ws.close(1002);
         if (opcode === CLOSE) return ws.close(length >= 2 ? payload.readUInt16BE(0) : 1000);
         if (opcode === PING) {
+          const second = Math.floor(Date.now() / 1000);
+          if (second !== pingSecond) {
+            pingSecond = second;
+            pings = 0;
+          }
+          pings += 1;
+          if (pings > PINGS_A_SECOND) return ws.close(1008);
           if (!write(frame(PONG, payload))) return undefined;
         } else if (opcode === PONG) ws.onpong?.();
         else return ws.close(1002);

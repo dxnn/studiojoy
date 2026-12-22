@@ -124,6 +124,25 @@ test('a ping is answered with its own bytes, and a pong is heard', () => {
   assert.equal(ponged, 1);
 });
 
+// A page cannot ping: a flood of them is not a browser, and each answer is a
+// write on the one loop the whole studio shares, counted by nothing else.
+test('⚠️ a stream of pings is not answered for ever: past a few a second the socket is closed', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 5000 });
+  const { socket, ws } = open();
+  let closed = null;
+  ws.onclose = (code) => { closed = code; };
+  for (let i = 0; i < 5; i += 1) socket.emit('data', masked(9, ''));
+  assert.equal(socket.written.length, 5);
+  assert.equal(closed, null);
+  // The next second is a new count: a browser's own keep-alive is never near it.
+  t.mock.timers.setTime(6000);
+  for (let i = 0; i < 5; i += 1) socket.emit('data', masked(9, ''));
+  assert.equal(closed, null);
+  socket.emit('data', Buffer.concat([masked(9, ''), masked(9, ''), masked(9, '')]));
+  assert.equal(closed, 1008);
+  assert.equal(socket.written.length, 11, 'ten pongs and a goodbye, and the rest unread');
+});
+
 test('⚠️ what is not a browser\'s frame ends it, each with the RFC\'s code', () => {
   const codeOf = (socket) => socket.written.at(-1).readUInt16BE(2);
   const cases = [

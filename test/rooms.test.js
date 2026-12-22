@@ -85,6 +85,7 @@ test('⚠️ the three doors: a game with the library, its own origin, and signe
   assert.equal(await connect(games, pat, '', { slug: 'nothing-here' }).closed, 1006);
   // Somebody else's page, with this player's cookie riding along.
   assert.equal(await connect(games, pat, '', { origin: 'http://evil.example' }).closed, 1006);
+  assert.equal(await connect(games, pat, '', { origin: 'null' }).closed, 1006, 'a page with no origin of its own');
   assert.equal(await connect(games, pat, '?room=Not%20A%20Name').closed, 1006);
 
   // An address that is not one: refused, and the studio is still standing.
@@ -96,6 +97,10 @@ test('⚠️ the three doors: a game with the library, its own origin, and signe
   const stranger = connect(games, null);
   assert.deepEqual(await stranger.next(), { t: 'no', why: 'sign-in' });
   assert.equal(await stranger.closed, WHY['sign-in']);
+  // Nor somebody taken out of the studio, whose cookie is still in a browser.
+  const gone = await player(app, games, 9);
+  app.db.prepare("UPDATE users SET deleted = 1 WHERE email = 'p9@example.com'").run();
+  assert.deepEqual(await connect(games, gone).next(), { t: 'no', why: 'sign-in' });
 
   const inside = connect(games, pat);
   const welcome = await inside.next(is('welcome'));
@@ -254,6 +259,19 @@ test('⚠️ a room is capped: its state, a player\'s own, and how fast anybody 
   await new Promise((resolve) => { setTimeout(resolve, 150); });
   const heard = b.got.filter((m) => m.e === 'spam').length;
   assert.ok(heard >= 100 && heard < 200, `${heard} of 400 got through`);
+  // Whoever sent it is told, once: the library is waiting for its own back.
+  assert.equal(a.got.filter(is('oops')).length, 1);
+  assert.match(a.got.find(is('oops')).why, /too much at once/);
+
+  // ⚠️ And by weight: the biggest message a seat may send, as fast as it
+  // may, was 1.9 MB in one burst to every other seat — and a reader a
+  // megabyte behind is dropped, so one seat could empty its room.
+  const big = 'x'.repeat(15 * 1024);
+  for (let i = 0; i < 30; i += 1) b.send({ t: 'say', e: 'big', d: big });
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  const heavy = a.got.filter((m) => m.e === 'big').length;
+  assert.ok(heavy >= 7 && heavy <= 9, `${heavy} of 30 big ones got through`);
+  assert.equal(b.got.filter(is('oops')).length, 1);
 });
 
 test('⚠️ voice is the operator\'s switch: on with no server named, off when they say so, and every welcome says which', async (t) => {
@@ -360,4 +378,20 @@ test('gear levels up with the minutes its owner plays together in it', async (t)
     timed.rooms.tick();
   }
   assert.equal(xp(), 11);
+
+  // ⚠️ A minute an account, not a minute a seat: in two games at once it is
+  // still one minute played — and a game's own code can open the other seat.
+  await app.client.json('POST', '/api/projects', { body: { name: 'Chase', slug: 'chase' } });
+  await app.client.json('POST', '/api/projects/chase/libraries', { body: { name: 'multiplayer' } });
+  const a2 = connect(timed, cookies(one), '', { slug: 'chase' });
+  await a2.next(is('welcome'));
+  const b2 = connect(timed, cookies(two), '', { slug: 'chase' });
+  await b2.next(is('welcome'));
+  a.send({ t: 'me', s: { x: 99 } });
+  a2.send({ t: 'me', s: { x: 99 } });
+  await b2.next(is('me'));
+  await beat();
+  clock += 61 * 1000;
+  timed.rooms.tick();
+  assert.equal(xp(), 12);
 });
