@@ -49,8 +49,9 @@ API key and decide how much a day it may spend.
 
 ## A look around
 
-The pills over a game — Speak, See, Hear, Touch, Files, Recall, Share — pick
-what you are working on.
+The pills over a game — Overview, Speak, See, Hear, Touch, Files, Recall,
+Share — pick what you are working on. Overview is the map of the rest:
+whether the game is published, who may change it, how far along it is.
 
 <p align="center">
   <img src="docs/screenshots/chat.jpg" width="100%" alt="A game's chat: a person asks for a change, the helper says what it changed, and the game runs on the right">
