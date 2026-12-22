@@ -508,8 +508,10 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   // Ace stops talking, and is let go; I leave the room, and my microphone is off.
   p.sockets[0].say({ t: 'me', id: 1, s: { _voice: null } });
   assert.equal(p.peers[0].did.at(-1), 'closed');
+  assert.equal(button.style.display, 'block');
   p.sockets[0].drop();
   await settle();
   assert.equal(p.tracks[0].stopped, true);
   assert.equal(p.M.me.talking, false);
+  assert.equal(button.style.display, 'none', 'no button out of the room: it would do nothing');
 });

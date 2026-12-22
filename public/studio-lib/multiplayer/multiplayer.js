@@ -350,27 +350,34 @@ const Multiplayer = (function () {
       socket = null;
       // Out of the room is out of the talk: the microphone goes off with it.
       if (mic) talk(false);
-      // Too many playing is the one refusal that waiting mends.
-      if (status === "busy") {
-        setTimeout(connect, soon(10000));
-        return;
-      }
-      // Told why, and it is not something waiting mends.
-      if (status !== "joining" && status !== "in") return;
-      // ⚠️ Alone only where no studio is behind the page at all — one puts
-      // where the save is kept into every page it serves. Behind one, a room
-      // that could not be reached is looked for again: a studio restarting,
-      // or a phone that dropped the first try, is not a game for one, and
-      // a lobby that said "You" and Start would be saying it is.
-      if (!opened && myId === null && !document.getElementById("studio-saves")) {
-        console.warn("Multiplayer: no studio behind this page — playing alone");
-        alone();
-        return;
-      }
-      status = "joining";
-      tries += 1;
-      setTimeout(connect, soon(Math.min(10000, 500 * 2 ** tries)));
+      lost(opened);
+      // And its button, which does nothing out here.
+      paintMic();
     };
+  }
+
+  // The socket is gone: look again, or not, by what was last said.
+  function lost(opened) {
+    // Too many playing is the one refusal that waiting mends.
+    if (status === "busy") {
+      setTimeout(connect, soon(10000));
+      return;
+    }
+    // Told why, and it is not something waiting mends.
+    if (status !== "joining" && status !== "in") return;
+    // ⚠️ Alone only where no studio is behind the page at all — one puts
+    // where the save is kept into every page it serves. Behind one, a room
+    // that could not be reached is looked for again: a studio restarting,
+    // or a phone that dropped the first try, is not a game for one, and
+    // a lobby that said "You" and Start would be saying it is.
+    if (!opened && myId === null && !document.getElementById("studio-saves")) {
+      console.warn("Multiplayer: no studio behind this page — playing alone");
+      alone();
+      return;
+    }
+    status = "joining";
+    tries += 1;
+    setTimeout(connect, soon(Math.min(10000, 500 * 2 ** tries)));
   }
 
   // About that long: not everybody a restart dropped comes back at once.
