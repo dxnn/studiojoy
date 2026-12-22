@@ -81,6 +81,16 @@ deliberately deferred.
   deploy ends every game being played (spec/ §7)
 - ask *played together?* in Game Design, so a game can be born holding the
   multiplayer library instead of having it added from the Overview
+- give the 3D library a picture that stands up and faces the camera: a 3D
+  game showing its players' avatars, a name or an icon has to reach three.js
+  for a `Sprite` itself, and lift what is over a head by the sprite's
+  `center`, not a height in the world (two games do, the same way)
+- decide whether `Render3D.follow` should ease where the camera looks as
+  well as where it is: easing only the position swings the whole view
+  sideways on every turn, so a game that wants it smooth turns the easing
+  off and does its own (⚠️ the compatibility law: Roll a ball's look moves)
+- say which row of the catalog's *Playing now* is the room you are in: its
+  Join moves your seat to the new tab and ends the other one
 - remind a player with no studio access of a playtime: they have no
   bell to ring, and the catalog's line is all they get (spec/ §3)
 - give the wardrobe's gear-name field an id: without one a render from

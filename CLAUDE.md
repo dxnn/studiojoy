@@ -601,7 +601,11 @@ specified:
   it cannot reach is looked for again, never played alone. ⚠️ Its version 1 has reached no game yet, which is the last
   moment its calls can change (the compatibility law). Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
-  a phone, never behind a proxy, never with more than two. **Playtimes**
+  a phone, never behind a proxy, never with more than two. The catalog is
+  headed by **Playing now** (§6): a row a room somebody is in, who is in it
+  and a Join, to a signed-in player only, asked for again every ten seconds.
+  Seen in the MCP browser at 1280 and 390 with two players in a room; ⚠️ Join
+  on the room you are already in moves your seat to the new tab. **Playtimes**
   (§3, §6): anybody names a time on a game's Overview, and every bell that
   is on hears ten minutes ahead and at the start — seen arrive over SSE,
   never through a real push service. A piece of gear's **level** (§3) goes
