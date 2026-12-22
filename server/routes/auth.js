@@ -74,13 +74,16 @@ export function authRoutes(r) {
 
   // Who else is in the studio. Names and avatars only: the sidebar's Crew tab
   // shows the people beside the helpers, the chat their heads, and an email
-  // address is more than a list of who is here needs. Studio access only — a
-  // player is somebody on a scoreboard, not somebody in the crew.
+  // address is more than a list of who is here needs. Both names — the one
+  // the studio calls them and the alias they chose, which is who they are on
+  // every scoreboard — so the Crew is where the two are matched up. Studio
+  // access only — a player is somebody on a scoreboard, not somebody in the
+  // crew.
   r.get('/api/users', (ctx) => {
     requireAuth(ctx);
     const rows = ctx.db
       .prepare(
-        `SELECT id, display_name FROM users
+        `SELECT id, display_name, alias FROM users
           WHERE deleted = 0 AND studio_access = 1
           ORDER BY display_name COLLATE NOCASE`,
       )
@@ -88,6 +91,7 @@ export function authRoutes(r) {
     json(ctx.res, 200, rows.map((u) => ({
       id: u.id,
       display_name: u.display_name,
+      alias: u.alias,
       avatar: avatarOf(ctx.db, u.id),
     })));
   });

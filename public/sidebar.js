@@ -353,7 +353,9 @@ function chatRows(matches) {
 // clicked with nowhere to write it answers rather than going dead: the row
 // lights up, so it has to do something when it is pressed.
 function crewRows(matches) {
-  const people = S.people.filter((p) => matches(p.display_name));
+  // Found by either name: the alias is the one a scoreboard just showed you.
+  const aliasOf = (p) => (p.id === S.me.id ? S.me.alias : p.alias) ?? '';
+  const people = S.people.filter((p) => matches(p.display_name) || matches(aliasOf(p)));
   const helpers = helperRows(matches);
   return [
     // Your avatar and the gear to dress it in (wardrobe.js): a place, so it
@@ -365,8 +367,11 @@ function crewRows(matches) {
     })),
     h('div', { class: 'section-label', text: 'Humans' }),
     people.length
-      // Lined up, each their whole avatar over their name: the one place in
-      // the studio everybody is seen together.
+      // Lined up, each their whole avatar over both their names — the one
+      // the studio calls them, and under it the alias they chose, which is
+      // who they are on every scoreboard: the one place in the studio
+      // everybody is seen together, and where the two names are matched up.
+      // The `@` menu and your own row keep the studio's name alone.
       ? h('div', { class: 'crew-line' }, people.map((p) => {
         const you = p.id === S.me.id;
         // Their figure, and on a click their page (person.js) — yours being
@@ -376,7 +381,9 @@ function crewRows(matches) {
             class: 'hname',
             title: you ? 'You — your wardrobe' : `${p.display_name}’s page`,
             onclick: () => (you ? openWardrobe() : openPerson(p.id)),
-          }, avatarFigure(you ? S.me.avatar : p.avatar, { size: 'crew' }), h('span', { text: p.display_name })),
+          }, avatarFigure(you ? S.me.avatar : p.avatar, { size: 'crew' }),
+          h('span', { text: p.display_name }),
+          aliasOf(p) ? h('span', { class: 'crew-alias', text: aliasOf(p) }) : null),
           you ? h('span', { class: 'tag', text: 'you' }) : null);
       }))
       : nothing('Nobody yet — accounts are made with npm run adduser.'),

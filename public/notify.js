@@ -177,11 +177,11 @@ export function notifyMessage(data) {
   });
 }
 
-// A game is about to be played together (server/plays.js). Said whether or
-// not the studio is on screen — it is a time, not a mark, and nothing in the
-// page says it — and a press lands on that game's Overview, where the way in
-// is. The same tag as the push for it, so nobody is told twice.
-export function notifyPlay(data) {
+// A playtime is near (server/playtimes.js). Said whether or not the studio
+// is on screen — it is a time, not a mark, and nothing in the page says it —
+// and a press lands on that game's Overview, where the way in is. The same
+// tag as the push for it, so nobody is told twice.
+export function notifyPlaytime(data) {
   if (notifyState() !== 'on') return;
   show(data.title, {
     body: data.body,

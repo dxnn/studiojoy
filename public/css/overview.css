@@ -33,8 +33,8 @@
 .overview-row-sub { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overview-row.marked .overview-row-sub { color: var(--text); }
 /* A play somebody set a time for: the row is the way in, its ··· beside it. */
-.overview-play { display: flex; align-items: center; margin-right: 12px; }
-.overview-play .overview-row { flex: 1; min-width: 0; margin-right: 4px; text-decoration: none; }
+.overview-playtime { display: flex; align-items: center; margin-right: 12px; }
+.overview-playtime .overview-row { flex: 1; min-width: 0; margin-right: 4px; text-decoration: none; }
 .overview-note { margin: 2px 16px 2px 22px; }
 
 /* Every step of the arc: a number until it is earned, then a tick in the

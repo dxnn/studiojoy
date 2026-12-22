@@ -25,7 +25,7 @@ import { gearRoutes } from './routes/gear.js';
 import { decorationRoutes } from './routes/decorations.js';
 import { pushRoutes } from './routes/push.js';
 import { planRoutes } from './routes/plans.js';
-import { scheduledPlayRoutes } from './routes/scheduled-plays.js';
+import { playtimeRoutes } from './routes/playtimes.js';
 import { galleryRoutes } from './routes/galleries.js';
 import { tell } from './notify.js';
 import { ensureAnnouncements } from './announcements.js';
@@ -112,7 +112,7 @@ export function createApp({
   decorationRoutes(r);
   pushRoutes(r);
   planRoutes(r);
-  scheduledPlayRoutes(r);
+  playtimeRoutes(r);
   galleryRoutes(r);
 
   // Unknown /api paths are 404 for every method. Without this the static

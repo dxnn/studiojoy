@@ -21,6 +21,8 @@
 .srow.crew-card { position: relative; margin: 0; padding: 8px 4px 4px; }
 .srow.crew-card .hname { flex-direction: column; gap: 6px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
 .srow.crew-card .tag { position: absolute; top: 4px; right: 4px; }
+/* The alias they chose, under the name the studio calls them. */
+.crew-alias { margin-top: -4px; font-size: 12px; color: var(--muted); }
 .avatar-figure.crew { width: 96px; }
 .msg .from { display: flex; align-items: center; gap: 7px; }
 .msg .from .avatar-head { width: 33px; height: 33px; }

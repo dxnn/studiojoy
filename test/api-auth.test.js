@@ -99,6 +99,7 @@ test('the crew list is names, without addresses', async (t) => {
   assert.deepEqual(res.body.map((u) => u.display_name).sort(), ['Bea', 'Dann']);
   for (const user of res.body) {
     assert.ok(user.id, 'each one is identified');
+    assert.match(user.alias, /^Alias \d+$/, 'with the name they go by on a scoreboard, for the Crew');
     assert.ok(!('email' in user), 'and no address travels with it');
     assert.ok(!('password_hash' in user));
   }

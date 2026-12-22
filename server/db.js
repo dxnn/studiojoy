@@ -497,10 +497,10 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_decorations_season ON decorations (season, made_by)`,
-  // A time a multiplayer game will be played together (server/plays.js).
-  // `at` is UTC; `reminded` is how far its reminders have got — 0 none, 1 the
-  // one ten minutes ahead, 2 the one when it starts.
-  `CREATE TABLE IF NOT EXISTS scheduled_plays (
+  // A playtime: a time a multiplayer game will be played together
+  // (server/playtimes.js). `at` is UTC; `reminded` is how far its reminders
+  // have got — 0 none, 1 the one ten minutes ahead, 2 the one when it starts.
+  `CREATE TABLE IF NOT EXISTS playtimes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id INTEGER NOT NULL REFERENCES projects,
     at TEXT NOT NULL,
@@ -508,7 +508,7 @@ const MIGRATIONS = [
     reminded INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   )`,
-  `CREATE INDEX IF NOT EXISTS idx_scheduled_plays_at ON scheduled_plays (at)`,
+  `CREATE INDEX IF NOT EXISTS idx_playtimes_at ON playtimes (at)`,
 ];
 
 export function openDb(dbPath) {

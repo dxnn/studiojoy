@@ -39,7 +39,7 @@ import {
 } from './saves.js';
 import { galleryForToken, galleryPublic, sharedMediaIn } from './galleries.js';
 import { mediaPath } from './media.js';
-import { upcomingPlays } from './plays.js';
+import { upcomingPlaytimes } from './playtimes.js';
 
 const ENTRY_FILE = 'index.html';
 // Login and sign-up bodies: three short strings.
@@ -189,10 +189,10 @@ export function createGamesApp({
           joy: toEarn || null,
           // Whoever made it, as their avatar and alias — never a name here.
           maker: { alias: g.maker, ...avatarOf(db, g.maker_id) },
-          // Played together: who is in its rooms now, and the next time
-          // somebody named for it (server/rooms.js, server/plays.js).
+          // Played together: who is in its rooms now, and its next playtime
+          // (server/rooms.js, server/playtimes.js).
           playing: rooms ? rooms.playing(g.id) : 0,
-          play: upcomingPlays(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null,
+          playtime: upcomingPlaytimes(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null,
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,

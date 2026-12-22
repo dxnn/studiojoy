@@ -176,15 +176,15 @@ const card = (g) => {
     has(g.joy) ? `<span class="joy"><small>joy to earn</small> ${num(g.joy)}</span>` : '',
     g.playing ? `<span class="now"><small>playing now</small> ${num(g.playing)}</span>` : '',
   ].join('');
-  // The next time it is played together (server/plays.js): the way into that
-  // play's room, its time put into the reader's own by the page's script.
-  const play = g.play
-    ? `<a class="players" href="/${slug}/?room=${escapeHtml(g.play.room)}">Playing together `
-      + `<time datetime="${escapeHtml(g.play.at)}">${escapeHtml(g.play.at.slice(0, 16).replace('T', ' '))} UTC</time></a>`
+  // Its next playtime (server/playtimes.js): the way into that playtime's
+  // room, its time put into the reader's own by the page's script.
+  const playtime = g.playtime
+    ? `<a class="players" href="/${slug}/?room=${escapeHtml(g.playtime.room)}">Playtime `
+      + `<time datetime="${escapeHtml(g.playtime.at)}">${escapeHtml(g.playtime.at.slice(0, 16).replace('T', ' '))} UTC</time></a>`
     : '';
   return `<li><a href="/${slug}/"${hero}>${figure(g.maker)}<span class="name">${icon}${escapeHtml(g.name)}</span>`
     + `${nums ? `<span class="nums">${nums}</span>` : ''}</a>`
-    + `<a class="players" href="/${slug}/_players">Scores &amp; trophies</a>${play}</li>`;
+    + `<a class="players" href="/${slug}/_players">Scores &amp; trophies</a>${playtime}</li>`;
 };
 
 export function catalogPage({ games, player = null }) {

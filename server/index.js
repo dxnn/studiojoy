@@ -5,7 +5,7 @@ import { openDb } from './db.js';
 import { createApp } from './app.js';
 import { createGamesApp } from './games.js';
 import { createRooms, voiceConfig } from './rooms.js';
-import { startReminders } from './plays.js';
+import { startReminders } from './playtimes.js';
 import { createBroker } from './broker.js';
 import { createMutex } from './files/mutex.js';
 import { createPending } from './files/pending.js';
@@ -102,8 +102,8 @@ const games = http.createServer(createGamesApp({
   secureCookies: process.env.NODE_ENV === 'production',
 }));
 games.on('upgrade', rooms.upgrade);
-// And the reminders that get people to a play somebody scheduled
-// (server/plays.js): said only while this process is up.
+// And the reminders that get people to a playtime (server/playtimes.js):
+// said only while this process is up.
 startReminders({ db, broker, push: pushConfig() });
 
 // Without these, a port clash surfaces as an unhandled 'error' event and a

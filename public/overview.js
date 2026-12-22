@@ -124,35 +124,35 @@ async function addMultiplayer() {
 }
 
 // A time, as this person's own clock and calendar say it.
-export const playTime = (at) => new Date(at).toLocaleString(undefined, {
+export const timeOf = (at) => new Date(at).toLocaleString(undefined, {
   weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
 });
 
-// A play somebody named a time for: pressed anywhere, it is the game in that
-// play's own room, in a tab of its own — the way in, for everybody.
-function playRow(p, play) {
-  const mine = play.made_by === S.me.id;
-  return h('div', { class: 'overview-play' },
+// A playtime: pressed anywhere, it is the game in that playtime's own room,
+// in a tab of its own — the way in, for everybody.
+function playtimeRow(p, playtime) {
+  const mine = playtime.made_by === S.me.id;
+  return h('div', { class: 'overview-playtime' },
     h('a', {
       class: 'overview-row',
-      href: `${p.play_url}?room=${play.room}`,
+      href: `${p.play_url}?room=${playtime.room}`,
       target: '_blank',
       rel: 'noopener',
-      title: 'Open the game in this play’s room',
+      title: 'Open the game in this playtime’s room',
     },
-    h('span', { class: 'overview-row-name', text: playTime(play.at) }),
+    h('span', { class: 'overview-row-name', text: timeOf(playtime.at) }),
     h('span', {
       class: 'overview-row-sub',
-      text: Date.parse(play.at) <= Date.now() ? 'On now — come and join' : `${mine ? 'You' : play.maker} set it up`,
+      text: Date.parse(playtime.at) <= Date.now() ? 'On now — come and join' : `${mine ? 'You' : playtime.maker} set it up`,
     })),
-    mine || (p.can_edit && !p.archived) ? more(`play:${play.id}`, [{
+    mine || (p.can_edit && !p.archived) ? more(`playtime:${playtime.id}`, [{
       text: 'Call it off',
       danger: true,
       onPick: async () => {
-        const res = await api('DELETE', `/api/projects/${S.slug}/plays/${play.id}`);
+        const res = await api('DELETE', `/api/projects/${S.slug}/playtimes/${playtime.id}`);
         if (!res.ok) say(problem(res, 'Could not call it off.'), true);
       },
-    }], { label: 'More about this play' }) : null);
+    }], { label: 'More about this playtime' }) : null);
 }
 
 // Whether this is a game for more than one, and when it is next played. A
@@ -161,7 +161,7 @@ function together(p) {
   if (p.type === 'design' || !p.play_url) return null;
   if (!S.files.some((f) => f.path === MULTIPLAYER)) {
     return p.can_edit && !p.archived ? [
-      section('Playing together'),
+      section('Playtime'),
       h('div', { class: 'row wrap overview-note' },
         h('span', { class: 'hint muted', text: 'Up to 16 players over the network, each as their avatar.' }),
         h('div', { class: 'spacer' }),
@@ -172,16 +172,16 @@ function together(p) {
         })),
     ] : null;
   }
-  const plays = p.plays ?? [];
+  const playtimes = p.playtimes ?? [];
   return [
-    section('Playing together', p.archived ? null : h('button', {
-      text: 'Schedule a play',
-      title: 'Name a time; everybody is reminded',
-      onclick: () => { S.dialog = { kind: 'schedule-play' }; render(); },
+    section('Playtime', p.archived ? null : h('button', {
+      text: 'Set a playtime',
+      title: 'Name a time to play together; everybody is reminded',
+      onclick: () => { S.dialog = { kind: 'playtime' }; render(); },
     })),
-    plays.length
-      ? plays.map((play) => playRow(p, play))
-      : h('div', { class: 'hint muted overview-note', text: 'No time set yet.' }),
+    playtimes.length
+      ? playtimes.map((playtime) => playtimeRow(p, playtime))
+      : h('div', { class: 'hint muted overview-note', text: 'No playtime yet.' }),
   ];
 }
 

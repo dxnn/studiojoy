@@ -182,26 +182,27 @@ export function dialogFor(d) {
   if (d.kind === 'gear') return gearDialog(d, wrap, close);
   if (d.kind === 'decoration') return decorationDialog(d, wrap, close);
 
-  // A time to play this game together (server/plays.js). The field is this
-  // person's own clock; what is sent is the moment, which is everybody's.
-  if (d.kind === 'schedule-play') {
+  // A playtime: a time to play this game together (server/playtimes.js). The
+  // field is this person's own clock; what is sent is the moment, which is
+  // everybody's.
+  if (d.kind === 'playtime') {
     const pad = (n) => String(n).padStart(2, '0');
     const local = (t) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
     // Tomorrow, on the hour: a time nobody has to fix before pressing.
     const first = new Date(Date.now() + 24 * 60 * 60 * 1000);
     first.setMinutes(0, 0, 0);
-    const when = h('input', { type: 'datetime-local', id: 'play-at', min: local(new Date()) });
+    const when = h('input', { type: 'datetime-local', id: 'playtime-at', min: local(new Date()) });
     when.value = local(first);
-    return wrap('Schedule a play',
-      h('label', { for: 'play-at', text: 'When' }), when,
+    return wrap('Set a playtime',
+      h('label', { for: 'playtime-at', text: 'When' }), when,
       h('p', { class: 'hint muted', text: 'Everybody is reminded ten minutes before, and when it starts.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: 'Schedule',
+        class: 'filled', text: 'Set it',
         onclick: async () => {
           const at = new Date(when.value);
           if (Number.isNaN(at.getTime())) { say('Pick a day and a time.', true); return; }
-          const res = await api('POST', `/api/projects/${S.slug}/plays`, { at: at.toISOString() });
-          if (!res.ok) { say(problem(res, 'Could not schedule that.'), true); return; }
+          const res = await api('POST', `/api/projects/${S.slug}/playtimes`, { at: at.toISOString() });
+          if (!res.ok) { say(problem(res, 'Could not set that playtime.'), true); return; }
           close();
         },
       })));

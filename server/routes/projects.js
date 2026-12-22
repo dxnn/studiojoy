@@ -34,7 +34,7 @@ import { projectHasUnread, chatHasUnread } from '../reads.js';
 import { arcFor } from '../../public/arc.js';
 import { settleJoy } from '../joy.js';
 import { planGlance } from '../plans.js';
-import { upcomingPlays } from '../plays.js';
+import { upcomingPlaytimes } from '../playtimes.js';
 
 const MAX_PROJECT_NAME = 200;
 const RECENT_MESSAGES = 100;
@@ -337,9 +337,9 @@ export function projectRoutes(r) {
       // The plan the game is in the middle of, whichever chat it is in, or
       // null (the Overview's Building; a `plan.update` keeps it current).
       plan: planGlance(ctx.db, project.id),
-      // When it is next being played together (server/plays.js), which
-      // `plays.changed` keeps current.
-      plays: upcomingPlays(ctx.db, project.id),
+      // When it is next being played together (server/playtimes.js), which
+      // `playtimes.changed` keeps current.
+      playtimes: upcomingPlaytimes(ctx.db, project.id),
       // No games origin means the request carried no usable hostname to build
       // one from, which is a null play url rather than a URL around a guess.
       play_url: treeless || !ctx.gamesUrl ? null : `${ctx.gamesUrl}/${project.slug}/`,
