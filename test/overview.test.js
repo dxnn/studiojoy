@@ -1,9 +1,10 @@
-// The Overview (public/overview.js, spec/ §6): a game's first pill, one page
-// with its big choices on it — the same list the ··· is made from, so what
-// somebody may not press is left out of both — every step of its arc, the
-// plan it is in the middle of, each chat with the last thing said in it, and
-// its pictures as thumbnails. And at the top of Building, the arc as one line
-// that opens it.
+// The Overview (public/overview.js, spec/ §6): a game's first pill, one short
+// page with everything that can be done a click away — its big choices, from
+// the same list the ··· is made from, so what somebody may not press is left
+// out of both; the step of its arc it is on, which opens every step in
+// place; the plan it is in the middle of; each chat with the last thing said
+// in it; and its pictures as thumbnails. And at the top of Building, the arc
+// as one line that opens it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -18,7 +19,7 @@ globalThis.fetch = async () => ({
 });
 
 const { S, renderModeBody } = await import('../public/main.js');
-const { renderArcCard } = await import('../public/arc-card.js');
+const { renderArcCard, arcShown, showArc } = await import('../public/arc-card.js');
 const { arcFor } = await import('../public/arc.js');
 
 const BUILDING = {
@@ -59,13 +60,20 @@ function game(extra = {}) {
 
 const buttons = (tree) => all(tree).filter((n) => n.tag === 'button').map((n) => n.textContent);
 
+// What a person reads on the page that is the studio's and not theirs: every
+// word outside a chat's row, an editor's name and a file's path.
+const words = (tree) => {
+  const own = (n) => (hasClass(n, 'overview-row') || hasClass(n, 'overview-person') ? '' : n.children.length
+    ? n.children.map(own).join(' ') : n.textContent ?? '');
+  return own(tree).split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w));
+};
+
 test('the big choices are on the page, each a button that asks in its dialog', () => {
   const tree = game();
   const text = textOf(tree);
   assert.match(text, /Not published/);
-  assert.match(text, /Only somebody with the link can play it/);
   assert.match(text, /Open to the studio/);
-  for (const word of ['Publish', 'Editors', 'Rename', 'Fork', 'Archive', 'Add chat']) {
+  for (const word of ['▶ Play', 'Publish', 'Editors', 'Rename', 'Fork', 'Archive', 'Add chat', 'Add multiplayer']) {
     assert.ok(buttons(tree).includes(word), `${word} is a button here`);
   }
   press(all(tree).find((n) => n.tag === 'button' && n.textContent === 'Publish'));
@@ -73,10 +81,26 @@ test('the big choices are on the page, each a button that asks in its dialog', (
   assert.deepEqual(conventionBreaks(tree), [], 'what lights up opens, and nothing scrolls nameless');
 
   const out = game({ published: true });
-  assert.match(textOf(out), /On the games page, for everybody/);
+  const [state] = withClass(out, 'overview-line');
+  assert.equal(withClass(state, 'overview-line-name')[0].textContent, 'Published');
+  assert.ok(hasClass(state, 'on'), 'in the studio\'s cyan');
   assert.ok(buttons(out).includes('Unpublish'));
   assert.ok(!buttons(out).includes('Archive'), 'a published game is not archived');
-  assert.ok(hasClass(withClass(out, 'overview-card')[0], 'on'));
+});
+
+// ⚠️ The page is short on purpose: everything a click away, and no more on it
+// than that takes. A line that grows a sentence fails here before it ships.
+test('⚠️ the Overview stays short: under 50 of the studio\'s own words until a step is opened', () => {
+  S.files = [];
+  const plain = words(game());
+  assert.ok(plain.length <= 50, `${plain.length} words: ${plain.join(' ')}`);
+  const full = () => { S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' }); return words(renderModeBody()); };
+  game({
+    playtimes: [],
+    plan: { chat_id: 2, status: 'paused', pieces: [{ status: 'done' }, { status: 'todo' }] },
+  });
+  const busy = full();
+  assert.ok(busy.length <= 50, `${busy.length} words: ${busy.join(' ')}`);
 });
 
 test('a choice somebody may not make is left out, never greyed', () => {
@@ -97,9 +121,19 @@ test('a choice somebody may not make is left out, never greyed', () => {
   assert.ok(!buttons(away).includes('Publish'));
 });
 
-test('every step of the arc: the earned ticked, the next opened, the rest named', () => {
-  const tree = game({ stage: 1 });
+test('the arc is one line until it is pressed; then every step: the earned ticked, the next opened, the rest named', () => {
   const arc = arcFor(null);
+  showArc(false);
+  const shut = game({ stage: 1 });
+  assert.equal(withClass(shut, 'arc-step').length, 0, 'closed, so the page is short');
+  const line = withClass(shut, 'overview-line').find((n) => /^Step 2 of/.test(textOf(n)));
+  assert.equal(withClass(line, 'overview-line-name')[0].textContent, `Step 2 of ${arc.length}`);
+  assert.equal(withClass(line, 'overview-line-about')[0].textContent, arc[1].name);
+  assert.equal(line.attrs['aria-expanded'], 'false');
+  press(line);
+  const tree = renderModeBody();
+  const again = withClass(tree, 'overview-line').find((n) => /^Step 2 of/.test(textOf(n)));
+  assert.equal(again.attrs['aria-expanded'], 'true', 'the same line shuts it again');
   const steps = withClass(tree, 'arc-step');
   assert.equal(steps.length, arc.length);
   assert.deepEqual(steps.map((s) => withClass(s, 'arc-next')[0].attrs['data-stamp']), arc.map((s) => s.id));
@@ -110,10 +144,20 @@ test('every step of the arc: the earned ticked, the next opened, the rest named'
   assert.equal(withClass(tree, 'arc-body').length, 1, 'only the one the game is on is open');
   assert.match(textOf(steps[1]), new RegExp(arc[1].principle.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.ok(buttons(steps[1]).includes('This one’s done ✓'));
-  assert.match(textOf(tree), new RegExp(`1 of ${arc.length} steps`));
   // The last stamp earned is the one that can be taken back.
   assert.equal(withClass(steps[0], 'more').length, 1);
   assert.equal(withClass(steps[1], 'more').length, 0);
+  assert.deepEqual(conventionBreaks(tree), []);
+
+  // Another game starts closed, and a finished one says so.
+  press(again);
+  assert.equal(withClass(renderModeBody(), 'arc-step').length, 0);
+  const done = game({ stage: arc.length });
+  assert.match(textOf(done), new RegExp(`All ${arc.length} steps done`));
+  showArc();
+  S.slug = 'other';
+  assert.equal(withClass(renderModeBody(), 'arc-step').length, 0, 'open for the game it was opened in, and no other');
+  showArc(false);
 });
 
 test('the plan the builder is in the middle of, and the way to it', () => {
@@ -124,7 +168,7 @@ test('the plan the builder is in the middle of, and the way to it', () => {
       pieces: [{ title: 'The tank', status: 'done' }, { title: 'The shells', status: 'todo' }, { title: 'The score', status: 'todo' }],
     },
   });
-  const row = withClass(tree, 'overview-row').find((n) => /The plan/.test(textOf(n)));
+  const row = withClass(tree, 'overview-line').find((n) => /The plan/.test(textOf(n)));
   assert.match(textOf(row), /1 of 3 pieces done — paused/);
   assert.ok(pressable(row));
 });
@@ -140,19 +184,22 @@ test('each chat with the last thing said in it, and who said it', () => {
 });
 
 test('playtime: the way to make it a game for more than one, then its playtimes', () => {
-  // Not a multiplayer game yet: offered to whoever could make it one.
+  // Not a multiplayer game yet: a choice at the foot, for whoever could make
+  // it one, and no line about playing together until it is.
   const plain = game();
-  assert.match(textOf(plain), /Up to 16 players/);
-  assert.ok(buttons(plain).includes('Add multiplayer'));
+  const add = all(plain).find((n) => n.tag === 'button' && n.textContent === 'Add multiplayer');
+  assert.match(add.attrs.title, /Up to 16 players/);
+  assert.ok(hasClass(all(plain).find((n) => n.children.includes(add)), 'overview-foot'));
+  assert.doesNotMatch(textOf(plain), /Playtime/);
   const theirs = game({ can_edit: false, mine: false, originator: false, open_edit: false });
-  assert.doesNotMatch(textOf(theirs), /Playtime/i, 'nothing to say to somebody who cannot add it');
+  assert.ok(!buttons(theirs).includes('Add multiplayer'), 'nothing to offer somebody who cannot add it');
 
   // Holding the library: a playtime can be set, by anybody.
   const soon = new Date(Date.now() + 3600 * 1000).toISOString();
   const held = () => { S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' }); return renderModeBody(); };
   game({ playtimes: [] });
   const empty = held();
-  assert.match(textOf(empty), /No playtime yet/);
+  assert.match(textOf(withClass(empty, 'overview-line').find((n) => /^Playtime/.test(textOf(n)))), /None yet/);
   assert.ok(!buttons(empty).includes('Add multiplayer'));
   press(all(empty).find((n) => n.tag === 'button' && n.textContent === 'Set a playtime'));
   assert.deepEqual(S.dialog, { kind: 'playtime' });
@@ -169,7 +216,7 @@ test('playtime: the way to make it a game for more than one, then its playtimes'
   assert.ok(buttons(tree).includes('Set a playtime'), 'asking people to a game is anybody\'s');
   const rows = withClass(tree, 'overview-playtime');
   assert.equal(rows.length, 2);
-  const [link] = withClass(rows[0], 'overview-row');
+  const [link] = withClass(rows[0], 'overview-line');
   assert.equal(link.tag, 'a');
   assert.equal(link.attrs.href, 'http://games.test/tank/?room=play-3', 'the playtime\'s own room');
   assert.match(textOf(rows[0]), /Robin set it up/);
@@ -187,12 +234,16 @@ test('its pictures are thumbnails, and the counts are links into the rest', () =
   assert.deepEqual(links, ['2 pictures', '1 sound', '4 files', 'Every version']);
 });
 
-test('at the top of Building the arc is one line, and it opens the Overview', () => {
+test('at the top of Building the arc is one line, and it opens the Overview with the steps open', async () => {
+  showArc(false);
   game({ stage: 2 });
   S.mode = 'chat';
   const card = renderArcCard(S.project);
   const [head] = withClass(card, 'arc-head');
   assert.ok(pressable(head));
+  await press(head);
+  assert.ok(arcShown(), 'what it promised is what is on screen');
+  showArc(false);
   assert.equal(withClass(card, 'arc-body').length, 0, 'no card to unfold any more');
   assert.equal(withClass(card, 'arc-dot').filter((d) => hasClass(d, 'earned')).length, 2);
   assert.match(withClass(card, 'arc-next')[0].textContent, /^Step 3: /);

@@ -1,12 +1,13 @@
 // The arc, in its two places (spec.md §6, ideas/doneness.md). On the Overview
-// it is every step of the game's type, in order: the stamps it holds ticked,
-// the next one open — its principle, what makers say, the checks the studio
-// ticks from the tree, the things to ask the builder for and the one button
-// that earns it — and the ones after it named. At the top of Building it is
-// one line, the dots and the step the game is on, which opens the Overview:
-// a room being used for talking is not crowded by it (2026-12-21; it was a
-// card that folded, there, and nowhere else). The stamp is the person's call;
-// the checks are hints, never gates.
+// it is one line — the step the game is on — which opens every step of the
+// game's type under it, in order: the stamps it holds ticked, the next one
+// open — its principle, what makers say, the checks the studio ticks from
+// the tree, the things to ask the builder for and the one button that earns
+// it — and the ones after it named. At the top of Building it is one line
+// too, the dots and the step the game is on, which goes to the Overview with
+// the steps open: a room being used for talking is not crowded by it
+// (2026-12-21; it was a card that folded, there, and nowhere else). The
+// stamp is the person's call; the checks are hints, never gates.
 //
 // In the studio's own voice: cyan for an earned stamp and never gold, because
 // a stamp is not a number.
@@ -27,6 +28,13 @@ async function setStage(stage) {
 
 const stageOf = (p, arc) => Math.min(p.stage ?? 0, arc.length);
 
+// Whether the Overview shows every step, and of which game: closed until
+// somebody asks — by its line there, or by the line at the top of Building —
+// so the page stays short (overview.js). Another game starts closed.
+let shownFor = null;
+export const arcShown = () => shownFor !== null && shownFor === S.slug;
+export function showArc(on = true) { shownFor = on ? S.slug : null; }
+
 // The one line at the top of the builder's room. Pressed anywhere, it goes
 // to the Overview. ⚠️ Returned: it opens a place (spec/ §17).
 export function renderArcCard(p) {
@@ -41,7 +49,7 @@ export function renderArcCard(p) {
   return h('div', { class: 'arc' }, h('button', {
     class: 'arc-head',
     title: 'Every step, and what this one asks for — on the Overview',
-    onclick: () => openMode('overview'),
+    onclick: () => { showArc(); return openMode('overview'); },
   },
   h('div', { class: 'arc-dots', 'aria-label': `${stage} of ${arc.length} stamps` },
     arc.map((s, i) => h('span', {
@@ -108,8 +116,10 @@ export function renderArcSteps(p) {
   i === stage ? stepBody(s, p, stage) : null)));
 }
 
-// How many of its stamps a game holds, as the Overview's heading says it.
+// How many of its stamps a game holds and the name of the step it is on, as
+// the Overview's line says them.
 export const arcCount = (p) => {
   const arc = arcFor(p.type);
-  return { held: stageOf(p, arc), of: arc.length };
+  const held = stageOf(p, arc);
+  return { held, of: arc.length, next: arc[held]?.name ?? null };
 };
