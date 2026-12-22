@@ -51,12 +51,17 @@ export function listDecorations(db, userId, now = new Date()) {
   const decorations = season === null ? [] : db
     .prepare(
       `SELECT d.id, d.shape, d.name, d.made_by, u.display_name AS maker,
+              (u.deleted = 1 OR u.studio_access = 0) AS gone,
               (SELECT COALESCE(SUM(delta), 0) FROM ledger WHERE decoration_id = d.id) AS joy
          FROM decorations d JOIN users u ON u.id = d.made_by
         WHERE d.season = ? ORDER BY d.id`,
     )
     .all(season)
-    .map((d) => ({ ...d, joy: Number(d.joy), mine: d.made_by === userId }));
+    // `gone`: its maker has left the studio. It stays where it hangs — the
+    // tree is everybody's — and is given no more joy.
+    .map((d) => ({
+      ...d, joy: Number(d.joy), mine: d.made_by === userId, gone: d.gone === 1,
+    }));
   return {
     season,
     open: open !== null,
@@ -115,9 +120,14 @@ export function awardDecoration(db, admin, id, joy, now = new Date()) {
   if (!Number.isInteger(joy) || joy < 1 || joy > AWARD_MOST) {
     throw new HttpError(400, `joy must be a whole number from 1 to ${AWARD_MOST}`);
   }
-  const d = db.prepare('SELECT id, made_by FROM decorations WHERE id = ?').get(id);
+  const d = db.prepare(
+    `SELECT d.id, d.made_by, u.deleted, u.studio_access
+       FROM decorations d JOIN users u ON u.id = d.made_by WHERE d.id = ?`,
+  ).get(id);
   if (!d) throw new HttpError(404, 'no such decoration');
   if (d.made_by === admin.id) throw new HttpError(409, 'that one is yours — somebody else gives joy for it');
+  // As the weekly grant: joy is for somebody who is in the studio.
+  if (d.deleted === 1 || d.studio_access !== 1) throw new HttpError(409, 'whoever made that has left the studio');
   return tx(db, () => {
     pay(db, d.made_by, joy, 'award', id, now);
     return {

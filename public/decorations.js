@@ -23,6 +23,8 @@ const pictureOf = (id) => `/api/decorations/${id}/picture`;
 export async function openDecorations() {
   await urlAs('hold', () => openProject(null));
   S.decorations = { data: null, drawing: null };
+  // The studio's own colours: the game just left keeps its four to itself.
+  S.look = {};
   S.narrowPane = 'chat';
   await loadDecorations();
 }
@@ -58,13 +60,23 @@ function stopDrawing() {
 }
 
 async function hangIt() {
-  const { shape, name } = S.decorations.drawing;
-  if (!name.trim()) { say('Give it a name first.', true); return; }
-  const res = await send(`/api/decorations?shape=${shape}&name=${encodeURIComponent(name.trim())}`, {
+  const drawing = S.decorations.drawing;
+  // ⚠️ One at a time: a second press while the first was on its way hung the
+  // same decoration twice — one of five, and none can be taken down.
+  if (drawing.busy) return;
+  if (!drawing.name.trim()) { say('Give it a name first.', true); return; }
+  drawing.busy = true;
+  const res = await send(`/api/decorations?shape=${drawing.shape}&name=${encodeURIComponent(drawing.name.trim())}`, {
     method: 'POST', headers: { 'content-type': 'image/png' }, body: await pictureBlob(S.draw.picture),
   });
   const answer = await res.json().catch(() => null);
-  if (!res.ok) { say(problem(res, answer?.error ?? 'Could not hang that.'), true); return; }
+  // Left while it was on its way: the tree it would be said on has gone.
+  if (S.decorations?.drawing !== drawing) return;
+  if (!res.ok) {
+    drawing.busy = false;
+    say(problem(res, answer?.error ?? 'Could not hang that.'), true);
+    return;
+  }
   stopDrawing();
   say(`“${answer.name}” is on the tree, and you have ${S.decorations.data.joy_each} more joy.`);
   await loadDecorations();
@@ -73,9 +85,11 @@ async function hangIt() {
 async function award(id, joy) {
   const res = await api('POST', `/api/decorations/${id}/award`, { joy });
   if (!res.ok) { say(problem(res, 'Could not give that.'), true); return; }
-  // ⚠️ A new object: main.js builds a dialog once per S.dialog.
-  if (S.dialog?.kind === 'decoration') S.dialog = { ...S.dialog };
   await loadDecorations();
+  // ⚠️ A new object, and only once the joy is here: main.js builds a dialog
+  // once per S.dialog, so one swapped before the answer could be built on
+  // the old number by any render in between, and never again.
+  if (S.dialog?.kind === 'decoration') { S.dialog = { ...S.dialog }; render(); }
 }
 
 // The tree: a row for every row of it, one decoration in the first, two in
@@ -150,7 +164,7 @@ export function decorationDialog(dialog, wrap, close) {
       h('img', { class: 'gear gear-big', src: pictureOf(d.id), alt: '', style: `width:${SIZE * 4}px` }),
       h('p', { class: 'hint muted', text: `${A[d.shape]} by ${d.mine ? 'you' : d.maker}` }),
       h('p', { class: 'wardrobe-joy', text: `${d.joy} joy` }),
-      S.me.admin && !d.mine
+      S.me.admin && !d.mine && !d.gone
         ? h('div', { class: 'row wrap' },
           h('span', { class: 'hint', text: `Give ${d.maker} more joy for it:` }),
           ...AWARDS.map((joy) => h('button', { text: `+${joy}`, title: `Give ${d.maker} ${joy} more joy`, onclick: () => award(d.id, joy) })))

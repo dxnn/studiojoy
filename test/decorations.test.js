@@ -69,6 +69,12 @@ test('the tree is up from the first of December to Twelfth Night', () => {
   assert.equal(at(2027, 1, 6), 2026, 'January belongs to the December before it');
   assert.equal(at(2027, 1, 7), null);
   assert.equal(at(2027, 7, 1), null);
+  // To the second, in UTC, whatever the clock on the wall says.
+  const edge = (iso) => seasonOf(new Date(iso));
+  assert.equal(edge('2026-11-30T23:59:59Z'), null);
+  assert.equal(edge('2026-12-01T00:00:00Z'), 2026);
+  assert.equal(edge('2027-01-06T23:59:59Z'), 2026);
+  assert.equal(edge('2027-01-07T00:00:00Z'), null);
 });
 
 async function studio(t) {
@@ -101,6 +107,9 @@ test('five decorations a person, 10 joy each, all on one tree', async (t) => {
   assert.equal((await hang(sam, 'bauble', 'Wrong', Buffer.from('not a png'))).status, 400);
   assert.equal((await hang(sam, 'bauble', 'Wrong', png(SIZE, SIZE), 'text/plain')).status, 415,
     'a PNG says it is one, so no page sends one without asking');
+  assert.equal((await hang(sam, 'bauble', 'Wrong', Buffer.concat([png(SIZE, SIZE), Buffer.alloc(70 * 1024)]))).status, 413,
+    'far too big for 32 by 32');
+  assert.equal((await hang(sam, 'bauble', 'Bad\u0000name')).status, 400);
   assert.equal(joyOf(app.db, samUser.id), 0, 'nothing refused made any joy');
 
   const first = await hang(sam, 'bauble', 'Red one');
@@ -162,6 +171,19 @@ test('an admin gives a decoration more joy — anybody\'s but their own', async 
   const rows = app.db.prepare('SELECT why, delta FROM ledger WHERE decoration_id = ? ORDER BY id').all(sams.id);
   assert.deepEqual(rows.map((r) => [r.why, r.delta]), [['decoration', 10], ['award', 20], ['award', 5]],
     'every one of them a row naming the decoration');
+
+  // Somebody who has left the studio: what they made stays on the tree, and
+  // is given no more joy — nor do they make another.
+  app.db.prepare('UPDATE users SET deleted = 1 WHERE id = ?').run(samUser.id);
+  const gone = await award(app.client, sams.id, { joy: 5 });
+  assert.equal(gone.status, 409);
+  assert.match(gone.body.error, /left the studio/);
+  assert.equal(joyOf(app.db, samUser.id), 35);
+  const tree = (await app.client.json('GET', '/api/decorations')).body.decorations;
+  assert.deepEqual(tree.map((d) => [d.name, d.gone]), [['Ding', true], ['Top', false]]);
+  assert.equal((await hang(sam, 'star', 'After')).status, 401);
+  assert.throws(() => makeDecoration(app.db, samUser.id, { shape: 'star', name: 'After', bytes: png(SIZE, SIZE) }),
+    /made in the studio/);
 });
 
 test('outside the season nothing is made, and the last tree is still there to look at', async (t) => {
