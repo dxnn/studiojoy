@@ -15,6 +15,13 @@
 .who .avatar-head { width: 40.5px; height: 40.5px; }
 .srow .hname { display: flex; align-items: center; gap: 8px; }
 .srow .hname .avatar-head { width: 30px; height: 30px; }
+/* The crew lined up (sidebar.js): everybody's whole figure over their name,
+   two pixels of screen to one of picture, as many across as the list fits. */
+.crew-line { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.srow.crew-card { position: relative; margin: 0; padding: 8px 4px 4px; }
+.srow.crew-card .hname { flex-direction: column; gap: 6px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.srow.crew-card .tag { position: absolute; top: 4px; right: 4px; }
+.avatar-figure.crew { width: 96px; }
 .msg .from { display: flex; align-items: center; gap: 7px; }
 .msg .from .avatar-head { width: 33px; height: 33px; }
 

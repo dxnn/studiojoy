@@ -1,8 +1,8 @@
 // An avatar, drawn (ideas/dreams.md §6): hair behind a head over a body over
 // legs, each a piece of gear's picture or, where nothing is worn, the bare
 // shape — hair has none (public/gear-shapes.js). The whole figure in the
-// wardrobe and on a person; the head alone, with its hair, where there is
-// only room for a face — a chat message, a row of the crew, your own name.
+// wardrobe, on a person and in the crew; the head alone, with its hair, where
+// there is only room for a face — a chat message, your own name.
 
 import { h } from './dom.js';
 import {

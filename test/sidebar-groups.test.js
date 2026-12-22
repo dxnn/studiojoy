@@ -168,6 +168,28 @@ test('your avatar and your name are one button to your wardrobe, in the Crew', a
   S.wardrobe = null;
 });
 
+// The Crew is everybody lined up: a whole figure each — every piece in its
+// place, the bare shape where nothing is worn — over their name.
+test('the Crew shows everybody\'s whole avatar, not only a head', () => {
+  store.clear();
+  open();
+  S.sideTab = 'crew';
+  S.people = [
+    { id: 1, display_name: 'Dann', avatar: {} },
+    { id: 2, display_name: 'Robin', avatar: { head: 7, versions: { head: 2 } } },
+  ];
+  const [line] = withClass(renderSidebar(), 'crew-line');
+  const cards = withClass(line, 'crew-card');
+  assert.equal(cards.length, 2);
+  for (const card of cards) {
+    const [figure] = withClass(card, 'avatar-figure');
+    assert.ok(hasClass(figure, 'crew'));
+    assert.deepEqual(figure.children.map((n) => n.className), ['head', 'body', 'legs'], 'no hair worn, so none drawn');
+    assert.ok(pressable(withClass(card, 'hname')[0]), 'the whole card opens their page');
+  }
+  assert.equal(withClass(cards[1], 'head')[0].attrs.src, '/api/gear/7/picture?v=2', 'the version its wearer sees');
+});
+
 // The line under a game of yours says who spoke last: You, as the thread says
 // it; a person by name; every helper as Bot; the studio's own notices — a
 // paused plan, a fork's first line — as Studio, even when one carries the

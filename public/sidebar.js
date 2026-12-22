@@ -6,7 +6,7 @@ import {
   S, render, prefs, api, openProject, SIDE_SEARCH, frozen, TAB_OF,
 } from './main.js';
 import { attachAgent, readMark } from './chats.js';
-import { avatarHead } from './avatar.js';
+import { avatarHead, avatarFigure } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
 import { openPerson } from './person.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
@@ -348,18 +348,20 @@ function crewRows(matches) {
     })),
     h('div', { class: 'section-label', text: 'Humans' }),
     people.length
-      ? people.map((p) => {
+      // Lined up, each their whole avatar over their name: the one place in
+      // the studio everybody is seen together.
+      ? h('div', { class: 'crew-line' }, people.map((p) => {
         const you = p.id === S.me.id;
-        // Their face, and on a click their page (person.js) — yours being
+        // Their figure, and on a click their page (person.js) — yours being
         // your wardrobe, where it is changed. ⚠️ Returned: it opens a place.
-        return h('div', { class: `srow${S.person?.id === p.id || (you && S.wardrobe) ? ' sel' : ''}` },
+        return h('div', { class: `srow crew-card${S.person?.id === p.id || (you && S.wardrobe) ? ' sel' : ''}` },
           h('button', {
             class: 'hname',
             title: you ? 'You — your wardrobe' : `${p.display_name}’s page`,
             onclick: () => (you ? openWardrobe() : openPerson(p.id)),
-          }, avatarHead(you ? S.me.avatar : p.avatar), h('span', { text: p.display_name })),
+          }, avatarFigure(you ? S.me.avatar : p.avatar, { size: 'crew' }), h('span', { text: p.display_name })),
           you ? h('span', { class: 'tag', text: 'you' }) : null);
-      })
+      }))
       : nothing('Nobody yet — accounts are made with npm run adduser.'),
     h('div', { class: 'section-label', text: 'Helpers' }),
     helpers,

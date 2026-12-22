@@ -598,7 +598,9 @@ filter box, not the three stacked foldable sections that fought each other
 for the pane's height before. Crew is everyone in the studio, **Humans** over
 **Helpers**, since both belong to the studio rather than a game, from `GET
 /api/users` — names and ids, no addresses — read once at boot; the empty
-state says where accounts come from, since nothing here makes one. The tab is
+state says where accounts come from, since nothing here makes one. The humans
+are lined up as cards, each their whole avatar over their name (since
+2026-12-21; a head beside a name before). The tab is
 remembered per browser; the filter isn't, since a
 stale filter is a list with things missing. The button above the tabs makes
 whatever it holds, so `+ New chat` is never a click away.
