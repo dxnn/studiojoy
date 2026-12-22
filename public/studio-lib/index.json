@@ -159,7 +159,7 @@
         "  fetch loop or a player list of the game's own.",
         "- What is true now is state — a player's own through Multiplayer.update, what all share through",
         "  Multiplayer.set — and what just happened is Multiplayer.send. Every frame draws everybody in",
-        "  Multiplayer.players, the others from p.smooth, with Multiplayer.drawAvatar; what only one",
+        "  Multiplayer.players, the others where p.smooth puts them, with Multiplayer.drawAvatar; what only one",
         "  player should decide goes in if (Multiplayer.host).",
         "- It plays alone too: the studio's preview is a room of one, and the game has to start in it."
       ],

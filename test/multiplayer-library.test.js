@@ -14,7 +14,9 @@ const settle = async () => { for (let i = 0; i < 6; i += 1) await new Promise((r
 
 // A page with the library on it: every socket it opens, every timer it sets,
 // everything it warns about, and a clock that moves when told to.
-function page({ pathname = '/tag/', search = '' } = {}) {
+// `studio`: a studio is behind the page — one puts where the save is kept
+// into every page it serves, which is how the library tells.
+function page({ pathname = '/tag/', search = '', studio = false } = {}) {
   const sockets = [];
   const intervals = [];
   const timeouts = [];
@@ -61,13 +63,25 @@ function page({ pathname = '/tag/', search = '' } = {}) {
 
     close() { this.did.push('closed'); }
   }
+  // A canvas that takes every stroke and keeps none.
+  const strokes = new Proxy({}, { get: () => () => {}, set: () => true });
   const node = (tag) => {
+    const classes = new Set();
     const el = {
-      tag, style: {}, children: [], setAttribute() {}, appendChild(c) { el.children.push(c); }, remove() { el.gone = true; },
+      tag,
+      style: {},
+      children: [],
+      setAttribute() {},
+      appendChild(c) { el.children.push(c); },
+      replaceChildren(...kids) { el.children = kids; },
+      remove() { el.gone = true; },
+      getContext: () => strokes,
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
     };
     made.push(el);
     return el;
   };
+  const body = node('body');
   const tracks = [];
   const ctx = vm.createContext({
     console: { warn: (text) => warned.push(text) },
@@ -80,7 +94,9 @@ function page({ pathname = '/tag/', search = '' } = {}) {
     URLSearchParams,
     WebSocket: FakeSocket,
     RTCPeerConnection: FakePeer,
-    document: { createElement: node, body: node('body'), title: 'Tag' },
+    document: {
+      createElement: node, body, title: 'Tag', getElementById: (id) => (studio && id === 'studio-saves' ? {} : null),
+    },
     navigator: {
       mediaDevices: {
         async getUserMedia() {
@@ -97,6 +113,7 @@ function page({ pathname = '/tag/', search = '' } = {}) {
     sockets,
     warned,
     made,
+    body,
     peers,
     tracks,
     timeouts,
@@ -268,13 +285,58 @@ test('send is for what happened: held to twenty a second, and never one of the l
   assert.deepEqual(p.sent(), []);
 
   const got = [];
-  p.M.on('boom', (data, from) => got.push([plain(data), from.name]));
+  const boom = (data, from) => got.push([plain(data), from.name]);
+  p.M.on('boom', boom);
   p.sockets[0].say({ t: 'say', e: 'boom', d: { x: 1 }, from: 1 });
   assert.deepEqual(got, [[{ x: 1 }, 'Ace']]);
+  // A handler taken off hears no more: one put on each round would pile up.
+  p.M.off('boom', boom);
+  p.sockets[0].say({ t: 'say', e: 'boom', d: { x: 2 }, from: 1 });
+  assert.equal(got.length, 1);
+
+  // ⚠️ Nor is one of the library's own names taken from another player: a
+  // hand-made "leave" would be believed by every game in the room.
+  const faked = [];
+  for (const own of ['leave', 'host', 'ready', '~other']) p.M.on(own, () => faked.push(own));
+  for (const own of ['leave', 'host', 'ready', '~other']) p.sockets[0].say({ t: 'say', e: own, d: {}, from: 1 });
+  assert.deepEqual(faked, []);
 });
 
-test('the studio\'s preview is a room of one, and so is a page with no studio behind it', () => {
-  const preview = page({ pathname: '/tag/_studio.html' });
+// Multiplayer.state and me.state are the objects a game holds, so a game
+// changes them where they are and hands them back: told from the value, that
+// was no change at all, and the other players never saw the move.
+test('⚠️ a change made in place is still a change, and still sent', () => {
+  const p = joined();
+  p.M.set({ board: [0, 0, 0], round: 1 });
+  p.M.update({ at: { x: 1 } });
+  p.flush();
+  p.sent();
+
+  const { board } = p.M.state;
+  board[1] = 'X';
+  p.M.state.round += 1;
+  p.M.set({ board, round: p.M.state.round });
+  p.M.me.state.at.x = 2;
+  p.M.update(p.M.me.state);
+  p.flush();
+  assert.deepEqual(p.sent(), [
+    { t: 'me', s: { at: { x: 2 } } },
+    { t: 'set', s: { board: [0, 'X', 0], round: 2 } },
+  ]);
+  p.M.set({ board: [0, 'X', 0], round: 2 });
+  p.M.update({ at: { x: 2 } });
+  p.flush();
+  assert.deepEqual(p.sent(), [], 'the same again is still not news');
+
+  // What cannot travel is nothing: it takes the key away rather than lying.
+  p.M.set({ round: NaN });
+  assert.equal('round' in p.M.state, false);
+  p.flush();
+  assert.deepEqual(p.sent(), [{ t: 'set', s: { round: null } }]);
+});
+
+test('the studio\'s preview is a room of one, and so is a page with no studio behind it', async () => {
+  const preview = page({ pathname: '/tag/_studio.html', studio: true });
   let ready = 0;
   preview.M.on('ready', () => { ready += 1; });
   preview.M.join({ max: 4 });
@@ -288,12 +350,104 @@ test('the studio\'s preview is a room of one, and so is a page with no studio be
   preview.flush();
   assert.equal(preview.M.me.state.x, 4);
   assert.equal(preview.M.state.playing, true);
+  // ⚠️ Ready before join() returned: a handler put on after it — the order
+  // the library's own note shows — is told all the same, once.
+  let late = 0;
+  preview.M.on('ready', () => { late += 1; });
+  await settle();
+  assert.deepEqual([ready, late], [1, 1]);
 
   const nowhere = page();
   nowhere.M.join();
   nowhere.sockets[0].drop();
   assert.equal(nowhere.M.status, 'alone');
   assert.equal(nowhere.timeouts.length, 0);
+});
+
+// A studio restarting, a phone that dropped its first try, a proxy that will
+// not pass the upgrade: none of them is a game for one, and a lobby saying
+// "You" and Start would be saying it is.
+test('⚠️ behind a studio, a room that cannot be reached is looked for again, never played alone', () => {
+  const p = page({ studio: true });
+  p.M.join();
+  p.sockets[0].drop();
+  assert.equal(p.M.status, 'joining');
+  assert.equal(p.M.me, null);
+  assert.equal(p.timeouts.length, 1);
+  p.timeouts[0].fn();
+  p.sockets[1].drop();
+  assert.equal(p.M.status, 'joining');
+  assert.equal(p.timeouts.length, 2);
+  assert.ok(p.timeouts[1].ms > p.timeouts[0].ms * 0.9, 'further apart each time');
+
+  // Too many playing is the one refusal that waiting mends.
+  p.timeouts[1].fn();
+  p.sockets[2].open();
+  p.sockets[2].say({ t: 'no', why: 'busy' });
+  p.sockets[2].drop();
+  assert.equal(p.M.status, 'busy');
+  assert.equal(p.timeouts.length, 3);
+});
+
+test('⚠️ ready is said once: a room found again says what changed while you were out', async () => {
+  const p = joined();
+  const heard = [];
+  for (const name of ['ready', 'join', 'leave', 'host', 'state']) {
+    p.M.on(name, (a) => heard.push([name, a?.name ?? plain(a ?? null)]));
+  }
+  await settle();
+  assert.deepEqual(heard.splice(0), [['ready', null]], 'in already, so told at once');
+  p.M.set({ mine: 1 });
+  p.flush();
+  heard.splice(0);
+
+  p.sockets[0].drop();
+  p.timeouts[0].fn();
+  p.sockets[1].open();
+  p.sockets[1].say(welcome({
+    host: 2, state: { round: 2 }, players: [{ id: 2, name: 'Bo', state: {} }, { id: 3, name: 'Cy', state: {} }],
+  }));
+  assert.deepEqual(heard, [
+    ['leave', 'Ace'], ['join', 'Cy'], ['state', { mine: null, round: 2 }], ['host', 'Bo'],
+  ], 'and no second ready: a game sets a room up on that');
+  assert.equal(p.M.host, true);
+});
+
+// A tree's nodes, the lobby's included.
+const within = (el) => [el, ...el.children.flatMap(within)];
+
+test('the lobby: who is here, Start for the host, and the drawn controls hidden under it', () => {
+  const p = joined({ max: 4 }, { host: 2 });
+  let started = 0;
+  let ended = 0;
+  p.M.lobby({ min: 2, onStart: () => { started += 1; }, onEnd: () => { ended += 1; } });
+  const veil = p.body.children.at(-1);
+  const words = () => within(veil).map((el) => el.textContent).filter(Boolean);
+  assert.deepEqual(words(), ['Tag', 'Ace', '★ Bo', 'Start', 'Copy the link to this room']);
+  assert.ok(p.body.classList.contains('screens-open'), 'as under a Screens title: the touch controls let go');
+
+  within(veil).find((el) => el.textContent === 'Start').onclick();
+  assert.equal(p.M.state.playing, true);
+  assert.equal(started, 1);
+  assert.equal(veil.style.display, 'none');
+  assert.equal(p.body.classList.contains('screens-open'), false);
+
+  // The round is over, by anybody's say: the lobby is back.
+  p.sockets[0].say({ t: 'set', s: { playing: false }, by: 1 });
+  assert.equal(ended, 1);
+  assert.equal(veil.style.display, 'flex');
+  assert.ok(p.body.classList.contains('screens-open'));
+
+  // Not the host, and one short: each says what it is waiting for.
+  const guest = joined({ max: 4 });
+  guest.M.lobby({ min: 3 });
+  assert.ok(within(guest.body.children.at(-1)).some((el) => el.textContent === 'Waiting for 1 more…'));
+  // Somebody who joins a game already going is put straight into it.
+  const late = joined({ max: 4 }, { state: { playing: true } });
+  let going = 0;
+  late.M.lobby({ onStart: () => { going += 1; } });
+  assert.equal(going, 1);
+  assert.equal(late.body.children.at(-1).style.display, 'none');
 });
 
 test('⚠️ voice: only where the studio has it, only on a press, and only to somebody the room says is talking', async () => {
@@ -308,11 +462,18 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   assert.equal(p.tracks.length, 0, 'no microphone is asked for until it is pressed');
   const offer = { t: 'say', e: '~voice', d: { sdp: { type: 'offer', sdp: 'o' } } };
 
+  // Pressed twice before the browser has answered: one microphone, not two
+  // with nothing left to stop the first.
+  button.onclick();
   button.onclick();
   await settle();
   assert.equal(p.tracks.length, 1);
   assert.deepEqual(p.sent(), [{ t: 'me', s: { _voice: true } }], 'said before anybody is rung');
   assert.equal(p.M.me.talking, true);
+  // ⚠️ Whoever the room says is talking is named on the screen by the
+  // library itself, whatever the game draws.
+  const talkers = p.made.find((el) => el.tag === 'div' && /top:56px/.test(el.style.cssText));
+  assert.equal(talkers.textContent, 'You');
 
   // ⚠️ Somebody the room has not said is talking gets nothing of mine.
   p.sockets[0].say({ ...offer, from: 1 });
@@ -323,6 +484,7 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   p.sockets[0].say({ t: 'me', id: 1, s: { _voice: true } });
   await settle();
   assert.equal(p.peers.length, 0, 'not mine to ring');
+  assert.equal(talkers.textContent, 'Ace, You');
   p.sockets[0].say({ ...offer, from: 1 });
   await settle();
   assert.deepEqual(p.peers[0].did, ['track', 'remote offer', 'local answer']);
