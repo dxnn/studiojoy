@@ -256,14 +256,18 @@ test('⚠️ a room is capped: its state, a player\'s own, and how fast anybody 
   assert.ok(heard >= 100 && heard < 200, `${heard} of 400 got through`);
 });
 
-test('⚠️ voice is off until the operator names its servers, and then every welcome carries them', async (t) => {
-  assert.equal(voiceConfig({}), null);
-  assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: '[]' }), [], 'on, for players on one network');
+test('⚠️ voice is the operator\'s switch: on with no server named, off when they say so, and every welcome says which', async (t) => {
+  assert.deepEqual(voiceConfig({}), [], 'on, for players on one network, and nobody outside is told');
+  assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: ' ' }), []);
+  assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: '[]' }), []);
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: 'off' }), null);
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: ' OFF ' }), null);
   assert.deepEqual(voiceConfig({ VOICE_ICE_SERVERS: '[{"urls":"stun:stun.example:3478"}]' }), [{ urls: 'stun:stun.example:3478' }]);
   t.mock.method(console, 'error', () => {});
-  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: 'stun:stun.example' }), null, 'not a list: off, and said');
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: 'stun:stun.example' }), null, 'meant something, unclear what: off, and said');
   assert.equal(voiceConfig({ VOICE_ICE_SERVERS: '{"urls":"x"}' }), null);
-  assert.equal(console.error.mock.callCount(), 2);
+  assert.equal(voiceConfig({ VOICE_ICE_SERVERS: 'false' }), null);
+  assert.equal(console.error.mock.callCount(), 3);
 
   const { app, games } = await studio(t);
   const pat = await player(app, games, 1);

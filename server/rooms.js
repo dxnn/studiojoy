@@ -86,17 +86,23 @@ function patch(held, change, cap) {
 }
 const holding = () => ({ data: {}, sizes: new Map(), bytes: 0 });
 
-// The ICE servers the operator set for voice, or null: no voice in this
-// studio. ⚠️ Off unless asked for, because talking is browser to browser —
-// two players' addresses are shown to each other, and to whatever servers
-// are named here — which is the operator's call, not a game's.
+// The ICE servers voice uses, or null: no voice in this studio. On unless
+// the operator says `off`, and with no server named until they name one —
+// so, left alone, two players find each other on one network only and
+// nobody outside the studio is told a thing. ⚠️ It is the operator's switch
+// and not a game's because talking is browser to browser: two players'
+// addresses are shown to each other, and to whatever servers are named here.
 export function voiceConfig(env = process.env) {
-  if (!env.VOICE_ICE_SERVERS) return null;
+  const said = (env.VOICE_ICE_SERVERS ?? '').trim();
+  if (!said) return [];
+  if (said.toLowerCase() === 'off') return null;
   try {
-    const servers = JSON.parse(env.VOICE_ICE_SERVERS);
+    const servers = JSON.parse(said);
     if (Array.isArray(servers)) return servers;
   } catch { /* below */ }
-  console.error('VOICE_ICE_SERVERS is not a JSON list — voice stays off');
+  // Something was meant and it is not clear what: off is the one reading
+  // that tells nobody anything they were not meant to be told.
+  console.error('VOICE_ICE_SERVERS is neither "off" nor a JSON list — voice is off');
   return null;
 }
 

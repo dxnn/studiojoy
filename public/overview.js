@@ -109,8 +109,12 @@ h('span', { class: 'overview-row-name' }, c.name, readMark(c)),
 h('span', { class: 'overview-row-sub', text: lastSaid(c, 'Nothing said yet') }));
 
 const MULTIPLAYER = 'studio/multiplayer.js';
+// Voice is asked for too, since the studio has it on unless its operator
+// says otherwise (spec/ §7) — and these are words in a box, a person's to
+// take out before sending.
 const MULTIPLAYER_ASK = 'Make this a game people play together, with the Multiplayer library: '
-  + 'everybody in the room on screen as their avatar, and the lobby as its start and its play-again.';
+  + 'everybody in the room on screen as their avatar, the lobby as its start and its play-again, '
+  + 'and voice, so they can talk.';
 
 // The library first — the studio's bytes, a person's to add — and then the
 // ask, waiting in the builder's box: the page's own code is the builder's.
