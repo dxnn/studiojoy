@@ -537,6 +537,16 @@ game without `screens.js` is told nothing about `Screens`, since a call into
 nothing is worse than silence — and `test/orchestrator.test.js` asserts both
 the presence and the gating, for every library in the index.
 
+⚠️ **An extra the game does not hold is named in one line** (since
+2026-12-21): its key and its `what`, under a sentence saying a person adds
+one with Add a file and the builder cannot — so when what is asked for
+needs one it says which and stops, rather than writing its own. It came
+with the multiplayer library, since *make it multiplayer* asked of a
+builder that had never heard of one is a hand-written socket to nowhere;
+physics and render3d get the same line. Never the shape or the note: there
+is no file to call. ⚠️ Not judged by `probe-prompt-eval` — three lines of
+prompt added on argument, not measurement (§14).
+
 Two paragraphs on **method** sit beside the turn budget, both paid for by
 the same fire: the preview reports what a game throws back into the next
 turn (below), which an agent had no way to know, so it guessed instead —

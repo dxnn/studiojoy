@@ -1029,6 +1029,15 @@ test('the preamble says how a game is shaped, for the libraries it holds', async
   // told about Sprites on sound's coat-tails.
   assert.ok(!system.includes('Every picture is Sprites.draw'), 'nothing for a library it lacks');
   assert.ok(!system.includes('Every noise and every track is Sound'), 'and each is gated on its own');
+  // ⚠️ An extra it lacks is named all the same, in a line: what it is for, and
+  // that adding it is a person's — or asked to make the game multiplayer the
+  // builder writes a socket of its own. Never its shape or its calls.
+  assert.match(system, /which this game does not hold\. You cannot add one: a person does/);
+  assert.match(system, /\n- multiplayer: Playing together over the network/);
+  assert.match(system, /\n- physics: Things that fall/);
+  assert.ok(!system.includes('Multiplayer.lobby'), 'not a call it cannot make');
+  assert.ok(!system.includes('\n- screens: '), 'and never one it holds, or a core one');
+  assert.ok(!system.includes('\n- sound: '));
 });
 
 // ⚠️ Said outright, because every game here was written reaching for

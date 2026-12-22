@@ -252,6 +252,20 @@ function studioPreamble({
   for (const { file, note } of libraryNotes) {
     lines.push('', `${file}:`, ...shapeOf(file.slice(LIBRARY_DIR.length + 1, -3)), note);
   }
+  // An extra this game does not hold is still something it could be, and a
+  // capability the builder is not told about it works around: asked to make
+  // a game multiplayer, it writes a socket of its own to nowhere. A line
+  // each and never the note — there is no file to call until a person adds
+  // it (spec/ §4), which is the one thing here the builder cannot do.
+  const held = new Set(libraryNotes.map((n) => n.file.slice(LIBRARY_DIR.length + 1, -3)));
+  const lacking = Object.entries(LIBRARY_INDEX.libraries ?? {})
+    .filter(([name, library]) => !library.core && !held.has(name));
+  if (lacking.length) lines.push(
+    '',
+    'The studio has more libraries, which this game does not hold. You cannot add one: a person does, with',
+    'Add a file. When what is asked for needs one, say which and stop there — never write your own in its place:',
+    ...lacking.map(([name, library]) => `- ${name}: ${library.what}`),
+  );
   lines.push(
     '',
     'GET _assets, relative to the game\'s page, lists every file under assets/ as {"files": [{"path",',
