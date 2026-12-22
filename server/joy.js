@@ -17,6 +17,10 @@
 // while it was not. Owed is always what it gives less what was paid for it,
 // so nothing is paid twice.
 //
+// ⚠️ One other thing makes joy: the decoration challenge
+// (server/decorations.js), which writes its own rows — ten for a decoration,
+// five a person a season, and whatever an admin gives one on top.
+//
 // ⚠️ An unlock is the browser's word, as a score is, so a forged one now makes
 // joy. Accountable rather than prevented: every earn is a ledger row with a
 // name on it. Undoing one takes two steps, the hold first: while the

@@ -15,6 +15,7 @@ import {
 } from './pixel-editor.js';
 import { parseConfigFile, literalFor, spliceValue } from './config-file.js';
 import { SIZES, maskFor, outlineFor } from './gear-shapes.js';
+import { SIZE as DECORATION_SIZE, maskFor as decorationMask } from './decoration-shapes.js';
 import {
   writeFiles, assetPath, IMAGE_DIR, SPRITE_DIR,
 } from './upload.js';
@@ -187,7 +188,19 @@ export function startGearDrawing(slot, bitmap = null) {
   }
   picture.mask = maskFor(slot);
   picture.outline = outlineFor(slot);
-  S.draw = { picture, undo: [], redo: [], dirty: false, gear: { slot } };
+  drawApart(picture, { slot });
+}
+
+// A decoration (public/decorations.js) is drawn the same way: blank, inside
+// its shape, belonging to no game.
+export function startDecorationDrawing(shape) {
+  const picture = blankPicture(DECORATION_SIZE, DECORATION_SIZE);
+  picture.mask = decorationMask(shape);
+  drawApart(picture, { shape });
+}
+
+function drawApart(picture, gear) {
+  S.draw = { picture, undo: [], redo: [], dirty: false, gear };
   S.palette = { colours: [...PALETTE], text: null, from: null };
   if (S.drawPrefs.slot >= PALETTE.length) S.drawPrefs.slot = 0;
   S.drawPrefs.zoom = 'fit';

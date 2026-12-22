@@ -28,6 +28,10 @@ before its handler runs — that check is a security boundary, not hygiene (§7)
 | PUT | `/api/gear/:id?name=` | raw PNG bytes, `content-type: image/png` | change a piece you made, its picture and name, as its next version — free, and not one of the week's five. The same checks as making one; 403 for anybody but its maker; nothing new when nothing changed. Answers `{id, slot, name, version}` |
 | POST | `/api/gear/:id/buy` | `{version?}` | 20 joy for a piece somebody else made, spent to nobody, kept at `version` if one is sent and always the newest if not: 201 `{joy}` left; 400 for a version it has not had; 409 when it is yours already or the joy is short. ⚠️ The JSON body is required (415 without), so a page on the same site cannot spend joy without a preflight |
 | PUT | `/api/gear/:id/pin` | `{version}` | which version of a piece you own you **keep**: one it has had, or null for always the newest. 404 for a piece you do not own, 400 for a version it has not had. Answers `{pinned, avatar}` |
+| GET | `/api/decorations` | — | the tree of the **decoration** challenge (server/decorations.js): `{season, open, decorations: [{id, shape, name, made_by, maker, joy, mine}], made, most, joy_each, joy}` — the season that is on, or else the last one, oldest first; `joy` on a decoration is all it has brought its maker |
+| GET | `/api/decorations/:id/picture` | — | its PNG, cached `immutable`: a decoration never changes |
+| POST | `/api/decorations?shape=&name=` | raw PNG bytes, `content-type: image/png` | hang one: `bauble`, `star` or `bell`, a 32×32 PNG, named, ≤ 40 characters. 201 `{id, shape, name, joy}` and 10 joy in the same transaction. 409 past five this season, and outside it (1 December to 6 January, UTC). ⚠️ 415 for any other content type, as for gear |
+| POST | `/api/decorations/:id/award` | `{joy}` | an admin's (403): 1 to 100 more joy to whoever made it, as often as they like. 409 for their own. 201 `{id, joy}`. ⚠️ The JSON body is required (415 without) |
 
 There is no signup route **on this origin**: studio accounts come from
 `npm run adduser` and the admin panel, and the games origin's public sign-up
@@ -91,6 +95,22 @@ once you wear a head or hair. A head shown alone is the square at the top of
 the figure, 48×48, its hair around it, in a box half as big again as the face
 in it. On the games origin each catalog card shows whoever made
 the game as their avatar, with their alias on hover — never a name (§7).
+
+**The decoration challenge** (`public/decorations.js`, since 2026-12-21, a
+kid-sized ask of Dann's). From 1 December to Twelfth Night the sidebar
+carries a row, *The tree*, over every tab; it opens the centre pane at
+`/decorations`: one tree, everybody's **decorations** on it in rows — one in
+the first, two in the second, oldest at the top, so where one hangs never
+moves, and as many rows as it takes. *Draw a bauble*, *a star* or *a bell*
+opens the pixel editor's gear mode with that shape as the mask
+(`public/decoration-shapes.js`); *Hang it on the tree* makes it and pays its
+10 joy, five a person a season. Pressing one opens its dialog — who made it
+and the joy it has brought them, in gold — and an admin has `+5`, `+10` and
+`+20` there for anybody's but their own, left out rather than greyed where
+they may not be pressed. The rest of the year the row is gone and
+`/decorations` shows the last tree, nothing to draw. Driven in the MCP
+browser at 1280 and 390, a real pointer scribbling the whole square and only
+the bell's 518 pixels sticking; never on a finger.
 
 #### Projects
 

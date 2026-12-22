@@ -771,7 +771,7 @@ produced — and accepts it for the same reason it accepts a score.
 | `user_id` | INTEGER NOT NULL → users | whose chips or joy |
 | `currency` | TEXT NOT NULL | `chips` or `joy` (CHECK) |
 | `delta` | INTEGER NOT NULL | how many, in or out |
-| `why` | TEXT NOT NULL | `week` (an author's weekly chips), `put` (chips onto an achievement), `earned` (joy for earning one) |
+| `why` | TEXT NOT NULL | `week` (an author's weekly chips), `put` (chips onto an achievement), `earned` (joy for earning one), `bought` (joy spent on gear), `decoration` (joy for making one) and `award` (an admin's, for one) |
 | `project_id` | INTEGER → projects | the game, for `put` and `earned` |
 | `achievement` | TEXT | the achievement's id, the same |
 | `created_at` | TEXT NOT NULL | |
@@ -818,6 +818,31 @@ the helper's write, patch and delete (§6, §8).
 
 Joy is spent on gear: a `bought` row of −20, with `gear_id` (an added column)
 naming the piece. It goes to nobody — there is no matching row for the maker.
+
+⚠️ And joy is made one other way (Dann, 2026-12-21): the **decoration**
+challenge. A `decoration` row of +10 for each decoration made, five a person a
+season, and an `award` row of 1 to 100 whenever an admin gives one more, each
+with `decoration_id` (an added column). Bounded by the five and by who is an
+admin, and nothing a file or a game's code can reach: both routes are the
+studio's, the one a declared PNG and the other a JSON body.
+
+### `decorations`
+
+| column | type | notes |
+|---|---|---|
+| `id` | INTEGER PK | |
+| `season` | INTEGER NOT NULL | the year its December is in: 6 January 2027 is still 2026 |
+| `shape` | TEXT NOT NULL | `bauble`, `star` or `bell` (CHECK) |
+| `name` | TEXT NOT NULL | ≤ 40, the path validator's forbidden characters refused |
+| `bytes` | BLOB NOT NULL | the PNG, 32×32 |
+| `made_by` | INTEGER NOT NULL → users | |
+| `created_at` | TEXT NOT NULL | |
+
+What hangs on the tree (`server/decorations.js`). Bytes in the row, like
+gear's, so `npm run backup` covers them. Never changed and never deleted: no
+approval, no way to take one down, and the joy for one is paid in the
+transaction that makes it. The shape is the drawing tool's to keep, as with
+gear; the server checks only that it is a PNG of the right size.
 
 ### `gear`
 

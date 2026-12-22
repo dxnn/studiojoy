@@ -47,6 +47,7 @@ import { renderProblems, renderMoments, resetGameNodes } from './telemetry.js';
 import { renderPlayerControls, renderRobotNote, settlePlayer } from './preview-player.js';
 import { renderWardrobe, openWardrobe, closeWardrobe } from './wardrobe.js';
 import { renderPerson, openPerson, closePerson } from './person.js';
+import { renderDecorations, openDecorations, closeDecorations } from './decorations.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
 import { connectStream, liveMapFor, pendingMapFor } from './stream.js';
@@ -218,6 +219,9 @@ export const S = {
   // Somebody's page (person.js), while it is the centre pane, or null:
   // {id, data, gone}.
   person: null,
+  // The tree (decorations.js), while it is the centre pane, or null:
+  // {data, drawing}.
+  decorations: null,
   // A gallery's thing open full width (gallery.js), by id, and whether How
   // it looks is open over its cards; and its picture being edited
   // (photo-editor.js), or null.
@@ -708,6 +712,7 @@ async function homeMode() {
 function urlNow() {
   if (S.wardrobe) return '/wardrobe';
   if (S.person) return `/people/${S.person.id}`;
+  if (S.decorations) return '/decorations';
   if (!S.slug) return '/';
   const q = new URLSearchParams();
   // What the centre shows. A mode other than the chat, and what it is about —
@@ -862,9 +867,13 @@ const followUrl = () => {
       if (S.person?.id !== person) await openPerson(person);
       return;
     }
+    if (location.pathname === '/decorations') {
+      if (!S.decorations) await openDecorations();
+      return;
+    }
     const slug = slugFromUrl();
     const view = viewFromUrl();
-    if (slug && slug === S.slug && !S.wardrobe && !S.person) await applyView(view);
+    if (slug && slug === S.slug && !S.wardrobe && !S.person && !S.decorations) await applyView(view);
     else await openProject(slug, { view });
   }));
   return following;
@@ -944,6 +953,7 @@ export async function openProject(slug, { view = null } = {}) {
   // somebody's page too.
   closeWardrobe();
   closePerson();
+  closeDecorations();
   // Half-typed text belongs to the game it was typed in, so it is parked
   // here on the way out and put back on the way in.
   if (S.slug) S.unsent.set(S.slug, composerBox.value);
@@ -1469,7 +1479,8 @@ export function render() {
     style: LOOK_ROLES
       .filter((name) => S.look[name])
       .map((name) => `--look-${name}:${S.look[name]}`).join(';'),
-  }, head, renderSidebar(), S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : renderChat());
+  }, head, renderSidebar(),
+  S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : S.decorations ? renderDecorations() : renderChat());
   root.append(app);
 
   // At the top, where the banner is at the bottom: this one is not a thing

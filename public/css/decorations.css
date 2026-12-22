@@ -1,0 +1,25 @@
+/* The decoration challenge (decorations.js) ---------------------------------- */
+
+/* The tree is its rows: one decoration in the first, two in the second, each
+   a `--rows`th of the tree across, so the rows make the triangle themselves
+   and the green behind them only has to be a little bigger. Four screen
+   pixels to one of picture where there is room, and narrower with the pane. */
+.tree {
+  --across: calc(var(--rows) * 136px);
+  position: relative; align-self: center;
+  width: min(100%, var(--across)); padding: 13% 11% 0; box-sizing: border-box;
+}
+.tree-rows { position: relative; }
+.tree-rows::before {
+  content: ''; position: absolute; inset: -16% -14% -3%;
+  background: linear-gradient(#1f7a4c, #12522f);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.tree-row { position: relative; display: flex; justify-content: center; aspect-ratio: var(--rows) / 1; }
+.tree-trunk { width: 12%; aspect-ratio: 1; margin: 0 auto; background: #5b3a24; }
+
+/* A decoration hangs in its square, and is a button with nothing of a
+   button's own; under the pointer it is ringed, because it opens. */
+.decoration { display: block; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; }
+.decoration img { display: block; width: 88%; margin: 6% auto; image-rendering: pixelated; }
+.decoration:hover:not(:disabled) { background: none; outline: 2px solid var(--accent); outline-offset: -2px; }

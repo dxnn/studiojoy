@@ -9,6 +9,7 @@ import { attachAgent, readMark } from './chats.js';
 import { avatarHead, avatarFigure } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
 import { openPerson } from './person.js';
+import { openDecorations } from './decorations.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 
 /* Render: sidebar --------------------------------------------------------- */
@@ -108,6 +109,7 @@ export function renderSidebar() {
     // room open, so a click on it does not take it away; and not over Chats,
     // whose list it heads.
     S.sideTab === 'chats' ? null : announcementsRow({ newOnly: true }),
+    decorationsRow(),
     h('div', { class: 'side-search' }, search),
     tabs,
     // Named per tab: three lists behind one scroller, and restoring the games
@@ -296,6 +298,21 @@ function announcementsRow({ newOnly = false } = {}) {
     h('span', { class: 'iname', text: p.name }),
     readMark(p)),
   h('div', { class: 'item-sub', text: lastSaid(p, 'Nothing said yet') }));
+}
+
+// The decoration challenge (decorations.js): over every tab while the tree
+// is up, and while it is the page open. ⚠️ Returned: it opens a place.
+function decorationsRow() {
+  if (!S.me.decorating && !S.decorations) return null;
+  return h('button', {
+    class: `item announce${S.decorations ? ' active' : ''}`,
+    title: 'The tree — draw a decoration and hang it up',
+    onclick: () => openDecorations(),
+  },
+  h('div', { class: 'item-name' },
+    h('span', { class: 'announce-mark', text: '🎄', 'aria-hidden': 'true' }),
+    h('span', { class: 'iname', text: 'The tree' })),
+  h('div', { class: 'item-sub', text: 'Draw a decoration, get joy' }));
 }
 
 // The line under a row's name: who said the last thing, then what. You are

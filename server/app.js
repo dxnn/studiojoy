@@ -22,6 +22,7 @@ import { achievementRoutes } from './routes/achievements.js';
 import { storyRoutes } from './routes/story.js';
 import { collectionRoutes } from './routes/collection.js';
 import { gearRoutes } from './routes/gear.js';
+import { decorationRoutes } from './routes/decorations.js';
 import { pushRoutes } from './routes/push.js';
 import { planRoutes } from './routes/plans.js';
 import { galleryRoutes } from './routes/galleries.js';
@@ -107,6 +108,7 @@ export function createApp({
   storyRoutes(r);
   collectionRoutes(r);
   gearRoutes(r);
+  decorationRoutes(r);
   pushRoutes(r);
   planRoutes(r);
   galleryRoutes(r);
@@ -133,6 +135,7 @@ export function createApp({
   r.get('/p/:slug', sendIndex);
   r.get('/wardrobe', sendIndex);
   r.get('/people/:id', sendIndex);
+  r.get('/decorations', sendIndex);
 
   r.get('/*path', async (ctx) => {
     const rel = ctx.params.path;

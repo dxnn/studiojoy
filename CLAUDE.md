@@ -179,10 +179,11 @@ walk into, each paid for once already.
 - A score, a personal best, an achievement and a player's save are rows in SQLite, never files:
   a run commits nothing, restarts no preview, and never enters an agent's
   context or thrashes its prompt cache. ⚠️ So are **chips** and **joy**
-  (`ledger`, `server/joy.js`): joy is made only by holding an achievement
+  (`ledger`, `server/joy.js`): joy is made by holding an achievement
   of a published game — paid up to what it gives, never twice, editors
-  included — chips only by the weekly grant, and no `write_file` can make
-  either. ⚠️ Nor take away an achievement with joy on it: every write door
+  included — and, since 2026-12-21, by a **decoration** (10 each, five a
+  person a season, plus an admin's award, `server/decorations.js`); chips
+  only by the weekly grant, and no `write_file` can make either. ⚠️ Nor take away an achievement with joy on it: every write door
   asks `joyRefusal` (server/achievements.js), so a new door that writes
   `config/achievements.js` must ask it too.
 - ⚠️ The preview is the **preview player** (`server/preview-player.js`,
@@ -551,6 +552,12 @@ specified:
   is now laid out by percentages (`placeStyle`). Driven in the MCP browser —
   wardrobe, drawing at 1280 and 390, both papers, crew row, catalog card.
   ⚠️ Its first boot on a real database rebuilds the `gear` table (spec/ §3).
+- **The decoration challenge** (spec/ §3, §6, built 2026-12-21): from
+  1 December to 6 January the sidebar has *The tree*, the centre pane at
+  `/decorations` — a bauble, a star or a bell drawn in gear mode inside its
+  shape, 10 joy each, five a person a season, and an admin's `+5/+10/+20` on
+  anybody's but their own. ⚠️ The second thing that makes joy. Driven in the
+  MCP browser at 1280 and 390 with a real pointer; never on a finger.
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere

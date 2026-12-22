@@ -29,6 +29,7 @@ import {
 import { createSound } from './sound-editor.js';
 import { loadStudio, studioChange } from './people.js';
 import { gearDialog } from './wardrobe.js';
+import { decorationDialog } from './decorations.js';
 import { clearScores } from './scoreboard.js';
 import { editorsFor } from './game-types.js';
 import { STORY_FILE, discardStory, saveStory } from './story-form.js';
@@ -179,6 +180,7 @@ export function dialogFor(d) {
 
   // A piece of gear's own dialog lives with the wardrobe it opens from.
   if (d.kind === 'gear') return gearDialog(d, wrap, close);
+  if (d.kind === 'decoration') return decorationDialog(d, wrap, close);
 
   // A new game is a name and nothing else: what it is, how it is held and
   // which template it starts from are Game Design's cards, asked in the game

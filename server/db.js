@@ -484,6 +484,19 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (gear_id, version)
   )`,
+  // The decoration challenge (server/decorations.js): one picture a row, its
+  // bytes in it like gear's, and `season` the year its December is in. Never
+  // changed or deleted.
+  `CREATE TABLE IF NOT EXISTS decorations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    season INTEGER NOT NULL,
+    shape TEXT NOT NULL CHECK (shape IN ('bauble', 'star', 'bell')),
+    name TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    made_by INTEGER NOT NULL REFERENCES users,
+    created_at TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_decorations_season ON decorations (season, made_by)`,
 ];
 
 export function openDb(dbPath) {
@@ -624,6 +637,10 @@ export function openDb(dbPath) {
   addColumnIfMissing(db, 'media', 'clean', 'INTEGER NOT NULL DEFAULT 0');
   // Which piece of gear joy was spent on, for a `bought` row.
   addColumnIfMissing(db, 'ledger', 'gear_id', 'INTEGER REFERENCES gear');
+  // Which decoration joy was given for: a `decoration` row, for making it,
+  // and an `award` row, an admin's (server/decorations.js).
+  addColumnIfMissing(db, 'ledger', 'decoration_id', 'INTEGER REFERENCES decorations');
+  db.exec('CREATE INDEX IF NOT EXISTS idx_ledger_decoration ON ledger (decoration_id)');
   // A piece's version, from 1, and when it became this one — null until its
   // maker first changes it; and the version an owner keeps whatever its maker
   // does next, or null for always the newest (server/gear.js).

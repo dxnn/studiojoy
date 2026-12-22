@@ -9,6 +9,7 @@ import {
 import { setAlias } from '../alias.js';
 import { joyOf, stashOf } from '../joy.js';
 import { avatarOf } from '../gear.js';
+import { seasonOf } from '../decorations.js';
 import {
   personPage, readYourPage, writeYourPage, yourPage,
 } from '../people.js';
@@ -125,6 +126,8 @@ export function authRoutes(r) {
       stash: stashOf(ctx.db, user.id),
       // What your avatar wears (server/gear.js).
       avatar: avatarOf(ctx.db, user.id),
+      // Whether the tree is up (server/decorations.js): the sidebar's way in.
+      decorating: seasonOf(new Date()) !== null,
       // What your page says and wears (server/people.js).
       ...yourPage(ctx.db, user.id),
       games_url: ctx.gamesUrl,
