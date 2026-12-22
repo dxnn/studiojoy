@@ -149,7 +149,7 @@ walk into, each paid for once already.
 - The games listener never reads the `session` cookie and serves nothing but
   static files — ⚠️ a game's `index.html` with where its save is kept put
   first in its head, `no-store`, and its config files with `let` for
-  `const` — the catalog, the wrapper, a live listing of
+  `const` — the catalog and its *Playing now* list (`/_playing`), the wrapper, a live listing of
   each game's `assets/`, the scoreboard, achievement and save routes, gear's pictures
   (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
   shared behind its link (`/_g/<token>`, the token looked up on every
@@ -171,7 +171,8 @@ walk into, each paid for once already.
   and state is dropped, which is never said twice.
 - ⚠️ The catalog says who is playing, and when a game is next played, only
   to a signed-in player. It is a public page and the people here are kids:
-  nothing on it may say when they are online to somebody signed out.
+  nothing on it, nor `/_playing` behind it, may say when they are online to
+  somebody signed out.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.

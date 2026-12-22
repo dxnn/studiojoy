@@ -120,6 +120,30 @@ export function createGamesApp({
     return game;
   };
 
+  // The catalog's *Playing now* list: every room somebody is in, of a game the
+  // catalog lists — an unpublished one stays unfindable — with who is in it,
+  // by alias, and whether a seat is free. ⚠️ Empty for anybody signed out:
+  // the page is public, and this says which of the people here — kids — are
+  // online now (spec/ §7).
+  const playingNow = (player) => {
+    if (!player || !rooms) return [];
+    const listed = db.prepare(
+      "SELECT slug, name FROM projects WHERE id = ? AND published = 1 AND kind = 'game' AND archived = 0",
+    );
+    return rooms.list().flatMap((r) => {
+      const game = listed.get(r.game);
+      return game ? [{
+        slug: game.slug,
+        name: game.name,
+        icon: fs.existsSync(path.join(root, game.slug, 'icon.png')),
+        room: r.room,
+        players: r.players,
+        max: r.max,
+        full: r.players.length >= r.max,
+      }] : [];
+    });
+  };
+
   // The catalog (catalog.js). Only published games appear, so an unfinished
   // one stays unlisted while still being playable by link — the same bargain
   // as before, just findable now. Each card carries the game's hero.png when
@@ -217,8 +241,16 @@ export function createGamesApp({
     const games = [...featured, ...rest].map((e) => e.card);
 
     return sendPage(ctx, catalogPage({
-      games, player: player ? { ...player, joy: joyOf(db, player.id) } : null,
+      games, player: player ? { ...player, joy: joyOf(db, player.id) } : null, playing: playingNow(player),
     }));
+  });
+
+  // The same list for the page to ask again, every 10 s while it is open.
+  // ⚠️ Signed out it is empty, never a 401: a refusal would say there is
+  // something here to see.
+  r.get('/_playing', (ctx) => {
+    ctx.res.setHeader('Cache-Control', 'no-store');
+    json(ctx.res, 200, { rooms: playingNow(currentPlayer(ctx)) });
   });
 
   // The two studio-authored pages share one posture: the catalog's headers

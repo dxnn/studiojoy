@@ -400,6 +400,13 @@ export function createRooms({
       for (const room of rooms.values()) if (room.game === gameId) n += room.seats.size;
       return n;
     },
+    // Every room somebody is in, and who, host first — a seat's name is its
+    // alias — for the catalog's *Playing now* list.
+    list() {
+      return [...rooms.values()].filter((r) => r.seats.size > 0).map((r) => ({
+        game: r.game, room: r.name, players: [...r.seats.values()].map((s) => s.name), max: r.max,
+      }));
+    },
     close() {
       clearInterval(timer);
       for (const room of rooms.values()) for (const seat of [...room.seats.values()]) seat.ws.close(1001);

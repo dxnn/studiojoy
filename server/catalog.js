@@ -187,7 +187,22 @@ const card = (g) => {
     + `<a class="players" href="/${slug}/_players">Scores &amp; trophies</a>${playtime}</li>`;
 };
 
-export function catalogPage({ games, player = null }) {
+// The catalog's *Playing now* list (server/games.js): a row a room somebody is
+// in — the game, who is in it by alias, and Join, the way into that very room.
+// A room with no seat free says Full instead: a control that cannot be pressed
+// is left out. Signed in only, and not on the page while nobody is playing;
+// the page's script keeps it current, building the same rows from text.
+const roomRow = (r) => {
+  const slug = escapeHtml(r.slug);
+  const icon = r.icon ? `<img class="badge" src="/${slug}/icon.png" alt="">` : '';
+  const go = r.full
+    ? '<span class="full">Full</span>'
+    : `<a class="join" href="/${slug}/?room=${escapeHtml(encodeURIComponent(r.room))}">Join</a>`;
+  return `<li><span class="what"><span class="game">${icon}${escapeHtml(r.name)}</span>`
+    + `<span class="who">${r.players.map(escapeHtml).join(', ')}</span></span>${go}</li>`;
+};
+
+export function catalogPage({ games, player = null, playing = [] }) {
   const joy = player && player.joy ? ` <span class="joy">${num(player.joy)} <small>joy</small></span>` : '';
   const who = player
     ? `<span class="me">${escapeHtml(player.alias)}</span>${joy}
@@ -242,6 +257,42 @@ export function catalogPage({ games, player = null }) {
   return `${HEAD('Unbridled Joy')}
 <style>${DRESS}
   .tag { margin: 6px 0 0; color: var(--muted); }
+
+  /* Who is in a room right now, over everything: the studio's voice, so
+     cyan, with a dot that breathes. An ol, not a ul — every ul here is the
+     card grid. */
+  .playing {
+    margin: 22px 0 18px; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--cyan); border-radius: 12px;
+    box-shadow: 0 0 20px color-mix(in oklab, var(--cyan) 28%, transparent);
+  }
+  .playing h2 {
+    display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px 8px;
+    font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan-hi);
+  }
+  .playing .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--cyan);
+    animation: pulse 1.6s ease-out infinite;
+  }
+  @keyframes pulse {
+    from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--cyan) 70%, transparent); }
+    to { box-shadow: 0 0 0 8px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) { .playing .dot { animation: none; } }
+  .playing ol { list-style: none; margin: 0; padding: 0; }
+  .playing li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  .playing .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .playing .game { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .playing .badge { width: 24px; height: 24px; vertical-align: -6px; margin-right: 8px; }
+  .playing .who { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  a.join {
+    flex: 0 0 auto; display: inline-flex; align-items: center;
+    padding: 6px 18px; border-radius: 9px; background: var(--cyan); color: var(--ink);
+    font-size: 16px; font-weight: 700; text-decoration: none;
+  }
+  a.join:hover { background: var(--cyan-hi); }
+  @media (pointer: coarse) { a.join { min-height: 44px; } }
+  .playing .full { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
 
   ul {
     list-style: none; padding: 0; margin: 26px 0 0;
@@ -322,6 +373,8 @@ export function catalogPage({ games, player = null }) {
       <span class="space"></span>
       ${who}
     </header>
+    ${playing.length ? `<section class="playing" id="playing"><h2><span class="dot"></span>Playing now</h2>`
+      + `<ol>${playing.map(roomRow).join('')}</ol></section>` : ''}
     <p class="tag">Games made by us. Click one and play it.</p>
     ${games.length ? `<ul>\n      ${cards}\n    </ul>` : '<p class="empty">No games yet.</p>'}
     ${player ? '' : '<p class="note">Sign in and every score you get goes on the board under your alias — and each game here says how you are doing.</p>'}
@@ -374,7 +427,39 @@ export function catalogPage({ games, player = null }) {
       if (!ok) { $('su-err').textContent = error || 'That did not work — try again.'; return; }
       $('signup').close();
       open('waiting');
-    });
+    });${player ? `
+    // Who is in a room now, asked again every 10 s while the page is looked
+    // at and as soon as it is looked at again: the rows the server drew,
+    // built from text alone.
+    const el = (tag, props, ...kids) => {
+      const e = Object.assign(document.createElement(tag), props);
+      e.append(...kids);
+      return e;
+    };
+    const row = (r) => el('li', {},
+      el('span', { className: 'what' },
+        el('span', { className: 'game' },
+          ...(r.icon ? [el('img', { className: 'badge', src: '/' + r.slug + '/icon.png', alt: '' })] : []), r.name),
+        el('span', { className: 'who' }, r.players.join(', '))),
+      r.full
+        ? el('span', { className: 'full' }, 'Full')
+        : el('a', { className: 'join', href: '/' + r.slug + '/?room=' + encodeURIComponent(r.room) }, 'Join'));
+    async function playing() {
+      // An ask that fails leaves the rows as they were, until one answers.
+      const rooms = await fetch('/_playing').then((res) => res.json()).then((d) => d.rooms, () => null);
+      if (!Array.isArray(rooms)) return;
+      let box = $('playing');
+      if (!box && !rooms.length) return;
+      if (!box) {
+        box = el('section', { className: 'playing', id: 'playing' },
+          el('h2', {}, el('span', { className: 'dot' }), 'Playing now'), el('ol'));
+        document.querySelector('header').after(box);
+      }
+      box.hidden = !rooms.length;
+      box.querySelector('ol').replaceChildren(...rooms.map(row));
+    }
+    setInterval(() => { if (!document.hidden) playing(); }, 10000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) playing(); });` : ''}
   </script>
 </body>
 </html>

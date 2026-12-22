@@ -171,10 +171,13 @@ run up without playing: so a minute is an **account's**, one however many
 rooms it is in, and a level buys nothing.
 
 ⚠️ **Who is playing is said to nobody signed out.** The catalog is public,
-and *playing now* and a game's next playtime both say when the people here
-— kids — are online: each is on a card only for a signed-in player
-(`server/games.js`), who is somebody an admin let in. A room's link works
-for nobody else either, the first door being what it is.
+and a card's *playing now*, a game's next playtime and the catalog's
+*Playing now* list of rooms and the aliases in them all say when the people
+here — kids — are online: each is on the page only for a signed-in player
+(`server/games.js`), who is somebody an admin let in, and `/_playing`, the
+list's own route, answers anybody else an empty list rather than a refusal
+that would say there is one. A room's link works for nobody else either,
+the first door being what it is.
 
 ⚠️ Three things about a socket taken off the listener by hand, each a way
 to take the studio down or fill it up otherwise (`test/ws.test.js`): Node

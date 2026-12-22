@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import vm from 'node:vm';
 import zlib from 'node:zlib';
 import {
   setup, signIn, startGames, playerSignIn,
@@ -359,6 +360,97 @@ test('⚠️ a welcome says which making of the room it is, and a room made agai
   const remade = await later.next(is('welcome'));
   assert.notEqual(remade.born, first.born);
   assert.deepEqual(remade.state, {});
+});
+
+// The catalog's *Playing now* list (server/games.js): every room somebody is
+// in, of a game the catalog lists, with who is in it and a way in.
+const playingNow = async (client) => {
+  const res = await client.json('GET', '/_playing');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  return res.body.rooms;
+};
+
+test('⚠️ who is playing now: every room somebody is in, to a signed-in player and nobody else', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two, three] = await Promise.all([1, 2, 3].map((n) => player(app, games, n)));
+  const tag = app.db.prepare("SELECT id FROM projects WHERE slug = 'tag'").get().id;
+  assert.deepEqual(games.rooms.list(), []);
+
+  const a = connect(games, one, '?room=den&max=2');
+  await a.next(is('welcome'));
+  const b = connect(games, two, '?room=den');
+  await b.next(is('welcome'));
+  const c = connect(games, three, '?max=4');
+  await c.next(is('welcome'));
+  assert.deepEqual(games.rooms.list(), [
+    { game: tag, room: 'den', players: ['Ace1', 'Ace2'], max: 2 },
+    { game: tag, room: 'open-1', players: ['Ace3'], max: 4 },
+  ], 'host first, and a seat\'s name is its alias');
+
+  // ⚠️ An unpublished game is not on the catalog, so nor are its rooms.
+  assert.deepEqual(await playingNow(one), []);
+  await app.client.json('POST', '/api/projects/tag/publish', { body: { published: true } });
+  assert.deepEqual(await playingNow(one), [
+    { slug: 'tag', name: 'Tag', icon: false, room: 'den', players: ['Ace1', 'Ace2'], max: 2, full: true },
+    { slug: 'tag', name: 'Tag', icon: false, room: 'open-1', players: ['Ace3'], max: 4, full: false },
+  ]);
+
+  // ⚠️ The page is public, and the people here are kids: signed out, an empty
+  // list — never a refusal, which would say there is something to see — and
+  // nothing on the page.
+  assert.deepEqual(await games.client.json('GET', '/_playing').then((r) => r.body), { rooms: [] });
+  const outside = await (await games.client.get('/')).text();
+  assert.doesNotMatch(outside, /Playing now|class="playing"|_playing|Ace\d/);
+
+  // Everybody gone: off the list, and the page is as it was.
+  for (const s of [a, b, c]) s.ws.close();
+  await Promise.all([a, b, c].map((s) => s.closed));
+  await new Promise((resolve) => { setTimeout(resolve, 30); });
+  assert.deepEqual(games.rooms.list(), []);
+  assert.deepEqual(await playingNow(one), []);
+  assert.doesNotMatch(await (await one.get('/')).text(), /class="playing"/);
+});
+
+test('the catalog draws who is playing now: escaped, a Join into the room, Full where there is no seat', async (t) => {
+  const { app, games } = await studio(t);
+  await app.client.json('POST', '/api/projects/tag/publish', { body: { published: true } });
+  await app.client.json('PATCH', '/api/projects/tag', { body: { name: '<b>Tag</b>' } });
+  await app.client.json('PUT', '/api/projects/tag/files/icon.png', { rawBody: 'not really a png' });
+  const one = await player(app, games, 1);
+  const zed = await playerSignIn(app, games, {
+    email: 'zed@example.com', displayName: 'Zed', alias: '<i>Z</i>', client: games.newClient(),
+  });
+  const two = await player(app, games, 2);
+
+  const a = connect(games, one, '?room=den&max=2');
+  await a.next(is('welcome'));
+  const b = connect(games, zed, '?room=den');
+  await b.next(is('welcome'));
+  const c = connect(games, two, '?room=big-room');
+  await c.next(is('welcome'));
+
+  const page = await (await one.get('/')).text();
+  const banner = page.slice(page.indexOf('<section class="playing"'), page.indexOf('</section>'));
+  assert.ok(banner.length > 0);
+  assert.ok(page.indexOf(banner) < page.indexOf('<p class="tag">'), 'over the games');
+  assert.doesNotMatch(page, /<b>Tag|<i>Z/);
+  assert.ok(banner.includes('<li><span class="what"><span class="game"><img class="badge" src="/tag/icon.png" alt="">'
+    + '&lt;b&gt;Tag&lt;/b&gt;</span><span class="who">Ace1, &lt;i&gt;Z&lt;/i&gt;</span></span>'
+    + '<span class="full">Full</span></li>'));
+  assert.ok(banner.includes('<span class="who">Ace2</span></span><a class="join" href="/tag/?room=big-room">Join</a></li>'));
+  assert.doesNotMatch(banner, /room=den/, 'a room with no seat free has no way in');
+
+  // The page keeps it current with a script of its own: one that parses.
+  const [, script] = /<script>([\s\S]*?)<\/script>/.exec(page);
+  assert.match(script, /fetch\('\/_playing'\)/);
+  assert.doesNotThrow(() => new vm.Script(script));
+  assert.doesNotMatch(script, /innerHTML/);
+
+  // ⚠️ An archived game is off the catalog, and its rooms with it.
+  app.db.prepare("UPDATE projects SET archived = 1 WHERE slug = 'tag'").run();
+  assert.deepEqual(await playingNow(one), []);
+  assert.doesNotMatch(await (await one.get('/')).text(), /class="playing"/);
 });
 
 test('gear levels up with the minutes its owner plays together in it', async (t) => {
