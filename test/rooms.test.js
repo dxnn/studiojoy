@@ -318,6 +318,49 @@ function png(width, height) {
   ]);
 }
 
+// A room's name outlives the room: `?room=play-7` is asked for again after a
+// restart, or after everybody was gone a minute, and what answers holds
+// nothing. The library sets a room up on "ready", so it has to be able to
+// tell — and a name alone cannot.
+test('⚠️ a welcome says which making of the room it is, and a room made again says another', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  let clock = Date.now();
+  const timed = await startGames(app, { rooms: { now: () => clock } });
+  t.after(() => timed.close());
+  const cookies = (client) => { const c = timed.newClient(); c.use(client.peek()); return c; };
+  const beat = () => new Promise((resolve) => { setTimeout(resolve, 30); });
+
+  const a = connect(timed, cookies(one), '?room=den');
+  const first = await a.next(is('welcome'));
+  assert.equal(typeof first.born, 'string');
+  a.send({ t: 'set', s: { round: 3 } });
+  await a.next(is('set'));
+  const b = connect(timed, cookies(two), '?room=den');
+  assert.equal((await b.next(is('welcome'))).born, first.born, 'one room, one making');
+
+  // Everybody gone, and back within the minute: the same room, as it was.
+  a.ws.close();
+  b.ws.close();
+  await beat();
+  clock += 30 * 1000;
+  timed.rooms.tick();
+  const back = connect(timed, cookies(one), '?room=den');
+  const kept = await back.next(is('welcome'));
+  assert.equal(kept.born, first.born);
+  assert.equal(kept.state.round, 3);
+
+  // Gone for longer: the name is given to a new room, which says so.
+  back.ws.close();
+  await beat();
+  clock += 61 * 1000;
+  timed.rooms.tick();
+  const later = connect(timed, cookies(one), '?room=den');
+  const remade = await later.next(is('welcome'));
+  assert.notEqual(remade.born, first.born);
+  assert.deepEqual(remade.state, {});
+});
+
 test('gear levels up with the minutes its owner plays together in it', async (t) => {
   assert.deepEqual([0, 4, 5, 19, 20, 45, 80, 500].map(levelOf), [1, 1, 2, 2, 3, 4, 5, 11]);
 

@@ -126,7 +126,7 @@ function page({ pathname = '/tag/', search = '', studio = false } = {}) {
 }
 
 const welcome = (over = {}) => ({
-  t: 'welcome', you: 2, room: 'open-1', max: 4, host: 1, state: {}, voice: null,
+  t: 'welcome', you: 2, room: 'open-1', born: 'a-1', max: 4, host: 1, state: {}, voice: null,
   players: [{ id: 1, name: 'Ace', state: {} }, { id: 2, name: 'Bo', state: {} }],
   ...over,
 });
@@ -413,6 +413,142 @@ test('⚠️ ready is said once: a room found again says what changed while you 
   assert.equal(p.M.host, true);
 });
 
+// The studio restarted, or everybody was gone for a minute: the name is the
+// same and the room is not. It holds nothing, so whatever a game set up on
+// "ready" has to be set up again — said once only, the host pressed Start on
+// a state with nothing in it.
+test('⚠️ a room made again under the old name is ready again, and starts from nothing', () => {
+  const p = joined({ max: 4 }, { host: 2, state: { board: [1, 2] } });
+  const heard = [];
+  // ("ready" is asked for last, and after the others are in: whoever asks
+  // once it has been said is told again at once, which is not this test.)
+  for (const name of ['leave', 'state', 'host']) {
+    p.M.on(name, (a) => heard.push([name, a?.name ?? plain(a ?? null)]));
+  }
+  p.sockets[0].drop();
+  // Set while out, about a room that is gone by the time I am back.
+  p.M.set({ board: [1, 2, 3] });
+  heard.length = 0;
+  let readied = 0;
+  p.M.on('ready', () => { readied += 1; heard.push(['ready', null]); });
+  p.timeouts[0].fn();
+  p.sockets[1].open();
+  p.sockets[1].say(welcome({ born: 'b-1', host: 2, players: [{ id: 2, name: 'Bo', state: {} }] }));
+  assert.deepEqual(heard, [['leave', 'Ace'], ['state', { board: null }], ['ready', null]]);
+  assert.equal(readied, 1);
+  assert.deepEqual(plain(p.M.state), {});
+  p.flush();
+  assert.deepEqual(p.sent(), [], 'what was set of the old room is not said to the new one');
+});
+
+test('⚠️ whoever stays through a blink is the same player, and nobody is host while it lasts', () => {
+  const p = joined({ max: 4 }, { host: 2 });
+  const ace = p.M.players[0];
+  ace.sprite = 'a thing a game keeps on a player';
+  assert.equal(p.M.host, true);
+  p.sockets[0].drop();
+  assert.equal(p.M.host, false, 'what only the host does stops behind "Finding the others…"');
+  p.timeouts[0].fn();
+  p.sockets[1].open();
+  p.sockets[1].say(welcome({ host: 1, players: [{ id: 1, name: 'Ace', state: { x: 9 } }, { id: 2, name: 'Bo', state: {} }] }));
+  assert.equal(p.M.players[0], ace);
+  assert.equal(ace.sprite, 'a thing a game keeps on a player');
+  assert.equal(ace.state.x, 9);
+  p.sockets[1].say({ t: 'me', id: 1, s: { x: 10 } });
+  assert.equal(ace.state.x, 10, 'and it is still the one that is told things');
+  assert.equal(p.M.host, false);
+});
+
+// A room counts what it holds and refuses what would pass a limit — silently,
+// to a page that has already changed its own copy. So the page counts first,
+// the same way, and refuses out loud.
+test('⚠️ what a room would refuse is refused here first, whole and out loud', () => {
+  const p = joined();
+  p.M.update({ x: 1, trail: 'x'.repeat(5000) });
+  assert.equal(p.M.me.state.x, undefined, 'refused whole, as the room refuses');
+  assert.match(p.warned.at(-1), /player's own state \(4 KB\)/);
+  p.M.set({ level: 'x'.repeat(16000) });
+  assert.match(p.warned.at(-1), /over 15 KB/);
+  p.M.set({ ['k'.repeat(41)]: 1 });
+  assert.match(p.warned.at(-1), /not a name state can have/);
+  for (let i = 0; i < 4; i += 1) p.M.set({ [`map${i}`]: 'x'.repeat(14000) });
+  p.M.set({ map4: 'x'.repeat(14000) });
+  assert.match(p.warned.at(-1), /a room's state \(64 KB\)/);
+  assert.deepEqual(Object.keys(plain(p.M.state)), ['map0', 'map1', 'map2', 'map3']);
+  p.M.send('big', 'x'.repeat(16000));
+  assert.match(p.warned.at(-1), /a send is 15 KB at most/);
+  const before = p.warned.length;
+  p.M.update({ trail: 'x'.repeat(5000) });
+  assert.equal(p.warned.length, before, 'said once, however many frames it is true');
+
+  // ⚠️ One message is 16 KB at most, or the studio closes the socket: a
+  // change bigger than that goes out as several.
+  p.flush();
+  const sent = p.sent();
+  assert.deepEqual(sent.map((m) => [m.t, Object.keys(m.s)]), [['set', ['map0']], ['set', ['map1']], ['set', ['map2']], ['set', ['map3']]]);
+});
+
+// The room drops what is over its limit, and a dropped message might be
+// state, which is never said twice. So the page keeps under it: state that
+// does not fit this beat waits for the next, the newest value of each key.
+test('⚠️ state past what a room takes in a second waits, and nothing of it is lost', () => {
+  const p = joined();
+  const big = (letter) => letter.repeat(14000);
+  p.M.set({ a: big('a'), b: big('b'), c: big('c'), d: big('d') });
+  p.flush();
+  assert.equal(p.sent().length, 4, 'a room\'s whole state at once is within the burst');
+  // 96 KB at once, of which that was 56: three more of these fit, not four.
+  p.M.set({ a: big('e'), b: big('f'), c: big('g'), d: big('h') });
+  p.flush();
+  assert.deepEqual(p.sent().map((m) => Object.keys(m.s)), [['a'], ['b'], ['c']], 'as much as there is room for');
+  assert.match(p.warned.at(-1), /more state than a room takes in a second/);
+  p.flush();
+  assert.deepEqual(p.sent(), [], 'and the last waits, rather than being dropped by the room');
+  // A second on, there is room again — and it is the newest that goes.
+  p.M.set({ d: big('i') });
+  p.pass(1000);
+  p.flush();
+  assert.deepEqual(p.sent(), [{ t: 'set', s: { d: big('i') } }]);
+  // Set small while another waits: what fits goes, in its turn.
+  p.M.set({ a: big('j') });
+  p.M.update({ x: 1 });
+  p.flush();
+  assert.deepEqual(p.sent(), [{ t: 'me', s: { x: 1 } }]);
+  p.M.set({ a: 'small now' });
+  p.flush();
+  assert.deepEqual(p.sent(), [{ t: 'set', s: { a: 'small now' } }]);
+  p.flush();
+  assert.deepEqual(p.sent(), []);
+});
+
+test('a link that was mangled on its way is not looked for for ever', () => {
+  const p = page({ search: '?room=Saturday%20Night!', studio: true });
+  p.M.join();
+  assert.equal(p.sockets[0].url, 'ws://games.test/_rooms/tag?max=16', 'an open room is better than no room');
+  assert.match(p.warned[0], /not a room's name/);
+  const shouted = page({ search: '?room=Open-1' });
+  shouted.M.join();
+  assert.equal(shouted.sockets[0].url, 'ws://games.test/_rooms/tag?max=16&room=open-1');
+});
+
+test('⚠️ a handler that throws does not stop the rest being heard', () => {
+  const p = joined();
+  const heard = [];
+  p.M.on('state', (changed, by) => heard.push(by.name));
+  p.M.on('host', (h) => heard.push(`host ${h.name}`));
+  p.sockets[0].drop();
+  const before = p.timeouts.length;
+  p.timeouts[0].fn();
+  p.sockets[1].open();
+  // From the room itself, so `by` is null — and a handler reading by.name throws.
+  p.sockets[1].say(welcome({ host: 2, state: { round: 2 } }));
+  assert.deepEqual(heard, ['host Bo']);
+  assert.equal(p.M.status, 'in');
+  // Thrown again on its own, so the page still reports it.
+  assert.throws(() => p.timeouts.at(-1).fn(), TypeError);
+  assert.equal(p.timeouts.length, before + 1);
+});
+
 // A tree's nodes, the lobby's included.
 const within = (el) => [el, ...el.children.flatMap(within)];
 
@@ -448,6 +584,21 @@ test('the lobby: who is here, Start for the host, and the drawn controls hidden 
   late.M.lobby({ onStart: () => { going += 1; } });
   assert.equal(going, 1);
   assert.equal(late.body.children.at(-1).style.display, 'none');
+
+  // ⚠️ Called again each round — an easy thing to write — it is the same
+  // lobby with the new answers: one screen, and one onStart a Start.
+  const twice = joined({ max: 4 }, { host: 2 });
+  const ran = [];
+  twice.M.lobby({ onStart: () => ran.push('first') });
+  const screens = twice.body.children.length;
+  twice.M.lobby({
+    // A screen of the game's own, opened as the round starts: its mark stays.
+    onStart: () => { ran.push('second'); twice.body.classList.add('screens-open'); },
+  });
+  assert.equal(twice.body.children.length, screens);
+  within(twice.body.children.at(-1)).find((el) => el.textContent === 'Start').onclick();
+  assert.deepEqual(ran, ['second']);
+  assert.ok(twice.body.classList.contains('screens-open'), 'taken off before the game is told, not after');
 });
 
 test('⚠️ voice: only where the studio has it, only on a press, and only to somebody the room says is talking', async () => {
@@ -504,6 +655,11 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   p.peers[1].onconnectionstatechange();
   assert.equal(p.peers[1].did.at(-1), 'closed');
   assert.equal(p.timeouts.length, 1);
+  // ⚠️ A candidate of that call, still on its way: it makes no call of its
+  // own — one nobody rang never fails, and is why nobody rings again.
+  p.sockets[0].say({ t: 'say', e: '~voice', d: { ice: { candidate: 'late' } }, from: 3 });
+  await settle();
+  assert.equal(p.peers.length, 2);
 
   // Ace stops talking, and is let go; I leave the room, and my microphone is off.
   p.sockets[0].say({ t: 'me', id: 1, s: { _voice: null } });

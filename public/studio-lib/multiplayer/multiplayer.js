@@ -5,11 +5,10 @@
 //   Multiplayer.join({ max: 4 });      // once, at boot. max: seats in a room, 16 at most.
 //                                      // voice: true adds a 🎤 where the studio has voice
 //                                      // on: whoever presses it talks; p.talking says who
-//   Multiplayer.lobby({ min: 2, onStart: start, onEnd: stop });
-//                                      // the waiting screen: who is here, a link to invite
+//   Multiplayer.lobby({ min: 2, onStart: start, onEnd: stop });  // once too.
+//                                      // The waiting screen: who is here, a link to invite
 //                                      // with, Start for the host. Everybody's onStart runs
-//                                      // when it is pressed — and at once for whoever joins
-//                                      // a game already going
+//                                      // when it is pressed, or on joining a game already going
 //   Multiplayer.set({ playing: false });  // the round is over: the lobby comes back
 //
 //   Multiplayer.players                // everybody here, you included, in the order they
@@ -33,24 +32,24 @@
 //   Multiplayer.send("gift", data, p.id);  // …or to one player
 //   Multiplayer.on("boom", (data, from) => {});  // hear it; from is the player who sent it
 //   Multiplayer.off("boom", fn);       // stop hearing it
-//   Multiplayer.on("ready", () => {}); // you are in: players and state are filled. Said
-//                                      // once. A set before this is not sent
-//   Multiplayer.on("join", (p) => {}); // also "leave" (p), "host" (p), "state" (changed, by)
-//                                      // and "refused" (why)
+//   Multiplayer.on("ready", () => {}); // you are in a room new to you: players and state
+//                                      // are filled. A set before this is not sent
+//   Multiplayer.on("join", (p) => {}); // also "leave" (p), "host" (p), "refused" (why) and
+//                                      // "state" (changed, by) — by is null from the room
 //
-//   Multiplayer.drawAvatar(ctx, p, x, y, 64);  // a player's avatar on a canvas, 64 tall,
-//                                      // standing on x, y
+//   Multiplayer.drawAvatar(ctx, p, x, y, 64);  // a player's avatar, 64 tall, standing on x, y
 //   Multiplayer.avatar(p, 64)          // the same as a node, for a game that is a page
 //   Multiplayer.invite()               // the link that brings somebody to this room
-//   Multiplayer.status                 // "joining", "in", "alone" — or why not: "sign-in",
-//                                      // "full", "busy", "elsewhere"
+//   Multiplayer.status   // "joining", "in", "alone" — or why not: "sign-in", "full", "busy", "elsewhere"
 //
 // Plain data only — numbers, words, true and false, lists and groups of
-// those: a player's own under 4 KB, the room's under 64 KB, one send under
-// 16 KB. ⚠️ State is for what is true now (where I am, the score); send is
-// for what just happened (a shot, a hit), 20 a second at most — somebody who
-// joins late gets the state and never the sends. A key that starts with _ is
-// the library's own.
+// those: a player's own under 4 KB, the room's under 64 KB, any one value or
+// send under 15 KB. More is refused, in the console. Keep it small: a room
+// takes 24 KB a second from a player, and state past that goes out late.
+// ⚠️ State is for what is true now (where I am, the score); send is for what
+// just happened (a shot, a hit), 20 a second at most — somebody who joins
+// late gets the state and never the sends. A key starting with _ is the
+// library's own.
 // p.level is how much that player has played together in the gear they wear.
 // In the studio's preview you are alone, in a room of one that works the
 // same: open the game in its own tab, signed in, to play with somebody.
@@ -63,6 +62,25 @@ const Multiplayer = (function () {
   let sendSecond = 0;
   let sends = 0;
   const MAX = 16;
+  // What the room holds, counted as it counts (server/rooms.js): a change
+  // that would pass one is refused here, whole and out loud, before the room
+  // refuses it silently and the two no longer agree.
+  const OWN_BYTES = 4 * 1024;
+  const ROOM_BYTES = 64 * 1024;
+  const KEY_CHARS = 40;
+  // One message is at most 16 KB on the wire, so one value is under that —
+  // a bigger one would close the socket — and a change goes out in as many
+  // messages as it takes.
+  const VALUE_BYTES = 15000;
+  // ⚠️ And what the room takes a second from one player, in bytes, less a
+  // margin: past it the room drops, and a dropped message might be state,
+  // which is never said twice. So state waits here instead — the newest
+  // value of each key is all that ever needs to go.
+  const BYTES_A_SECOND = 24 * 1024;
+  const BYTES_BURST = 96 * 1024;
+  const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,23}$/;
+  let budget = BYTES_BURST;
+  let budgetAt = 0;
   const OWN = ["ready", "join", "leave", "host", "state", "refused"];
   const BARE = "#5b5486";
   // The figure: hair's box, and where each piece sits in it (the studio's
@@ -97,16 +115,35 @@ const Multiplayer = (function () {
   let sharedChange = null;
   // Key → how many of my own sets of it the room has not sent back yet.
   const owed = new Map();
-  let early = false;
-  // "ready" has been said. Once a page: a room found again says what changed.
+  // "ready" has been said, and of which making of the room (its `born`): a
+  // room found again says what changed, and a new one under the old name —
+  // the studio restarted, or everybody was gone a minute — is ready again.
   let ready = false;
+  let born = null;
   const handlers = new Map();
 
   const find = (id) => players.find((p) => p.id === id) || null;
   const me = () => find(myId);
 
+  // Said once, however often it is true: these are met every frame.
+  const said = new Set();
+  function warn(text) {
+    if (said.has(text)) return;
+    said.add(text);
+    console.warn("Multiplayer: " + text);
+  }
+
+  // ⚠️ A game's handler that throws does not take the room down with it: the
+  // rest of what just arrived still has to be heard. Thrown again on its
+  // own, so it is still an error the page reports.
   function emit(name, a, b) {
-    for (const fn of [...(handlers.get(name) || [])]) fn(a, b);
+    for (const fn of [...(handlers.get(name) || [])]) {
+      try {
+        fn(a, b);
+      } catch (err) {
+        setTimeout(() => { throw err; }, 0);
+      }
+    }
   }
   function on(name, fn) {
     if (!handlers.has(name)) handlers.set(name, []);
@@ -127,16 +164,47 @@ const Multiplayer = (function () {
   // the old value already changed — and has to be a change all the same.
   const texts = new WeakMap();
   const textsOf = (held) => texts.get(held) || texts.set(held, new Map()).get(held);
+  // What a key weighs in a state, as the room weighs it.
+  const weigh = (key, text) => key.length + text.length;
+  // On the wire, at most: a letter that is not plain ASCII is up to three bytes.
+  const wire = (text) => text.length + 2 * (text.match(/[^\x00-\x7f]/g) || []).length;
 
   // Named keys merged in, null taking one away. Returns what really changed.
-  function merge(into, change) {
+  // With `cap`, the most the state may weigh: a change that would pass it —
+  // or holds a name or a value the room would not take — is refused whole.
+  function merge(into, change, cap) {
     const seen = textsOf(into);
-    let changed = null;
+    const next = new Map();
     for (const key of Object.keys(change || {})) {
       // As it will travel: what JSON cannot say (a function, NaN) is nothing.
       let text = JSON.stringify(change[key]);
       if (text === undefined || text === "null") text = null;
       if (text === null ? !(key in into) : seen.get(key) === text && key in into) continue;
+      next.set(key, text);
+    }
+    if (cap) {
+      let weight = 0;
+      for (const [key, text] of seen) if (!next.has(key)) weight += weigh(key, text);
+      for (const [key, text] of next) {
+        if (text === null) continue;
+        weight += weigh(key, text);
+        if (key.length > KEY_CHARS || key === "__proto__") {
+          warn("\"" + key.slice(0, 50) + "\" is not a name state can have (40 letters at most) — not kept");
+          return null;
+        }
+        if (wire(text) + wire(key) > VALUE_BYTES) {
+          warn("\"" + key + "\" is over 15 KB, more than one value can be — not kept. Split it over more names");
+          return null;
+        }
+      }
+      if (weight > cap) {
+        warn("that is more than " + (cap === OWN_BYTES ? "a player's own state (4 KB)" : "a room's state (64 KB)")
+          + " can hold — not kept");
+        return null;
+      }
+    }
+    let changed = null;
+    for (const [key, text] of next) {
       if (text === null) {
         delete into[key];
         seen.delete(key);
@@ -204,25 +272,70 @@ const Multiplayer = (function () {
     return p;
   }
 
-  function raw(message) {
-    if (socket && socket.readyState === 1) socket.send(JSON.stringify(message));
+  // One message to the room, out of the second's budget. False when there
+  // is not enough left of it — unless it `must` go, which is then owed.
+  // Undefined with no room to say it to.
+  function raw(message, must) {
+    if (!socket || socket.readyState !== 1) return undefined;
+    const text = JSON.stringify(message);
+    const now = performance.now();
+    budget = Math.min(BYTES_BURST, budget + Math.max(0, now - budgetAt) / 1000 * BYTES_A_SECOND);
+    budgetAt = now;
+    const bytes = wire(text);
+    if (!must && budget < bytes) return false;
+    budget -= bytes;
+    socket.send(text);
+    return true;
+  }
+
+  // A change as the messages it goes out in: each under what one may be.
+  function parts(change) {
+    const out = [];
+    let part = null;
+    let bytes = 0;
+    for (const key of Object.keys(change)) {
+      const size = wire(JSON.stringify(key)) + wire(JSON.stringify(change[key])) + 2;
+      if (!part || bytes + size > VALUE_BYTES) {
+        part = {};
+        bytes = 0;
+        out.push(part);
+      }
+      part[key] = change[key];
+      bytes += size;
+    }
+    return out;
   }
 
   // ⚠️ Only into a room: what is set while the room is being found, or found
-  // again, waits here for it, or it would be said to nobody and lost.
+  // again, waits here for it, or it would be said to nobody and lost. And
+  // only as fast as the room takes it: what does not fit this time waits
+  // for the next, merged with whatever is set meanwhile.
   function flush() {
     if (status === "alone") {
       ownChange = null;
       sharedChange = null;
     }
     if (status !== "in" || !socket || socket.readyState !== 1) return;
-    if (ownChange) raw({ t: "me", s: ownChange });
-    if (sharedChange) {
-      for (const key of Object.keys(sharedChange)) owed.set(key, (owed.get(key) || 0) + 1);
-      raw({ t: "set", s: sharedChange });
+    let held = false;
+    if (ownChange) {
+      if (raw({ t: "me", s: ownChange })) ownChange = null;
+      else held = true;
     }
-    ownChange = null;
-    sharedChange = null;
+    for (const part of sharedChange ? parts(sharedChange) : []) {
+      if (!raw({ t: "set", s: part })) {
+        held = true;
+        break;
+      }
+      for (const key of Object.keys(part)) {
+        owed.set(key, (owed.get(key) || 0) + 1);
+        delete sharedChange[key];
+      }
+    }
+    if (sharedChange && !Object.keys(sharedChange).length) sharedChange = null;
+    if (held) {
+      warn("more state than a room takes in a second (24 KB) — it is going out as fast as it can. "
+        + "Send less of it, or less often");
+    }
   }
 
   // A room of one, which works the same: the preview, or no studio to ask.
@@ -242,6 +355,10 @@ const Multiplayer = (function () {
     if (m.t === "welcome") {
       const before = players;
       const wasHost = hostId;
+      const first = !ready;
+      // The room under this name is not the one I left: made again since.
+      const remade = !first && m.born !== born;
+      born = m.born;
       tries = 0;
       status = "in";
       myId = m.you;
@@ -249,32 +366,49 @@ const Multiplayer = (function () {
       room = m.room;
       seats = m.max;
       let changed = refill(state, m.state);
-      // What I set while I was out is still to be said, and still true here.
       owed.clear();
+      // What I set while I was out is still to be said, and still true here
+      // — but not of a room made again, which starts from nothing.
+      if (remade) sharedChange = null;
       const still = sharedChange ? merge(state, sharedChange) : null;
       if (still) changed = Object.assign(changed || {}, still);
-      players = m.players.map(player);
+      // ⚠️ Whoever was here and still is stays the same object: a game keeps
+      // things on a player, and holds on to one between frames.
+      players = m.players.map((told) => {
+        const p = before.find((x) => x.id === told.id);
+        if (!p) return player(told);
+        p.name = told.name;
+        p.avatar = told.avatar || {};
+        p.level = told.level || 0;
+        p.state = told.state || {};
+        p.was = null;
+        return p;
+      });
       me().state = mine;
       // Back after a blink: what I am is said again, whole.
-      if (Object.keys(mine).length) raw({ t: "me", s: mine });
+      if (Object.keys(mine).length) raw({ t: "me", s: mine }, true);
       ownChange = null;
       // Voice, where the studio has it and the game asked for it.
       ice = Array.isArray(m.voice) ? m.voice : null;
       if (wanted.voice && ice && !micButton) voiceButton();
       ring();
       paintMic();
-      if (!ready) {
+      if (!first) {
+        // Found again after a blink: what went by while I was out, said as
+        // it would have been had I been here to hear it.
+        for (const p of before) if (!find(p.id)) emit("leave", p);
+        for (const p of players) if (!before.includes(p)) emit("join", p);
+        if (changed) emit("state", changed, null);
+        if (hostId !== wasHost) emit("host", find(hostId));
+      }
+      // ⚠️ "ready" is for a room new to this page: the first, and one made
+      // again under the old name, which holds nothing and has to be set up
+      // again. Never for the same room found again — a game sets a room up
+      // on "ready", and that would wipe a round every time a phone blinked.
+      if (first || remade) {
         ready = true;
         emit("ready");
-        return;
       }
-      // ⚠️ Found again after a blink: not "ready" a second time — a game
-      // sets a room up on that — but what went by while I was out, said as
-      // it would have been had I been here to hear it.
-      for (const p of before) if (!find(p.id)) emit("leave", p);
-      for (const p of players) if (!before.some((x) => x.id === p.id)) emit("join", p);
-      if (changed) emit("state", changed, null);
-      if (hostId !== wasHost) emit("host", find(hostId));
     } else if (m.t === "join") {
       players = players.filter((p) => p.id !== m.p.id);
       const p = player(m.p);
@@ -340,7 +474,14 @@ const Multiplayer = (function () {
     status = "joining";
     // ⚠️ Back to the room I was in, by name: asked for none again, a blink
     // would land me in the next open one, alone, while my seat here waits.
-    const asked = room || wanted.room || new URLSearchParams(location.search).get("room");
+    let asked = String(room || wanted.room || new URLSearchParams(location.search).get("room") || "").toLowerCase();
+    // A name the studio would refuse — a link something mangled on its way —
+    // is asked for never: refused before a word is said, it would be looked
+    // for again for ever. An open room is better than no room.
+    if (asked && !ROOM_NAME.test(asked)) {
+      warn("\"" + asked.slice(0, 40) + "\" is not a room's name — joining an open room");
+      asked = "";
+    }
     let opened = false;
     socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host
       + "/_rooms/" + slug + "?max=" + seats + (asked ? "&room=" + encodeURIComponent(asked) : ""));
@@ -392,20 +533,19 @@ const Multiplayer = (function () {
   }
 
   function update(change) {
-    const changed = merge(mine, change);
+    const changed = merge(mine, change, OWN_BYTES);
     if (changed) ownChange = Object.assign(ownChange || {}, changed);
   }
 
   function set(change) {
-    const changed = merge(state, change);
+    const changed = merge(state, change, ROOM_BYTES);
     if (!changed) return;
     // ⚠️ Before the room has been found there is nobody to tell, and what the
     // room holds wins: a game that sets its score to 0 as it loads would
     // otherwise wipe it for everybody each time somebody joined.
     if (myId === null) {
-      if (!early && status === "joining") {
-        early = true;
-        console.warn("Multiplayer: set before you were in the room was not sent — "
+      if (status === "joining") {
+        warn("set before you were in the room was not sent — "
           + "set what a room starts with on \"ready\", if (Multiplayer.host)");
       }
     } else if (status !== "alone") {
@@ -435,7 +575,12 @@ const Multiplayer = (function () {
       }
       return;
     }
-    raw({ t: "say", e: String(name), d: data === undefined ? null : data, to: to === undefined ? null : to });
+    const message = { t: "say", e: String(name), d: data === undefined ? null : data, to: to === undefined ? null : to };
+    if (wire(JSON.stringify(message)) > VALUE_BYTES) {
+      warn("a send is 15 KB at most — \"" + name + "\" was not sent");
+    } else if (raw(message) === false) {
+      warn("more than a room takes in a second (24 KB) — some sends were dropped");
+    }
   }
 
   setInterval(flush, SEND_MS);
@@ -540,7 +685,7 @@ const Multiplayer = (function () {
     for (const track of mic.getTracks()) pc.addTrack(track, mic);
     pc.ontrack = (e) => { audio.srcObject = e.streams[0]; };
     pc.onicecandidate = (e) => {
-      if (e.candidate) raw({ t: "say", e: VOICE, d: { ice: e.candidate }, to: id });
+      if (e.candidate) raw({ t: "say", e: VOICE, d: { ice: e.candidate }, to: id }, true);
     };
     // One that did not connect is let go, and rung again in a while — or it
     // would sit here, the reason nobody rings that player again.
@@ -568,16 +713,21 @@ const Multiplayer = (function () {
   // without being seen to. And an offer comes only from the side that rings.
   function signalled(d, from) {
     if (!mic || !from || !d || !from.state._voice) return;
-    if (d.sdp && d.sdp.type === "offer" && from.id > myId) return;
+    const offer = Boolean(d.sdp && d.sdp.type === "offer");
+    if (offer && from.id > myId) return;
     // An offer is a new call: one still held from a call that failed at the
-    // other end would refuse it, having the old call's keys.
-    if (d.sdp && d.sdp.type === "offer") hangUp(from.id);
+    // other end would refuse it, having the old call's keys. Anything else
+    // is about a call there already is — a candidate still on its way from
+    // one that was hung up would otherwise make a call nobody rang, which
+    // then never fails and is the reason that player is never rung again.
+    if (offer) hangUp(from.id);
+    else if (!peers.has(from.id)) return;
     inTurn(from.id, async (pc) => {
       if (d.ice) return pc.addIceCandidate(d.ice);
       await pc.setRemoteDescription(d.sdp);
-      if (d.sdp.type !== "offer") return undefined;
+      if (!offer) return undefined;
       await pc.setLocalDescription(await pc.createAnswer());
-      return raw({ t: "say", e: VOICE, d: { sdp: pc.localDescription }, to: from.id });
+      return raw({ t: "say", e: VOICE, d: { sdp: pc.localDescription }, to: from.id }, true);
     });
   }
 
@@ -593,7 +743,7 @@ const Multiplayer = (function () {
       if (p.me || !p.state._voice || peers.has(p.id) || myId > p.id) continue;
       inTurn(p.id, async (pc) => {
         await pc.setLocalDescription(await pc.createOffer());
-        raw({ t: "say", e: VOICE, d: { sdp: pc.localDescription }, to: p.id });
+        raw({ t: "say", e: VOICE, d: { sdp: pc.localDescription }, to: p.id }, true);
       });
     }
   }
@@ -643,9 +793,10 @@ const Multiplayer = (function () {
       }
       if (!got) return;
       mic = got;
-      // Said before anybody is rung, so nobody hangs up on a stranger.
+      // Said before anybody is rung, so nobody hangs up on a stranger — and
+      // now, whatever is left of the second's budget.
       update({ _voice: true });
-      flush();
+      if (ownChange && raw({ t: "me", s: ownChange }, true)) ownChange = null;
     }
     ring();
     paintMic();
@@ -682,9 +833,22 @@ const Multiplayer = (function () {
   }
   const BUTTON = "font:inherit;font-weight:700;padding:.7em 1.4em;border-radius:.6em;border:0;cursor:pointer;";
 
+  // The one lobby, and what it was last told.
+  let lobbyOf = null;
   function lobby(options) {
-    const o = options || {};
-    const min = Math.max(1, o.min || 1);
+    // ⚠️ Called again — each round, an easy thing to write — it is the same
+    // lobby with new answers, never a second screen over the first.
+    const again = lobbyOf !== null;
+    lobbyOf = options || {};
+    if (again) return;
+    const call = (name) => {
+      if (!lobbyOf[name]) return;
+      try {
+        lobbyOf[name]();
+      } catch (err) {
+        setTimeout(() => { throw err; }, 0);
+      }
+    };
     let playing = false;
     // What the screen last showed: drawn again only when that changes, or a
     // press that straddles a redraw lands on a button that has gone.
@@ -696,22 +860,22 @@ const Multiplayer = (function () {
     document.body.appendChild(veil);
 
     function show() {
+      const min = Math.max(1, lobbyOf.min || 1);
       const now = Boolean(state.playing);
-      if (now !== playing) {
-        playing = now;
-        if (now && o.onStart) o.onStart();
-        if (!now && o.onEnd) o.onEnd();
-      }
+      const turned = now !== playing;
+      playing = now;
       const waiting = status !== "in" && status !== "alone";
       const up = !playing || waiting;
       veil.style.display = up ? "flex" : "none";
       // ⚠️ While it is up the body wears what a Screens screen wears, so the
       // drawn controls hide and let go, as under a title screen: they sit
       // over this otherwise, and a thumb on one plays the game behind it.
-      // Only what this lobby put on is taken off again.
+      // Only what this lobby put on is taken off again — and before the
+      // game is told, so a screen its onStart opens keeps the mark it makes.
       if (up) document.body.classList.add("screens-open");
       else if (marked) document.body.classList.remove("screens-open");
       marked = up;
+      if (turned) call(now ? "onStart" : "onEnd");
       const showing = JSON.stringify([status, playing, myId, hostId, players.map((p) => [p.id, p.name, p.talking])]);
       if (showing === shown) return;
       shown = showing;
@@ -767,7 +931,10 @@ const Multiplayer = (function () {
     state,
     get players() { return players; },
     get me() { return me(); },
-    get host() { return myId !== null && hostId === myId; },
+    // ⚠️ Nobody's while the room is being looked for: what only the host does
+    // must not run on behind "Finding the others…", to be said over whatever
+    // the player who took over has decided since.
+    get host() { return (status === "in" || status === "alone") && hostId === myId; },
     get status() { return status; },
     get room() { return room; },
   };

@@ -117,9 +117,13 @@ export function createRooms({
   db, gamesDir, gamesUrl = null, trustProxy = false, voice = null, now = () => Date.now(),
 }) {
   const root = path.resolve(gamesDir);
-  // `<project id>/<room>` → { key, game, name, max, seats, state, emptySince }
+  // `<project id>/<room>` → { key, game, name, max, seats, state, emptySince, born }
   const rooms = new Map();
   let sockets = 0;
+  // When this process began keeping rooms, and how many it has made: together
+  // a room's `born`, which no other room of any process shares.
+  const started = Date.now();
+  let made = 0;
   const stillIn = db.prepare('SELECT 1 FROM users WHERE id = ? AND deleted = 0');
 
   // ⚠️ The second door. Behind a proxy the name the browser used is the
@@ -166,6 +170,11 @@ export function createRooms({
       seats: new Map(),
       state: holding(),
       emptySince: null,
+      // ⚠️ Which making of this room it is. A name comes back — after a
+      // restart, or once a room nobody was in is forgotten — as a new room
+      // with nothing in it, and whoever finds their way back by the name has
+      // to be told it is not the one they left (the library's "ready").
+      born: `${started}-${made += 1}`,
     };
     rooms.set(room.key, room);
     return room;
@@ -190,21 +199,27 @@ export function createRooms({
   function heard(room, seat, text) {
     // A second's worth comes back every second, up to the burst.
     const at = now();
-    const seconds = (at - seat.at) / 1000;
+    // Never less than none: a clock put back would otherwise take away.
+    const seconds = Math.max(0, at - seat.at) / 1000;
     seat.tokens = Math.min(BURST, seat.tokens + seconds * A_SECOND);
     seat.bytes = Math.min(BYTES_BURST, seat.bytes + seconds * BYTES_A_SECOND);
     seat.at = at;
     const oops = (why) => seat.ws.send(JSON.stringify({ t: 'oops', why }));
-    if (seat.tokens < 1 || seat.bytes < text.length) {
-      // Said once each time it starts, not once a message: the library is
+    // As it came over the wire: a word in Japanese is three times its letters.
+    const bytes = Buffer.byteLength(text);
+    if (seat.tokens < 1 || seat.bytes < bytes) {
+      // Said, but once a second at most, not once a message: the library is
       // waiting to hear its own `set` back, and has to know it will not.
-      if (!seat.hushed) oops('too much at once — some of it was dropped');
-      seat.hushed = true;
+      // ⚠️ The library holds itself under both limits (its own budget is
+      // smaller), so this is only ever said to something else.
+      if (at - seat.toldAt >= 1000) {
+        seat.toldAt = at;
+        oops('too much at once — some of it was dropped');
+      }
       return;
     }
-    seat.hushed = false;
     seat.tokens -= 1;
-    seat.bytes -= text.length;
+    seat.bytes -= bytes;
     let m;
     try { m = JSON.parse(text); } catch { return; }
     if (!plain(m)) return;
@@ -291,6 +306,7 @@ export function createRooms({
       ws,
       tokens: BURST,
       bytes: BYTES_BURST,
+      toldAt: -Infinity,
       at: now(),
       ponged: true,
       active: false,
@@ -317,6 +333,7 @@ export function createRooms({
       t: 'welcome',
       you: seat.id,
       room: room.name,
+      born: room.born,
       max: room.max,
       host: hostOf(room),
       players: [...room.seats.values()].map(told),
