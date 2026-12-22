@@ -84,18 +84,25 @@ export function dueReminders(db, now = new Date()) {
 // push to every browser whose bell is on. Returns how many reminders.
 export async function remind(db, broker, push, now = new Date(), fetcher = fetch) {
   const due = dueReminders(db, now);
+  // Every open studio first: nothing a push service does holds that up.
   for (const reminder of due) {
     broker.broadcast('playtime.soon', { project_slug: reminder.slug, title: reminder.title, body: reminder.body });
-    if (!push) continue;
+  }
+  if (!push || !due.length) return due.length;
+  const browsers = audience(db, null);
+  // All at once, each on its own: one slow push service, or one browser's
+  // bad keys, is not everybody else's missed reminder. ⚠️ And kept only as
+  // long as it is true — "Playtime now" on a phone switched on that evening
+  // is worse than nothing.
+  await Promise.all(due.flatMap((reminder) => {
     const payload = JSON.stringify(reminder);
-    await Promise.all(audience(db, null).map(async (row) => {
-      // One browser's bad keys are not everybody else's missed reminder.
-      const status = await sendOne(row, payload, push, fetcher).catch(() => 0);
+    return browsers.map(async (row) => {
+      const status = await sendOne(row, payload, push, fetcher, EARLY_MS / 1000).catch(() => 0);
       if (status === 404 || status === 410) {
         try { db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id); } catch { /* closed */ }
       }
-    }));
-  }
+    });
+  }));
   return due.length;
 }
 

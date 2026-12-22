@@ -173,11 +173,15 @@ export function pushConfig(env = process.env) {
 // about the afternoon; short enough that nobody is told about a conversation
 // that has since moved on.
 const TTL = 4 * 3600;
+// How long a push service is waited on. One that takes the connection and
+// never answers would otherwise hold its sender for ever.
+const SEND_TIMEOUT_MS = 15 * 1000;
 
 // One send. Returns the status so the caller can drop a subscription the push
 // service says is gone; a network failure is a 0, the same shape the client's
-// own `send()` uses.
-export async function sendOne(subscription, payload, config, fetcher = fetch) {
+// own `send()` uses. `ttl` is how long, in seconds, the push service keeps it
+// for a phone that is off: something about a moment says a shorter one.
+export async function sendOne(subscription, payload, config, fetcher = fetch, ttl = TTL) {
   const body = await encrypt(payload, subscription);
   try {
     const res = await fetcher(subscription.endpoint, {
@@ -186,9 +190,10 @@ export async function sendOne(subscription, payload, config, fetcher = fetch) {
         Authorization: await vapidHeader(subscription.endpoint, config),
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
-        TTL: String(TTL),
+        TTL: String(ttl),
       },
       body,
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     return res.status;
   } catch {

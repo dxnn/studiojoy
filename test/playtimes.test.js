@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {
-  setup, signIn, startGames, openStream,
+  setup, signIn, startGames, openStream, playerSignIn,
 } from './helpers.js';
 import {
   remind, dueReminders, roomOf, EARLY_MS, PLAYTIMES_A_GAME, DAYS_AHEAD,
@@ -100,8 +100,11 @@ test('⚠️ two reminders a playtime, each said once: ten minutes ahead, and wh
   subscribe(app.db, dann.id, { endpoint: 'https://push.example/gone', ...KEYS });
   const pushed = [];
   const push = { ...await makeKeys(), subject: 'mailto:a@example.com' };
-  const fetcher = async (url) => {
+  const kept = [];
+  const fetcher = async (url, { headers, signal }) => {
     pushed.push(String(url));
+    kept.push(headers.TTL);
+    assert.ok(signal, 'a push service that never answers is not waited on for ever');
     return { status: String(url).endsWith('/gone') ? 410 : 201 };
   };
   const say = (ms) => remind(app.db, app.broker, null, new Date(NOW + ms), fetcher);
@@ -144,23 +147,29 @@ test('⚠️ two reminders a playtime, each said once: ten minutes ahead, and wh
   assert.equal(await remind(app.db, app.broker, push, new Date(NOW + 200 * MINUTE), fetcher), 1);
   assert.deepEqual(pushed.sort(), ['https://push.example/gone', 'https://push.example/on'],
     'a bell that is off hears announcements only');
+  assert.deepEqual(kept, ['600', '600'], 'kept ten minutes for a phone that is off, not four hours');
   assert.deepEqual(app.db.prepare('SELECT endpoint FROM push_subscriptions ORDER BY endpoint').all().map((r) => r.endpoint),
     ['https://push.example/broken', 'https://push.example/on', 'https://push.example/quiet'],
     'and a browser that is gone is forgotten');
 });
 
-test('the games page says a published game\'s next playtime, and who is in it now', async (t) => {
+test('⚠️ the games page says a game\'s next playtime to somebody signed in, and to nobody else', async (t) => {
   const { app } = await studio(t);
   await multiplayer(app);
   const games = await startGames(app);
   t.after(() => games.close());
   assert.equal((await app.client.json('POST', '/api/projects/tag/publish', { body: { published: true } })).status, 200);
-  const before = await (await games.client.get('/')).text();
+  const pat = await playerSignIn(app, games, {
+    email: 'pat@example.com', displayName: 'Pat', alias: 'Ace', client: games.newClient(),
+  });
+  const before = await (await pat.get('/')).text();
   assert.doesNotMatch(before, /Playtime/);
   assert.doesNotMatch(before, /playing now/);
 
   const [playtime] = (await set(app.client, at(60 * MINUTE))).body.playtimes;
-  const page = await (await games.client.get('/')).text();
+  const page = await (await pat.get('/')).text();
   assert.ok(page.includes(`<a class="players" href="/tag/?room=play-${playtime.id}">Playtime `
     + `<time datetime="${playtime.at}">2026-12-21 13:00 UTC</time></a>`));
+  // ⚠️ The page is public: when the kids here will be online is not.
+  assert.doesNotMatch(await (await games.client.get('/')).text(), /Playtime/);
 });

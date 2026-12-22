@@ -190,9 +190,11 @@ export function createGamesApp({
           // Whoever made it, as their avatar and alias — never a name here.
           maker: { alias: g.maker, ...avatarOf(db, g.maker_id) },
           // Played together: who is in its rooms now, and its next playtime
-          // (server/rooms.js, server/playtimes.js).
-          playing: rooms ? rooms.playing(g.id) : 0,
-          playtime: upcomingPlaytimes(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null,
+          // (server/rooms.js, server/playtimes.js). ⚠️ Only for somebody
+          // signed in: this page is public, and both say when the people
+          // here — kids — are online. A room takes nobody signed out anyway.
+          playing: player && rooms ? rooms.playing(g.id) : 0,
+          playtime: player ? upcomingPlaytimes(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null : null,
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,
