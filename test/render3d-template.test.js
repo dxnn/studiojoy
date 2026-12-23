@@ -43,9 +43,39 @@ test('the note says it is a module, and so is the code that uses it', () => {
   // ⚠️ The buffer is the canvas's width and height, which fit reads: a second
   // fit after start would shrink the game to whatever the buffer was.
   assert.match(note, /call fit once, before\n\/\/ start, and never again/);
-  for (const call of ['start', 'box', 'ball', 'boxes', 'remove', 'clear', 'follow', 'look', 'draw']) {
+  for (const call of ['start', 'box', 'ball', 'boxes', 'portrait', 'remove', 'clear', 'follow', 'look', 'draw']) {
     assert.match(note, new RegExp(`\\b${call}\\(`), `the note names ${call}`);
     assert.match(code(FACADE), new RegExp(`\\b${call}: `), `and the façade offers it`);
   }
   assert.match(code(FACADE), /window\.Render3D = Render3D;/);
+});
+
+// A portrait is a flat picture standing up and facing the camera (version 2):
+// two games had each reached past the façade for a THREE.Sprite to show their
+// players, and both had first put a name across the face it was meant to be
+// over.
+test('a portrait stands on its feet, is lifted in its own terms, and goes when the scene is cleared', () => {
+  const body = code(FACADE);
+  assert.equal(INDEX.libraries.render3d.version, 2);
+  assert.match(INDEX.libraries.render3d.shape.join('\n'), /Render3D\.portrait/, 'a game is expected to use it');
+  // ⚠️ Lifted by where the picture is pinned, never by a height in the world:
+  // a sprite is full height on the screen and the world under it is not.
+  assert.match(body, /thing\.center\.set\(0\.5, -lift \/ tall\)/);
+  assert.doesNotMatch(body, /position\.y \+=|\.position\.setY/);
+  // And the lift stays the game's to change: a sign that bobs.
+  assert.match(body, /Object\.defineProperty\(thing, "over"/);
+  const note = FACADE.split('\n').filter((l) => l.startsWith('//')).join('\n');
+  assert.match(note, /`at` is its feet/);
+  assert.match(note, /`over`, how far up the screen to lift it/);
+  assert.match(note, /it\.over = /);
+  assert.match(note, /needsUpdate = true/, 'how a canvas drawn on again is shown');
+  // ⚠️ clear() took meshes only, and a portrait is not one: a new level would
+  // have kept every picture of the last.
+  assert.match(body, /if \(child\.isMesh \|\| child\.isSprite\) drop\(child\)/);
+  // A thing riding on another comes off it, and its pictures are given back.
+  assert.match(body, /thing\.removeFromParent\(\)/);
+  assert.match(body, /part\.material\.map\.dispose\(\)/);
+  // ⚠️ The compatibility law: what version 1 offered, it still offers, and
+  // remove still shrugs at what is not a thing.
+  assert.match(body, /if \(!thing \|\| !thing\.isObject3D \|\| !scene\) return;/);
 });

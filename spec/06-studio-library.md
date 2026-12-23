@@ -336,7 +336,24 @@ module, the game's own code a module). `start(canvas)` makes the renderer,
 scene, camera and two lights; `box`, `ball` and `boxes` — many of one box as
 a single instanced mesh, which is how a phone draws a floor — answer
 `THREE.Mesh`es; `follow`, `look`, `remove`, `clear`, `draw(dt)`. The world is
-whole units with y up. ⚠️ The drawing buffer is sized from the canvas's CSS
+whole units with y up. **`portrait(picture, {at, size, over, top})`**
+(version 2, 2026-12-22) stands a flat picture up, always facing the camera —
+a `THREE.Sprite` over a picture's path, an image or a canvas the game drew
+on, `size` its height in the world, its width the picture's shape (known
+only once an image has arrived; until then nothing is drawn), `at` its feet
+rather than its middle, pixels kept square close up. ⚠️ `over` lifts it as
+the player sees it, by where the sprite is pinned (`center`), never by a
+height in the world: a sprite is full height on the screen while the world
+under it is foreshortened, so a name put at head height lands across the
+face — the first two games to show their players each did exactly that
+before finding it. `over` stays settable on the thing, for a sign that bobs;
+`top` draws it over everything, walls too; a canvas drawn on again is shown
+by `it.material.map.needsUpdate = true`, three.js's own way, since an avatar
+fills in as its gear's pictures arrive. With it `clear` takes sprites as
+well as meshes, and `remove` takes a thing off whatever it rides on
+(`base.add(it)`), not only out of the scene, and gives back the textures of
+every sprite under it — version 1's did neither, and neither mattered until
+there was a picture to hold. ⚠️ The drawing buffer is sized from the canvas's CSS
 box (at most twice the screen's pixels, kept by a ResizeObserver) and never
 the CSS, which is `Screens.fit`'s; but the buffer *is* the canvas's `width`
 and `height`, which `fit` reads the game's shape from, so `fit` runs once,

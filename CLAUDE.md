@@ -516,7 +516,9 @@ specified:
   **physics**, a façade over vendored planck.js, **render3d**, one over
   vendored three.js — ⚠️ a module, so a game using it has its own code as a
   module too, and calls `Screens.fit` once, before `Render3D.start`, since
-  the WebGL buffer is the canvas's width and height (§4) — and
+  the WebGL buffer is the canvas's width and height (§4); its version 2 adds
+  `portrait`, a flat picture standing up and facing the camera, seen in the
+  MCP browser carrying two games' players and names — and
   **multiplayer**, below. Each library carries its own shape lines and
   each type its own preamble paragraph, in the two index files, so neither
   needs an orchestrator edit (ideas/modularity.md). Screens owns how big a game is on the screen
@@ -602,8 +604,9 @@ specified:
   room. The library draws the lobby, glides the other players, draws
   anybody's avatar, and is a room of one in the preview, or on a page with
   no studio behind it at all — ⚠️ and nowhere else: behind a studio, a room
-  it cannot reach is looked for again, never played alone. ⚠️ Its version 1 has reached no game yet, which is the last
-  moment its calls can change (the compatibility law). Driven in two
+  it cannot reach is looked for again, never played alone. ⚠️ Its version 1
+  is held by two games now, both 3D — Tag and Sky Hop — so its calls are the
+  compatibility law's to keep. Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
   a phone, never behind a proxy, never with more than two. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it

@@ -133,15 +133,17 @@
       "scripts": ["studio/planck.min.js", "studio/physics.js"]
     },
     "render3d": {
-      "version": 1,
+      "version": 2,
       "core": false,
-      "what": "A game drawn in 3D — boxes and balls in the game's colours, lit, with a camera that follows the player. three.js underneath (MIT). A module, so the game's own code that uses it is one too.",
+      "what": "A game drawn in 3D — boxes and balls in the game's colours, lit, pictures standing up among them, with a camera that follows the player. three.js underneath (MIT). A module, so the game's own code that uses it is one too.",
       "shape": [
         "- A 3D game is drawn by Render3D: studio/render3d.js is a <script type=\"module\"> after every classic",
         "  script, and the game's own code that uses it is a module after that. Screens.fit(el) first, then",
         "  Render3D.start(canvas) — never a renderer, camera or light of the game's own. Many of the same box",
         "  (a floor, a maze) is one Render3D.boxes call, not a box each, or a phone cannot keep up. The world",
-        "  is whole units with y up, and Render3D.draw(dt) is the last line of every frame."
+        "  is whole units with y up, and Render3D.draw(dt) is the last line of every frame.",
+        "- A picture in a 3D world — a character, a player's avatar, a name over a head — is Render3D.portrait,",
+        "  never a THREE.Sprite of the game's own; what goes over a head is lifted by `over`, not by a height."
       ],
       "files": ["render3d.js", "three.module.js", "three.core.js", "three-license.txt"],
       "vendored": ["three.module.js", "three.core.js"],

@@ -1,5 +1,5 @@
-// A game drawn in 3D: boxes and balls in the game's own colours, lit, with a
-// camera that follows what matters. Underneath is three.js (MIT,
+// A game drawn in 3D: boxes and balls in the game's own colours, lit, pictures
+// standing among them, a camera that follows what matters. Underneath is three.js (MIT,
 // studio/three.module.js and three.core.js, three-license.txt); this file is
 // the studio's way in to it, and the game's own code may use THREE too.
 //
@@ -13,6 +13,7 @@
 //   Render3D.boxes([[0, 0, 0], [1, 0, 0]], { size: [1, 0.2, 1], colour: "#556" });
 //   const ball = Render3D.ball({ at: [0, 1, 0], size: 0.3, colour: LOOK.primary });
 //   const wall = Render3D.box({ at: [2, 0.5, 0], size: [1, 1, 1], colour: "#889" });
+//   const hero = Render3D.portrait("assets/sprites/hero.png", { at: [0, 0, 2], size: 1.4 });
 //   Render3D.follow(ball, { back: 6, up: 5 });
 //   ball.position.set(x, y, z);                     // a thing is a THREE.Mesh
 //   Render3D.draw(dt);                              // once a frame, last
@@ -29,6 +30,17 @@
 // up, ease }) keeps the camera behind and above it, easing after it; without
 // follow, look(from, to) places the camera once.
 //
+// portrait(picture, { at, size, over, top }) stands a flat picture up, always
+// facing the camera — a character, a player's avatar, a name, a sign.
+// `picture` is a picture's path, an image, or a canvas the game drew on;
+// `size` is how tall it stands and `at` is its feet, not its middle. ⚠️ What
+// goes over a head is not put higher in the world, which lands it across the
+// face: it has the same `at` and `over`, how far up the screen to lift it —
+// a name over a head 1.4 tall is { at, size: 0.3, over: 1.4 }, and it.over = 1.5
+// lifts it again later. `top: true` draws it over everything, walls too. It
+// answers a THREE.Sprite: move it, hide it, or base.add(it) so it rides on a
+// box. Drawn on its canvas again? Say so: it.material.map.needsUpdate = true.
+//
 // The drawing buffer is sized from the canvas's box on the page, at most
 // twice the screen's pixels, and kept right as it resizes, so nothing sizes
 // the canvas but Screens.fit. ⚠️ That buffer is the canvas's width and height,
@@ -36,7 +48,7 @@
 // start, and never again, or it reads the buffer and shrinks the game to it. The picture is kept after every frame, so the
 // studio can see what the player sees. Those calls are the whole of it: no
 // renderer, scene, camera or light to make. There are no models or shadows
-// yet — a thing is a box or a ball.
+// yet — a thing is a box, a ball or a portrait.
 
 import * as THREE from "./three.module.js";
 
@@ -133,6 +145,67 @@ const Render3D = (function () {
     return mesh;
   }
 
+  // A flat picture standing in the world: a sprite, which three.js turns to
+  // the camera every frame.
+  function portrait(picture, o) {
+    if (!ready("portrait")) return null;
+    const source = typeof picture === "string" ? Object.assign(new Image(), { src: picture }) : picture;
+    if (!source || (source.tagName !== "IMG" && source.tagName !== "CANVAS")) {
+      console.warn("Render3D.portrait: it needs a picture's path, an image or a canvas");
+      return null;
+    }
+    const tall = Number(o && o.size) || 1;
+    const texture = new THREE.Texture(source);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    // A studio picture is pixel art: close up, its pixels stay square.
+    texture.magFilter = THREE.NearestFilter;
+    // alphaTest: what is clear in the picture hides nothing behind it.
+    const thing = place(new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, alphaTest: 0.3 })), o && o.at);
+    // ⚠️ Pinned by its feet — or, lifted, by a point that far under them. A
+    // sprite is as tall on the screen as it says while the world under it is
+    // seen at a slant and is not, so a lift is in the picture's own terms: a
+    // height in the world would land a name across the face it is over.
+    // `over` stays the game's to change — a sign that bobs.
+    let lift = 0;
+    Object.defineProperty(thing, "over", {
+      get: function () { return lift; },
+      set: function (by) {
+        lift = Number(by) || 0;
+        thing.center.set(0.5, -lift / tall);
+      },
+    });
+    thing.over = o && o.over;
+    if (o && o.top) {
+      thing.material.depthTest = false;
+      thing.renderOrder = 10;
+    }
+    // As wide as the picture's shape makes it, which a picture still on its
+    // way cannot say yet: until then nothing is drawn.
+    const shape = function () {
+      const w = source.naturalWidth || source.width;
+      const h = source.naturalHeight || source.height;
+      if (!w || !h) return;
+      thing.scale.set((tall * w) / h, tall, 1);
+      texture.needsUpdate = true;
+    };
+    shape();
+    if (source.tagName === "IMG" && !source.complete) source.addEventListener("load", shape, { once: true });
+    scene.add(thing);
+    return thing;
+  }
+
+  // Out of the scene, or off whatever it rides on, and its pictures given
+  // back: a portrait's is the one thing here the graphics card keeps apart.
+  function drop(thing) {
+    thing.removeFromParent();
+    thing.traverse(function (part) {
+      if (!part.isSprite) return;
+      if (part.material.map) part.material.map.dispose();
+      part.material.dispose();
+    });
+    if (thing === followed) followed = null;
+  }
+
   function aim(dt) {
     if (!followed) return;
     const p = followed.position;
@@ -148,15 +221,15 @@ const Render3D = (function () {
     box: box,
     ball: ball,
     boxes: boxes,
+    portrait: portrait,
     remove: function (thing) {
-      if (!thing || !scene) return;
-      scene.remove(thing);
-      if (thing === followed) followed = null;
+      if (!thing || !thing.isObject3D || !scene) return;
+      drop(thing);
     },
     clear: function () {
       if (!scene) return;
       for (const child of scene.children.slice()) {
-        if (child.isMesh) scene.remove(child);
+        if (child.isMesh || child.isSprite) drop(child);
       }
       followed = null;
     },

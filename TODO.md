@@ -81,10 +81,6 @@ deliberately deferred.
   deploy ends every game being played (spec/ §7)
 - ask *played together?* in Game Design, so a game can be born holding the
   multiplayer library instead of having it added from the Overview
-- give the 3D library a picture that stands up and faces the camera: a 3D
-  game showing its players' avatars, a name or an icon has to reach three.js
-  for a `Sprite` itself, and lift what is over a head by the sprite's
-  `center`, not a height in the world (two games do, the same way)
 - decide whether `Render3D.follow` should ease where the camera looks as
   well as where it is: easing only the position swings the whole view
   sideways on every turn, so a game that wants it smooth turns the easing
