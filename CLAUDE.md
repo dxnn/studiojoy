@@ -604,8 +604,8 @@ specified:
   a phone, never behind a proxy, never with more than two. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
   and a Join, to a signed-in player only, asked for again every ten seconds.
-  Seen in the MCP browser at 1280 and 390 with two players in a room; ⚠️ Join
-  on the room you are already in moves your seat to the new tab. **Playtimes**
+  The room you are in says *You’re in* and has no Join. Seen in the MCP
+  browser at 1280 and 390 with two players in a room. **Playtimes**
   (§3, §6): anybody names a time on a game's Overview, and every bell that
   is on hears ten minutes ahead and at the start — seen arrive over SSE,
   never through a real push service. A piece of gear's **level** (§3) goes

@@ -189,15 +189,16 @@ const card = (g) => {
 
 // The catalog's *Playing now* list (server/games.js): a row a room somebody is
 // in — the game, who is in it by alias, and Join, the way into that very room.
-// A room with no seat free says Full instead: a control that cannot be pressed
-// is left out. Signed in only, and not on the page while nobody is playing;
-// the page's script keeps it current, building the same rows from text.
+// The room you are in says so instead, and a room with no seat free says Full:
+// a control that should not be pressed is left out. Signed in only, and not
+// on the page while nobody is playing; the page's script keeps it current,
+// building the same rows from text.
 const roomRow = (r) => {
   const slug = escapeHtml(r.slug);
   const icon = r.icon ? `<img class="badge" src="/${slug}/icon.png" alt="">` : '';
-  const go = r.full
-    ? '<span class="full">Full</span>'
-    : `<a class="join" href="/${slug}/?room=${escapeHtml(encodeURIComponent(r.room))}">Join</a>`;
+  const go = r.mine ? '<span class="mine">You’re in</span>'
+    : r.full ? '<span class="full">Full</span>'
+      : `<a class="join" href="/${slug}/?room=${escapeHtml(encodeURIComponent(r.room))}">Join</a>`;
   return `<li><span class="what"><span class="game">${icon}${escapeHtml(r.name)}</span>`
     + `<span class="who">${r.players.map(escapeHtml).join(', ')}</span></span>${go}</li>`;
 };
@@ -292,7 +293,8 @@ export function catalogPage({ games, player = null, playing = [] }) {
   }
   a.join:hover { background: var(--cyan-hi); }
   @media (pointer: coarse) { a.join { min-height: 44px; } }
-  .playing .full { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+  .playing .full, .playing .mine { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+  .playing .mine { color: var(--cyan-hi); font-weight: 600; }
 
   ul {
     list-style: none; padding: 0; margin: 26px 0 0;
@@ -441,9 +443,9 @@ export function catalogPage({ games, player = null, playing = [] }) {
         el('span', { className: 'game' },
           ...(r.icon ? [el('img', { className: 'badge', src: '/' + r.slug + '/icon.png', alt: '' })] : []), r.name),
         el('span', { className: 'who' }, r.players.join(', '))),
-      r.full
-        ? el('span', { className: 'full' }, 'Full')
-        : el('a', { className: 'join', href: '/' + r.slug + '/?room=' + encodeURIComponent(r.room) }, 'Join'));
+      r.mine ? el('span', { className: 'mine' }, 'You’re in')
+        : r.full ? el('span', { className: 'full' }, 'Full')
+          : el('a', { className: 'join', href: '/' + r.slug + '/?room=' + encodeURIComponent(r.room) }, 'Join'));
     async function playing() {
       // An ask that fails leaves the rows as they were, until one answers.
       const rooms = await fetch('/_playing').then((res) => res.json()).then((d) => d.rooms, () => null);

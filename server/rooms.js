@@ -401,10 +401,15 @@ export function createRooms({
       return n;
     },
     // Every room somebody is in, and who, host first — a seat's name is its
-    // alias — for the catalog's *Playing now* list.
-    list() {
+    // alias — for the catalog's *Playing now* list, and whether the player
+    // asking has a seat in it.
+    list(me) {
       return [...rooms.values()].filter((r) => r.seats.size > 0).map((r) => ({
-        game: r.game, room: r.name, players: [...r.seats.values()].map((s) => s.name), max: r.max,
+        game: r.game,
+        room: r.name,
+        players: [...r.seats.values()].map((s) => s.name),
+        max: r.max,
+        mine: r.seats.has(me),
       }));
     },
     close() {

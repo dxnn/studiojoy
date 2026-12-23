@@ -384,17 +384,20 @@ test('⚠️ who is playing now: every room somebody is in, to a signed-in playe
   const c = connect(games, three, '?max=4');
   await c.next(is('welcome'));
   assert.deepEqual(games.rooms.list(), [
-    { game: tag, room: 'den', players: ['Ace1', 'Ace2'], max: 2 },
-    { game: tag, room: 'open-1', players: ['Ace3'], max: 4 },
+    { game: tag, room: 'den', players: ['Ace1', 'Ace2'], max: 2, mine: false },
+    { game: tag, room: 'open-1', players: ['Ace3'], max: 4, mine: false },
   ], 'host first, and a seat\'s name is its alias');
 
   // ⚠️ An unpublished game is not on the catalog, so nor are its rooms.
   assert.deepEqual(await playingNow(one), []);
   await app.client.json('POST', '/api/projects/tag/publish', { body: { published: true } });
+  const row = { slug: 'tag', name: 'Tag', icon: false };
   assert.deepEqual(await playingNow(one), [
-    { slug: 'tag', name: 'Tag', icon: false, room: 'den', players: ['Ace1', 'Ace2'], max: 2, full: true },
-    { slug: 'tag', name: 'Tag', icon: false, room: 'open-1', players: ['Ace3'], max: 4, full: false },
+    { ...row, room: 'den', players: ['Ace1', 'Ace2'], max: 2, full: true, mine: true },
+    { ...row, room: 'open-1', players: ['Ace3'], max: 4, full: false, mine: false },
   ]);
+  // The room you are in is yours, and nobody else's is.
+  assert.deepEqual((await playingNow(three)).map((r) => r.mine), [false, true]);
 
   // ⚠️ The page is public, and the people here are kids: signed out, an empty
   // list — never a refusal, which would say there is something to see — and
@@ -412,7 +415,7 @@ test('⚠️ who is playing now: every room somebody is in, to a signed-in playe
   assert.doesNotMatch(await (await one.get('/')).text(), /class="playing"/);
 });
 
-test('the catalog draws who is playing now: escaped, a Join into the room, Full where there is no seat', async (t) => {
+test('the catalog draws who is playing now: escaped, a Join into the room, Full where there is no seat, no way into your own', async (t) => {
   const { app, games } = await studio(t);
   await app.client.json('POST', '/api/projects/tag/publish', { body: { published: true } });
   await app.client.json('PATCH', '/api/projects/tag', { body: { name: '<b>Tag</b>' } });
@@ -430,8 +433,11 @@ test('the catalog draws who is playing now: escaped, a Join into the room, Full 
   const c = connect(games, two, '?room=big-room');
   await c.next(is('welcome'));
 
-  const page = await (await one.get('/')).text();
-  const banner = page.slice(page.indexOf('<section class="playing"'), page.indexOf('</section>'));
+  // Somebody in neither room: one is full, the other has a way in.
+  const four = await player(app, games, 4);
+  const bannerOf = (text) => text.slice(text.indexOf('<section class="playing"'), text.indexOf('</section>'));
+  const page = await (await four.get('/')).text();
+  const banner = bannerOf(page);
   assert.ok(banner.length > 0);
   assert.ok(page.indexOf(banner) < page.indexOf('<p class="tag">'), 'over the games');
   assert.doesNotMatch(page, /<b>Tag|<i>Z/);
@@ -440,6 +446,13 @@ test('the catalog draws who is playing now: escaped, a Join into the room, Full 
     + '<span class="full">Full</span></li>'));
   assert.ok(banner.includes('<span class="who">Ace2</span></span><a class="join" href="/tag/?room=big-room">Join</a></li>'));
   assert.doesNotMatch(banner, /room=den/, 'a room with no seat free has no way in');
+
+  // ⚠️ Your own room has no Join — a second way in would take your seat from
+  // the tab you are playing in — and says so even when it is full.
+  const mine = bannerOf(await (await two.get('/')).text());
+  assert.ok(mine.includes('<span class="who">Ace2</span></span><span class="mine">You’re in</span></li>'));
+  assert.doesNotMatch(mine, /room=big-room/);
+  assert.match(bannerOf(await (await one.get('/')).text()), /&lt;i&gt;Z&lt;\/i&gt;<\/span><\/span><span class="mine">You’re in<\/span>/);
 
   // The page keeps it current with a script of its own: one that parses.
   const [, script] = /<script>([\s\S]*?)<\/script>/.exec(page);

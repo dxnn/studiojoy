@@ -122,15 +122,17 @@ export function createGamesApp({
 
   // The catalog's *Playing now* list: every room somebody is in, of a game the
   // catalog lists — an unpublished one stays unfindable — with who is in it,
-  // by alias, and whether a seat is free. ⚠️ Empty for anybody signed out:
-  // the page is public, and this says which of the people here — kids — are
-  // online now (spec/ §7).
+  // by alias, whether a seat is free, and whether it is the room the player
+  // asking is in: a second way into that one would only take their seat from
+  // the tab they are playing in. ⚠️ Empty for anybody signed out: the page is
+  // public, and this says which of the people here — kids — are online now
+  // (spec/ §7).
   const playingNow = (player) => {
     if (!player || !rooms) return [];
     const listed = db.prepare(
       "SELECT slug, name FROM projects WHERE id = ? AND published = 1 AND kind = 'game' AND archived = 0",
     );
-    return rooms.list().flatMap((r) => {
+    return rooms.list(player.id).flatMap((r) => {
       const game = listed.get(r.game);
       return game ? [{
         slug: game.slug,
@@ -140,6 +142,7 @@ export function createGamesApp({
         players: r.players,
         max: r.max,
         full: r.players.length >= r.max,
+        mine: r.mine,
       }] : [];
     });
   };

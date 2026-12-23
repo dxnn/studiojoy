@@ -89,8 +89,6 @@ deliberately deferred.
   well as where it is: easing only the position swings the whole view
   sideways on every turn, so a game that wants it smooth turns the easing
   off and does its own (⚠️ the compatibility law: Roll a ball's look moves)
-- say which row of the catalog's *Playing now* is the room you are in: its
-  Join moves your seat to the new tab and ends the other one
 - remind a player with no studio access of a playtime: they have no
   bell to ring, and the catalog's line is all they get (spec/ §3)
 - give the wardrobe's gear-name field an id: without one a render from
