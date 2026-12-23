@@ -124,16 +124,18 @@ test('gold paints a number and nothing else', () => {
 });
 
 // ⚠️ The same gold by its other name: unpicked, `--look-highlight` is the
-// studio's own (base.css), so a person's page wears it only once its owner
-// has picked a colour — `.own-look` (person.js) — or every page nobody has
-// dressed gets gold headings.
+// studio's own (base.css), so a person's page and a gallery wear it only
+// once their owner has picked a colour — `.own-look` (main.js) — or every
+// page nobody has dressed gets gold headings.
 test('a page wears the Bright colour only when its owner has picked a colour', () => {
-  const css = read(path.join('css', 'wardrobe.css')).replace(/\/\*[\s\S]*?\*\//g, '');
-  const bright = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter(([, , body]) => body.includes('--look-highlight'))
-    .flatMap(([, selector]) => selector.split(',').map((s) => s.trim()));
-  assert.ok(bright.length > 0, 'the page still wears it somewhere');
-  assert.deepEqual(bright.filter((s) => !s.includes('.own-look')), []);
+  for (const sheet of ['wardrobe.css', 'gallery.css']) {
+    const css = read(path.join('css', sheet)).replace(/\/\*[\s\S]*?\*\//g, '');
+    const bright = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+      .filter(([, , body]) => body.includes('--look-highlight'))
+      .flatMap(([, selector]) => selector.split(',').map((s) => s.trim()));
+    assert.ok(bright.length > 0, `${sheet} still wears it somewhere`);
+    assert.deepEqual(bright.filter((s) => !s.includes('.own-look')), [], sheet);
+  }
 });
 
 // `send()` is the one place that names fetch, so a request that never reached

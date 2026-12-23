@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setup, signIn, startGames } from './helpers.js';
 import { QUOTA_BYTES } from '../server/galleries.js';
+import { galleryPage } from '../server/catalog.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(24, 1)]);
 const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(29, 2)]);
@@ -233,6 +234,32 @@ test('a person past their share of the store is told so', async () => {
   } finally {
     await app.close();
   }
+});
+
+// ⚠️ The shared page's words are light and stay light: a Background picked
+// white put them on white, and a name written in a colour picked dark could
+// not be read either. The page wears its four as the studio does
+// (public/look.js), and the Bright one only once any is picked — unpicked it
+// is the studio's gold, which is a number's.
+test('a shared gallery wears all four of its colours, and its words stay read', () => {
+  const page = (look) => galleryPage({ token: 't', name: 'Pics', blurb: 'Ours', look });
+  const plain = page({});
+  assert.match(plain, /<body>/, 'nobody picked a colour: the studio\'s own, and no dress');
+  const worn = page({ deep: '#ffffff', highlight: '#000000', primary: '#00ff88', shiny: '#123456', accent: 'red' });
+  assert.match(worn, /<body class="own-look">/);
+  assert.match(worn, /--g-primary: #00ff88;/, 'a colour nothing is written on or in is worn as picked');
+  assert.match(worn, /--g-deep: #303030;/, 'white, worn dark');
+  assert.match(worn, /--g-highlight: #aaaaaa;/, 'black, worn pale');
+  assert.doesNotMatch(worn, /shiny|#123456|: red;/, 'and nothing that is not one of the four, or not a colour');
+  const css = /<style>([\s\S]*?)<\/style>/.exec(plain)[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+  const bright = rules.filter(([selector, body]) => body.includes('var(--g-highlight)') && selector !== ':root');
+  assert.ok(bright.length >= 3, 'the Bright colour has work to do: the stripe, the names, the ring');
+  assert.deepEqual(bright.filter(([selector]) => !selector.split(',').every((s) => s.includes('.own-look'))), []);
+  // Names are written in the Bright colour, which is kept pale — never in
+  // the Main, which is worn as picked and may be navy.
+  const named = rules.filter(([selector]) => /\.own-look (h2\.gallery|\.tname|\.view h3)/.test(selector));
+  assert.ok(named.some(([, body]) => /color: var\(--g-highlight\)/.test(body)));
 });
 
 test('a shared gallery opens behind its link on the games origin, and nowhere else', async () => {

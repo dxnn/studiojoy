@@ -85,7 +85,7 @@ in gold (§3, since 2026-12-21). The
 *‹alias›’s wardrobe*, with ✎ to change the alias in place; your joy and
 chips beside it and what they are under it; what you say about yourself,
 and *How your page looks* — four colours, as a gallery has — which the page
-wears, and somebody else's the same (`pageLook`, `public/person.js`). A page
+wears, and somebody else's the same (`pageLook`, `public/look.js`). A page
 whose owner has picked none is the studio's own. One with any wears all four
 where nobody can miss them, those not picked as the boxes show them: the
 **Background** is the page's own colour; the **Main**, **Second** and
@@ -673,7 +673,14 @@ as a movie has no *Edit the picture*. *Add
 pictures, movies or music* goes straight to the device's picker, one request
 a file, each saying where it has got to. *How it looks* opens the words and
 the four colours in place and closes from the same button; the studio wears
-the colours while the gallery is open, as a game's. A thing's `···` holds
+the colours while the gallery is open, as a game's — and, once any is
+picked, all four where they show, as a person's page does (above; the same
+`pageLook`, the same `own-look`, `public/css/gallery.css`): the
+**Background** is the pane's own in every one of its modes; the **Main**,
+**Second** and **Bright** are the stripe under its bar, the phone header's
+too; its name is written in the Bright colour, which rings the picture at the
+top; its words stand beside the Second; every card is edged in the Main.
+Behind its link (§7) it wears them the same way. A thing's `···` holds
 *Put it at the top*, *Edit the picture* (back into the photo editor after
 Save or Never mind), *Put
 the original back*, *Move earlier*, *Move later* and *Take it out…*, which

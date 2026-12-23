@@ -13,8 +13,8 @@ install();
 // The photo editor waits for its picture to decode; this one always does.
 globalThis.Image = class { decode() { return Promise.resolve(); } };
 
-const { S } = await import('../public/main.js');
-const { renderGalleryMode } = await import('../public/gallery.js');
+const { S, lookStyle } = await import('../public/main.js');
+const { renderGalleryMode, wearLook } = await import('../public/gallery.js');
 
 const thing = (id, caption = '', kind = 'image') => ({
   id, kind, name: `Thing ${id}`, caption, size: 10, by: 'Dann', src: `/x/${id}`,
@@ -66,4 +66,24 @@ test('an editor opens a song to its fields and no photo editor', async () => {
   await press(withClass(renderGalleryMode(), 'gallery-card')[1]);
   assert.equal(S.galleryOpen, 2);
   assert.equal(S.photo, null);
+});
+
+// The studio wears a gallery's four colours while it is open, all four where
+// they show (gallery.css): the two that words depend on are brought to where
+// they can be read (look.js), and the boxes still show what was picked.
+test('a gallery is worn with its Background dark and its Bright colour pale', () => {
+  inGallery({ mine: true });
+  S.project.gallery.look = { deep: '#ffffff', highlight: '#000000', primary: '#00ff88' };
+  wearLook();
+  assert.equal(lookStyle(), '--look-primary:#00ff88;--look-highlight:#aaaaaa;--look-deep:#303030');
+  S.galleryDesign = true;
+  const boxes = withClass(renderGalleryMode(), 'gallery-colour').map((label) => label.children[0]);
+  assert.deepEqual(
+    boxes.map((box) => [box.attrs['aria-label'], box.value]),
+    [['Main colour', '#00ff88'], ['Second colour', '#ef8ad0'], ['Bright colour', '#000000'], ['Background', '#ffffff']],
+  );
+  S.project.gallery.look = {};
+  wearLook();
+  assert.equal(lookStyle(), '', 'nobody picked a colour: the studio\'s own, and no dress');
+  S.galleryDesign = false;
 });

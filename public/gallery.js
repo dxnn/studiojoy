@@ -9,6 +9,7 @@ import {
   S, render, api, send, say, frozen, more, sizeText, problem,
 } from './main.js';
 import { LOOK_ROLES } from './drawing.js';
+import { pageLook } from './look.js';
 import { startPhoto, stopPhoto, renderPhoto } from './photo-editor.js';
 
 // What the colour boxes start on for a colour the gallery has not picked:
@@ -64,9 +65,11 @@ export async function reloadGallery() {
 }
 
 // The gallery's four colours are what the studio wears while it is open, as
-// a game's config/look.js are (main.js reads S.look).
+// a game's config/look.js are (main.js reads S.look) — and, as a person's
+// page does, all four where they show (gallery.css), so the Background is
+// kept dark and the Bright one pale (look.js).
 export function wearLook() {
-  S.look = { ...(S.project?.gallery?.look ?? {}) };
+  S.look = pageLook(S.project?.gallery?.look ?? {});
 }
 
 async function change(path, method, body) {

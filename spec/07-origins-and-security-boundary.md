@@ -93,7 +93,15 @@ the files `no-store` and `CSP: sandbox`, since a cached copy would outlive
 the link. Its cards open as the studio's do — one thing big in a dialog,
 its name and all its words under it, ‹ and › round from end to start,
 Escape or ✕ back — from a few lines of the page's own script. It names nobody — not a name, not an alias: a link travels
-further than the people it was sent to.
+further than the people it was sent to. It wears the gallery's four colours
+as the studio does (§6, `pageLook` in `public/look.js`, which the server
+reads too): ⚠️ the page's words are light, so a Background picked white is
+worn as a dark shade of itself and the Bright colour, which the gallery's
+name and each thing's are written in, as a pale one — until 2026-12-23 the
+Background was worn as picked, under those words, the names were written in
+the Main colour, which may be navy, and the Bright colour did nothing. With
+none picked the page is the catalog's own, and wears no Bright colour: that
+one unpicked is gold, which is a number's.
 
 ⚠️ Nor is the cookie scoped to the game that is open. Every game shares this
 origin, so game A can post to game B's board as its player — and no credential

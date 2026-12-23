@@ -18,6 +18,38 @@
 }
 .gallery-blurb { white-space: pre-wrap; margin: 0; }
 
+/* A gallery whose owner has picked any colour wears all four where they
+   show, as a person's page does (wardrobe.css) — the Main and Second as
+   glows alone were taken for nothing having changed, and the other two did
+   nothing. The Background is the pane's own, in every one of its modes; all
+   three of the others are the stripe under its bar, the phone header's too;
+   its name and an opened thing's are written in the Bright colour, which
+   rings the picture at the top; its words stand beside the Second; every
+   card is edged in the Main. ⚠️ Whatever is written is written on the
+   Background, which look.js keeps dark, or in the Bright, which it keeps
+   pale. ⚠️ Nothing here without .own-look: unpicked, the Bright colour is the
+   studio's gold, and gold is a number and nothing else. */
+.own-look .pane.chat.gallery { background-color: var(--look-deep); }
+.own-look .gallery > .bar {
+  border-bottom: 6px solid;
+  border-image: linear-gradient(90deg, var(--look-primary), var(--look-accent), var(--look-highlight)) 1;
+}
+.own-look .gallery > .bar .title, .own-look .gallery .gallery-title { color: var(--look-highlight); }
+.own-look .gallery .gallery-hero img, .own-look .gallery .gallery-hero video {
+  box-shadow:
+    0 0 0 3px var(--look-highlight),
+    0 10px 36px color-mix(in oklab, var(--look-primary) 50%, transparent);
+}
+/* Room for the ring, which the scroller would cut off at its top. */
+.own-look .gallery .gallery-hero { padding-top: 4px; }
+.own-look .gallery .gallery-blurb { margin: 0 16px; padding: 10px 12px; border-left: 4px solid var(--look-accent); }
+.own-look .gallery .gallery-card {
+  border-color: color-mix(in oklab, var(--look-primary) 70%, transparent);
+  background: oklch(0 0 0 / 0.28);
+}
+/* What lights up is still the studio's. */
+.own-look .gallery .gallery-card:hover { background: var(--hover); }
+
 .gallery-design { display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border); }
 .gallery-design textarea { width: 100%; }
 .gallery-colour { display: flex; align-items: center; gap: 6px; font-size: 13px; }

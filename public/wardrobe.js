@@ -14,8 +14,9 @@ import {
   S, render, api, send, say, openProject, urlAs, problem,
 } from './main.js';
 import {
-  pageBar, publishedBy, gameLinks, openPerson, pageLook,
+  pageBar, publishedBy, gameLinks, openPerson,
 } from './person.js';
+import { pageLook } from './look.js';
 import { lookFields } from './gallery.js';
 import {
   SLOTS, SIZES, FIGURE_STYLE, hasShape, placeStyle,

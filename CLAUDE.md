@@ -686,7 +686,9 @@ specified:
   a game's authors, open flag, archiving and one humans-only room. Their own
   sidebar tab. The **share link** is built (2026-10-29): the gallery's Share
   pill makes a secret link on the games origin, and a new one ends the old
-  (spec/ §7). Steps 5–6 of the plan are still to come: the studio collection
+  (spec/ §7). A gallery with any colour picked wears all four, in the studio
+  and behind its link, as a person's page does — ⚠️ the Background kept dark
+  and the Bright pale, which the link's page did not do before. Steps 5–6 of the plan are still to come: the studio collection
   moved into one, games linking to them. Driven in the MCP
   browser at 1280 and 390; never on a finger, never a real movie. A picture
   in one is edited in the **photo editor** (2026-10-29: turn, flip, crop,

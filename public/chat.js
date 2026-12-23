@@ -827,7 +827,7 @@ function gameBar(p, { phone = false } = {}) {
 // the panes change under it; the wide bar and pills are hidden at that width.
 export function renderPhoneHeader() {
   const p = S.project;
-  return h('div', { class: 'phone-header' }, gameBar(p, { phone: true }), renderViewChanger(p));
+  return h('div', { class: `phone-header${p.kind === 'gallery' ? ' gallery' : ''}` }, gameBar(p, { phone: true }), renderViewChanger(p));
 }
 
 // ‹ and › step through the modes and wrap, so either way round reaches all
@@ -1013,7 +1013,8 @@ export function renderChat() {
   // their whole space the way the chat does.
   const body = S.mode === 'chat' ? null : renderModeBody();
 
-  return h('div', { class: `pane chat${S.narrowPane === 'chat' ? ' show' : ''}` },
+  // A gallery's pane says so: it wears its colours as a game's does not (gallery.css).
+  return h('div', { class: `pane chat${p.kind === 'gallery' ? ' gallery' : ''}${S.narrowPane === 'chat' ? ' show' : ''}` },
     gameBar(p),
     renderModes(p),
     body ? null : renderChatTabs(p),

@@ -2,6 +2,7 @@ import { escapeHtml } from './util/html.js';
 import {
   SLOTS, FIGURE_STYLE, hasShape, placeStyle, shapeSvg,
 } from '../public/gear-shapes.js';
+import { pageLook } from '../public/look.js';
 
 // The games origin's two studio-authored pages: the catalog at `/` — the
 // front door, and the one page there that is the studio's own rather than a
@@ -570,9 +571,12 @@ const LOOK_VARS = {
 export function galleryPage({ token, name, blurb, look = {}, hero = null, items = [] }) {
   const src = (hash) => `/_g/${escapeHtml(token)}/${escapeHtml(hash)}`;
   // Checked again on the way out, though a colour is checked on the way in:
-  // it is the one value here that lands in a style rather than in text.
-  const colours = Object.entries(look)
-    .filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value))
+  // it is the one value here that lands in a style rather than in text. Then
+  // worn as the studio wears them (public/look.js): ⚠️ the page's words are
+  // light, so a Background picked white is a dark shade of itself here, and
+  // the Bright colour, which the names are written in, a pale one.
+  const picked = Object.entries(look).filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value));
+  const colours = Object.entries(pageLook(Object.fromEntries(picked)))
     .map(([role, value]) => `${LOOK_VARS[role]}: ${value};`).join(' ');
   // What is shown is the compressed copy where there is one. An animated
   // GIF's is a movie that plays itself, round and round, silent: a `loop`.
@@ -651,12 +655,35 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
   .view .step:hover { background: oklch(0 0 0 / 0.7); color: #fff; }
   .view .prev { left: 6px; }
   .view .next { right: 6px; }
+
+  /* A gallery whose owner picked any colour wears all four where they show,
+     as it does in the studio (public/css/gallery.css): the Background under
+     everything, the Main and Second in the ground over it and all three of
+     the others in the stripe along the top; its name and each thing's are
+     written in the Bright colour, which rings the picture at the top; its
+     words stand beside the Second; every card is edged in the Main. ⚠️ Only
+     then: unpicked, the Bright colour is the studio's gold, and gold is a
+     number and nothing else. */
+  .own-look {
+    background-image:
+      radial-gradient(color-mix(in oklab, var(--g-primary) 22%, transparent) 1px, transparent 1px),
+      radial-gradient(color-mix(in oklab, var(--g-accent) 18%, transparent) 1px, transparent 1px),
+      linear-gradient(165deg, color-mix(in oklab, var(--g-primary) 16%, transparent), transparent 55%, color-mix(in oklab, var(--g-accent) 18%, transparent));
+  }
+  .own-look .hairline { height: 6px; background: linear-gradient(90deg, var(--g-primary), var(--g-accent), var(--g-highlight)); }
+  .own-look h2.gallery, .own-look .tname, .own-look .view h3 { color: var(--g-highlight); }
+  .own-look .hero img, .own-look .hero video {
+    box-shadow: 0 0 0 3px var(--g-highlight), 0 10px 36px color-mix(in oklab, var(--g-primary) 50%, transparent);
+  }
+  .own-look .blurb { padding-left: 12px; border-left: 4px solid var(--g-accent); }
+  .own-look .thing { border-color: color-mix(in oklab, var(--g-primary) 70%, transparent); background: oklch(0 0 0 / 0.28); }
+  .own-look .thing:hover { background: oklch(0 0 0 / 0.28); border-color: var(--g-highlight); }
 </style>
 </head>
-<body>
+<body${colours ? ' class="own-look"' : ''}>
   <div class="hairline"></div>
   <main>
-    ${hero ? `<div class="hero">${hero.mime.startsWith('video/') ? loop(hero.hash) : `<img src="${src(hero.hash)}" alt="">`}</div>` : ''}
+    ${hero ?`<div class="hero">${hero.mime.startsWith('video/') ? loop(hero.hash) : `<img src="${src(hero.hash)}" alt="">`}</div>` : ''}
     <h2 class="gallery">${escapeHtml(name)}</h2>
     ${blurb ? `<p class="blurb">${escapeHtml(blurb)}</p>` : ''}
     ${things ? `<div class="things">\n    ${things}\n    </div>` : '<p class="empty">Nothing in it yet.</p>'}

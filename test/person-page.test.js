@@ -11,7 +11,8 @@ import { install, all, withClass, textOf } from './dom-stand-in.js';
 install();
 
 const { S, lookStyle } = await import('../public/main.js');
-const { renderPerson, pageLook } = await import('../public/person.js');
+const { renderPerson } = await import('../public/person.js');
+const { pageLook } = await import('../public/look.js');
 const { lookFields } = await import('../public/gallery.js');
 const { renderWardrobe } = await import('../public/wardrobe.js');
 
