@@ -517,8 +517,9 @@ specified:
   vendored three.js — ⚠️ a module, so a game using it has its own code as a
   module too, and calls `Screens.fit` once, before `Render3D.start`, since
   the WebGL buffer is the canvas's width and height (§4); its version 2 adds
-  `portrait`, a flat picture standing up and facing the camera, seen in the
-  MCP browser carrying two games' players and names — and
+  `picture`, a flat one standing up and facing the camera, seen in the MCP
+  browser carrying two games' players and names, and `swing: false`, a
+  camera that follows without turning — and
   **multiplayer**, below. Each library carries its own shape lines and
   each type its own preamble paragraph, in the two index files, so neither
   needs an orchestrator edit (ideas/modularity.md). Screens owns how big a game is on the screen

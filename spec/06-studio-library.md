@@ -336,8 +336,16 @@ module, the game's own code a module). `start(canvas)` makes the renderer,
 scene, camera and two lights; `box`, `ball` and `boxes` — many of one box as
 a single instanced mesh, which is how a phone draws a floor — answer
 `THREE.Mesh`es; `follow`, `look`, `remove`, `clear`, `draw(dt)`. The world is
-whole units with y up. **`portrait(picture, {at, size, over, top})`**
-(version 2, 2026-12-22) stands a flat picture up, always facing the camera —
+whole units with y up. `follow` eases where the camera *is* and looks
+straight at the thing, so while it catches up the whole view turns: the
+**camera swing**, right for a ball in a maze and wrong for somebody running,
+where every sidestep swung the floor — two games turned the easing off and
+did their own. `swing: false` (version 2) has the camera look the way it
+will once it has arrived, from wherever it has got to, so it glides and
+never turns; ⚠️ said nothing, a game keeps the swing, since Roll a ball's
+look is the compatibility law's. **`picture(of, {at, size, over, top})`**
+(version 2, 2026-12-22; ⚠️ never `portrait`, which is the code's word for a
+visual novel's character) stands a flat picture up, always facing the camera —
 a `THREE.Sprite` over a picture's path, an image or a canvas the game drew
 on, `size` its height in the world, its width the picture's shape (known
 only once an image has arrived; until then nothing is drawn), `at` its feet

@@ -142,7 +142,7 @@
         "  Render3D.start(canvas) — never a renderer, camera or light of the game's own. Many of the same box",
         "  (a floor, a maze) is one Render3D.boxes call, not a box each, or a phone cannot keep up. The world",
         "  is whole units with y up, and Render3D.draw(dt) is the last line of every frame.",
-        "- A picture in a 3D world — a character, a player's avatar, a name over a head — is Render3D.portrait,",
+        "- A picture in a 3D world — a character, a player's avatar, a name over a head — is Render3D.picture,",
         "  never a THREE.Sprite of the game's own; what goes over a head is lifted by `over`, not by a height."
       ],
       "files": ["render3d.js", "three.module.js", "three.core.js", "three-license.txt"],

@@ -43,21 +43,23 @@ test('the note says it is a module, and so is the code that uses it', () => {
   // ⚠️ The buffer is the canvas's width and height, which fit reads: a second
   // fit after start would shrink the game to whatever the buffer was.
   assert.match(note, /call fit once, before\n\/\/ start, and never again/);
-  for (const call of ['start', 'box', 'ball', 'boxes', 'portrait', 'remove', 'clear', 'follow', 'look', 'draw']) {
+  for (const call of ['start', 'box', 'ball', 'boxes', 'picture', 'remove', 'clear', 'follow', 'look', 'draw']) {
     assert.match(note, new RegExp(`\\b${call}\\(`), `the note names ${call}`);
     assert.match(code(FACADE), new RegExp(`\\b${call}: `), `and the façade offers it`);
   }
   assert.match(code(FACADE), /window\.Render3D = Render3D;/);
 });
 
-// A portrait is a flat picture standing up and facing the camera (version 2):
-// two games had each reached past the façade for a THREE.Sprite to show their
+// A picture is a flat one standing up and facing the camera (version 2): two
+// games had each reached past the façade for a THREE.Sprite to show their
 // players, and both had first put a name across the face it was meant to be
-// over.
-test('a portrait stands on its feet, is lifted in its own terms, and goes when the scene is cleared', () => {
+// over. ⚠️ Never `portrait`, its name for a day: that is the code's word for a
+// visual novel's character picture.
+test('a picture stands on its feet, is lifted in its own terms, and goes when the scene is cleared', () => {
   const body = code(FACADE);
   assert.equal(INDEX.libraries.render3d.version, 2);
-  assert.match(INDEX.libraries.render3d.shape.join('\n'), /Render3D\.portrait/, 'a game is expected to use it');
+  assert.match(INDEX.libraries.render3d.shape.join('\n'), /Render3D\.picture/, 'a game is expected to use it');
+  assert.doesNotMatch(FACADE + JSON.stringify(INDEX.libraries.render3d), /portrait/);
   // ⚠️ Lifted by where the picture is pinned, never by a height in the world:
   // a sprite is full height on the screen and the world under it is not.
   assert.match(body, /thing\.center\.set\(0\.5, -lift \/ tall\)/);
@@ -69,7 +71,7 @@ test('a portrait stands on its feet, is lifted in its own terms, and goes when t
   assert.match(note, /`over`, how far up the screen to lift it/);
   assert.match(note, /it\.over = /);
   assert.match(note, /needsUpdate = true/, 'how a canvas drawn on again is shown');
-  // ⚠️ clear() took meshes only, and a portrait is not one: a new level would
+  // ⚠️ clear() took meshes only, and a picture is not one: a new level would
   // have kept every picture of the last.
   assert.match(body, /if \(child\.isMesh \|\| child\.isSprite\) drop\(child\)/);
   // A thing riding on another comes off it, and its pictures are given back.
@@ -78,4 +80,19 @@ test('a portrait stands on its feet, is lifted in its own terms, and goes when t
   // ⚠️ The compatibility law: what version 1 offered, it still offers, and
   // remove still shrugs at what is not a thing.
   assert.match(body, /if \(!thing \|\| !thing\.isObject3D \|\| !scene\) return;/);
+});
+
+// The camera swing: follow eases where the camera is and looks straight at
+// the thing, so every turn swings the whole view. Two games turned the easing
+// off and did their own to be rid of it.
+test('the camera swings unless a game says not to', () => {
+  const body = code(FACADE);
+  // ⚠️ The compatibility law: a game that says nothing keeps the swing it had.
+  assert.match(body, /swing: !\(o && o\.swing === false\)/);
+  assert.match(body, /let follow = \{ back: 6, up: 5, ease: 4, swing: true \}/);
+  assert.match(body, /if \(follow\.swing\) camera\.lookAt\(p\.x, p\.y, p\.z\);/);
+  // Without it the camera looks the one way, from wherever it has got to.
+  assert.match(body, /else camera\.lookAt\(camera\.position\.x, camera\.position\.y - follow\.up, camera\.position\.z - follow\.back\);/);
+  const note = FACADE.split('\n').filter((l) => l.startsWith('//')).join('\n');
+  assert.match(note, /`swing: false`/);
 });

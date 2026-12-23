@@ -13,7 +13,7 @@
 //   Render3D.boxes([[0, 0, 0], [1, 0, 0]], { size: [1, 0.2, 1], colour: "#556" });
 //   const ball = Render3D.ball({ at: [0, 1, 0], size: 0.3, colour: LOOK.primary });
 //   const wall = Render3D.box({ at: [2, 0.5, 0], size: [1, 1, 1], colour: "#889" });
-//   const hero = Render3D.portrait("assets/sprites/hero.png", { at: [0, 0, 2], size: 1.4 });
+//   const hero = Render3D.picture("assets/sprites/hero.png", { at: [0, 0, 2], size: 1.4 });
 //   Render3D.follow(ball, { back: 6, up: 5 });
 //   ball.position.set(x, y, z);                     // a thing is a THREE.Mesh
 //   Render3D.draw(dt);                              // once a frame, last
@@ -27,12 +27,15 @@
 // one mesh, and `list` is places. box and ball answer a mesh each, to move,
 // turn (mesh.rotation.y) or hide (mesh.visible = false); remove(thing) takes
 // one out, clear() empties the scene for a new level. follow(thing, { back,
-// up, ease }) keeps the camera behind and above it, easing after it; without
-// follow, look(from, to) places the camera once.
+// up, ease }) keeps the camera behind and above it, easing after it and
+// turning to keep it dead centre as it catches up — the camera swing, which
+// suits a ball in a maze; `swing: false` glides after it and never turns,
+// which suits somebody running. Without follow, look(from, to) places the
+// camera once.
 //
-// portrait(picture, { at, size, over, top }) stands a flat picture up, always
+// picture(of, { at, size, over, top }) stands a flat picture up, always
 // facing the camera — a character, a player's avatar, a name, a sign.
-// `picture` is a picture's path, an image, or a canvas the game drew on;
+// `of` is a picture's path, an image, or a canvas the game drew on;
 // `size` is how tall it stands and `at` is its feet, not its middle. ⚠️ What
 // goes over a head is not put higher in the world, which lands it across the
 // face: it has the same `at` and `over`, how far up the screen to lift it —
@@ -48,7 +51,7 @@
 // start, and never again, or it reads the buffer and shrinks the game to it. The picture is kept after every frame, so the
 // studio can see what the player sees. Those calls are the whole of it: no
 // renderer, scene, camera or light to make. There are no models or shadows
-// yet — a thing is a box, a ball or a portrait.
+// yet — a thing is a box, a ball or a picture.
 
 import * as THREE from "./three.module.js";
 
@@ -60,7 +63,7 @@ const Render3D = (function () {
   let scene = null;
   let camera = null;
   let followed = null;
-  let follow = { back: 6, up: 5, ease: 4 };
+  let follow = { back: 6, up: 5, ease: 4, swing: true };
   const materials = new Map();
 
   const material = (colour) => {
@@ -147,11 +150,11 @@ const Render3D = (function () {
 
   // A flat picture standing in the world: a sprite, which three.js turns to
   // the camera every frame.
-  function portrait(picture, o) {
-    if (!ready("portrait")) return null;
-    const source = typeof picture === "string" ? Object.assign(new Image(), { src: picture }) : picture;
+  function picture(of, o) {
+    if (!ready("picture")) return null;
+    const source = typeof of === "string" ? Object.assign(new Image(), { src: of }) : of;
     if (!source || (source.tagName !== "IMG" && source.tagName !== "CANVAS")) {
-      console.warn("Render3D.portrait: it needs a picture's path, an image or a canvas");
+      console.warn("Render3D.picture: it needs a picture's path, an image or a canvas");
       return null;
     }
     const tall = Number(o && o.size) || 1;
@@ -195,7 +198,7 @@ const Render3D = (function () {
   }
 
   // Out of the scene, or off whatever it rides on, and its pictures given
-  // back: a portrait's is the one thing here the graphics card keeps apart.
+  // back: a picture's is the one thing here the graphics card keeps apart.
   function drop(thing) {
     thing.removeFromParent();
     thing.traverse(function (part) {
@@ -213,7 +216,11 @@ const Render3D = (function () {
     // Eased, and never past the thing: a big frame gap jumps straight there.
     const t = Math.min(1, follow.ease * (Number(dt) || 0));
     camera.position.lerp(want, dt === undefined ? 1 : t);
-    camera.lookAt(p.x, p.y, p.z);
+    // Looking at the thing from a place still catching up turns the whole
+    // view: the camera swing. Without it the camera looks the way it will
+    // once it has arrived, from wherever it is — always the one way.
+    if (follow.swing) camera.lookAt(p.x, p.y, p.z);
+    else camera.lookAt(camera.position.x, camera.position.y - follow.up, camera.position.z - follow.back);
   }
 
   return {
@@ -221,7 +228,7 @@ const Render3D = (function () {
     box: box,
     ball: ball,
     boxes: boxes,
-    portrait: portrait,
+    picture: picture,
     remove: function (thing) {
       if (!thing || !thing.isObject3D || !scene) return;
       drop(thing);
@@ -239,6 +246,7 @@ const Render3D = (function () {
         back: Number(o && o.back) || 6,
         up: Number(o && o.up) || 5,
         ease: Number(o && o.ease) || 4,
+        swing: !(o && o.swing === false),
       };
       aim();
     },

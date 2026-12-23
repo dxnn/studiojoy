@@ -84,10 +84,6 @@ deliberately deferred.
 - find why Roll a ball's robot stops for good beside the second coin of its
   first level (x −3.51, z −1.49, one coin held): the same on version 1 and
   version 2 of the 3D library, so it is the template's robot or its maze
-- decide whether `Render3D.follow` should ease where the camera looks as
-  well as where it is: easing only the position swings the whole view
-  sideways on every turn, so a game that wants it smooth turns the easing
-  off and does its own (⚠️ the compatibility law: Roll a ball's look moves)
 - make a gallery's Bright colour and Background do something: its pane
   reads the Main and Second only, as a person's page did until it was
   dressed in all four (spec/ §6)
