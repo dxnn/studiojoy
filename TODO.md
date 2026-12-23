@@ -81,6 +81,9 @@ deliberately deferred.
   deploy ends every game being played (spec/ §7)
 - ask *played together?* in Game Design, so a game can be born holding the
   multiplayer library instead of having it added from the Overview
+- find why Roll a ball's robot stops for good beside the second coin of its
+  first level (x −3.51, z −1.49, one coin held): the same on version 1 and
+  version 2 of the 3D library, so it is the template's robot or its maze
 - decide whether `Render3D.follow` should ease where the camera looks as
   well as where it is: easing only the position swings the whole view
   sideways on every turn, so a game that wants it smooth turns the easing
