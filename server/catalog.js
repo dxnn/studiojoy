@@ -570,13 +570,15 @@ const LOOK_VARS = {
 
 export function galleryPage({ token, name, blurb, look = {}, hero = null, items = [] }) {
   const src = (hash) => `/_g/${escapeHtml(token)}/${escapeHtml(hash)}`;
-  // Checked again on the way out, though a colour is checked on the way in:
-  // it is the one value here that lands in a style rather than in text. Then
-  // worn as the studio wears them (public/look.js): ⚠️ the page's words are
+  // Worn as the studio wears them (public/look.js): ⚠️ the page's words are
   // light, so a Background picked white is a dark shade of itself here, and
-  // the Bright colour, which the names are written in, a pale one.
-  const picked = Object.entries(look).filter(([role, value]) => LOOK_VARS[role] && COLOUR.test(value));
-  const colours = Object.entries(pageLook(Object.fromEntries(picked)))
+  // the Bright colour, which the names are written in, a pale one. ⚠️ Checked
+  // on the way in to that and again on the way out of it, though a colour is
+  // checked when it is saved: it is the one value here that lands in a style
+  // rather than in text, and what lands is now what look.js made of it.
+  const colour = ([role, value]) => LOOK_VARS[role] && COLOUR.test(value);
+  const colours = Object.entries(pageLook(Object.fromEntries(Object.entries(look).filter(colour))))
+    .filter(colour)
     .map(([role, value]) => `${LOOK_VARS[role]}: ${value};`).join(' ');
   // What is shown is the compressed copy where there is one. An animated
   // GIF's is a movie that plays itself, round and round, silent: a `loop`.
