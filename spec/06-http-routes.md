@@ -85,7 +85,24 @@ in gold (§3, since 2026-12-21). The
 *‹alias›’s wardrobe*, with ✎ to change the alias in place; your joy and
 chips beside it and what they are under it; what you say about yourself,
 and *How your page looks* — four colours, as a gallery has — which the page
-wears; then wear and take off what you own, your published games, and gear
+wears, and somebody else's the same (`pageLook`, `public/person.js`). A page
+whose owner has picked none is the studio's own. One with any wears all four
+where nobody can miss them, those not picked as the boxes show them: the
+**Background** is the page's own colour; the **Main**, **Second** and
+**Bright** colours are a stripe under the bar; the figure stands on a card of
+the Main colour running into the Second, ringed in the Bright one — the
+figure's own size in the wardrobe, the whole width on somebody's page; every
+heading is written in the Bright colour, and every tile's edge is the Main.
+⚠️ Whatever is written is written on the Background, never on one of the
+other three, since a colour somebody picked may be white — so the Background
+worn is a darker shade of the one picked and the Bright colour a paler one,
+each only as far as it takes for the studio's light words to be read
+(luminance 0.03 under 0.4; one already there is left alone), and the boxes
+keep showing what was picked. ⚠️ Nothing of this without `own-look` on the
+shell (`public/main.js`), which it wears while `S.look` has anything in it:
+unpicked, the Bright colour is the studio's gold, and gold is a number
+(`test/style.test.js`). A colour shows as it is picked, the boxes still open
+(§17). Then wear and take off what you own, your published games, and gear
 in the order it is yours: made, bought, to buy. Reached from your face and
 name in the sidebar's foot — which turns the list to the Crew too, your own
 card lit — and from your own crew card. Everybody else's crew

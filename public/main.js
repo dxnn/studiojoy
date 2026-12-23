@@ -1434,18 +1434,44 @@ document.addEventListener('focusout', (e) => {
 
 // A slider being dragged holds renders the same way, from the press to the
 // release: a render takes it from under the pointer and the drag stops dead.
+// ⚠️ Every release pays what is owed, a slider's or not: a press off a colour
+// box ends its hold and was trusted to render for itself, and one on nothing
+// at all never did — the colours picked sat unshown until something else
+// happened to render. A box still holding puts it off again.
 let sliding = null;
 document.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') sliding = e.target; }, true);
 for (const type of ['pointerup', 'pointercancel']) {
   document.addEventListener(type, () => {
-    if (!sliding) return;
     sliding = null;
     if (renderOwed) setTimeout(render);
   }, true);
 }
 
+// What the shell says of S.look: the four colours of whatever is open — a
+// game's, a gallery's, a person's — as --look-*, the studio's own standing
+// for any left out (base.css), and `own-look` when it has any, which a
+// person's page asks before it dresses up (wardrobe.css).
+export const lookStyle = () => LOOK_ROLES
+  .filter((name) => S.look[name])
+  .map((name) => `--look-${name}:${S.look[name]}`).join(';');
+
+// The same, put on the shell that is already there. ⚠️ The one thing a held
+// render still does: a colour box holds every render while it has the focus,
+// and the colour just picked in it is exactly what has to show — a page that
+// stays as it was reads as a button that did nothing.
+function showLook() {
+  const app = document.querySelector('.app');
+  if (!app) return;
+  app.setAttribute('style', lookStyle());
+  app.classList.toggle('own-look', lookStyle() !== '');
+}
+
 export function render() {
-  if (picker?.isConnected || sliding?.isConnected) { renderOwed = true; return; }
+  if (picker?.isConnected || sliding?.isConnected) {
+    renderOwed = true;
+    showLook();
+    return;
+  }
   renderOwed = false;
   const focus = focusSnapshot();
   const scrolls = scrollSnapshot();
@@ -1477,10 +1503,8 @@ export function render() {
   // has a bar of its own. Only narrow.css ever shows it.
   const head = S.project && S.narrowPane !== 'games' ? renderPhoneHeader() : null;
   const app = h('div', {
-    class: `app${S.sidebar ? '' : ' side-closed'}${head ? ' has-head' : ''}`,
-    style: LOOK_ROLES
-      .filter((name) => S.look[name])
-      .map((name) => `--look-${name}:${S.look[name]}`).join(';'),
+    class: `app${S.sidebar ? '' : ' side-closed'}${head ? ' has-head' : ''}${lookStyle() ? ' own-look' : ''}`,
+    style: lookStyle(),
   }, head, renderSidebar(),
   S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : S.decorations ? renderDecorations() : renderChat());
   root.append(app);

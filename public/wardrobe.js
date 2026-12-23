@@ -14,7 +14,7 @@ import {
   S, render, api, send, say, openProject, urlAs, problem,
 } from './main.js';
 import {
-  pageBar, publishedBy, gameLinks, openPerson,
+  pageBar, publishedBy, gameLinks, openPerson, pageLook,
 } from './person.js';
 import { lookFields } from './gallery.js';
 import {
@@ -46,7 +46,7 @@ export async function openWardrobe() {
   };
   S.narrowPane = 'chat';
   // Your page wears your colours, as somebody else's wears theirs.
-  S.look = { ...(S.me.look ?? {}) };
+  S.look = pageLook(S.me.look);
   await loadWardrobe();
 }
 
@@ -75,7 +75,7 @@ async function changeMe(body) {
   const res = await api('PATCH', '/api/me', body);
   if (!res.ok) { say(problem(res, 'Could not change that.'), true); return false; }
   Object.assign(S.me, res.body);
-  S.look = { ...res.body.look };
+  S.look = pageLook(res.body.look);
   render();
   return true;
 }
@@ -302,7 +302,7 @@ function yourPage(st) {
         onclick: (e) => { e.preventDefault(); return openPerson(S.me.id); },
         text: 'See it as everybody does',
       })),
-    st.looks ? lookFields(S.me.look ?? {}, (look) => changeMe({ look })) : null);
+    st.looks ? lookFields(() => S.me.look ?? {}, (look) => changeMe({ look })) : null);
 }
 
 export function renderWardrobe() {

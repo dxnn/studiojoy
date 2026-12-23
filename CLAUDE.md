@@ -572,7 +572,11 @@ specified:
   1280 and 390). ⚠️ Every avatar carries `versions`, and a picture's address
   names its version — it is cached `immutable` by it.
   The **wardrobe** is the centre pane at `/wardrobe` and your own page —
-  alias, words, colours, joy and chips — from your name in the sidebar's foot
+  alias, words, colours, joy and chips — and a page whose owner has picked a
+  colour wears all four where they show: the Background under it, the figure
+  on a card of the Main and Second, headings in the Bright one, ⚠️ the
+  Background kept dark and the Bright pale so the words stay read (seen in
+  the MCP browser at 1280 and 390, picked through the boxes) — from your name in the sidebar's foot
   or your crew card — the Crew is a card a person, their whole avatar over
   their name and, under it, their alias; anybody else's opens their **person page** at
   `/people/<id>` (2026-10-29, driven in the MCP browser at 1280 and 390); heads in chat and

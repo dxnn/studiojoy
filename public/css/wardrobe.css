@@ -112,6 +112,53 @@ button.gear-piece:hover { border-color: var(--accent); }
 }
 .person-game:hover { background: var(--hover); }
 .person-game .item-icon { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; }
+/* A page whose owner has picked any colour wears all four, and where nobody
+   can miss them — as glows alone, the Main and Second colours were taken for
+   nothing having changed, and the other two did nothing at all. The
+   Background is the page's own, under everything; all three of the others
+   are the stripe under the bar; the figure stands on the Main colour running
+   into the Second, ringed in the Bright one; the Bright colour is what each
+   heading is written in, and the Main is every tile's edge. ⚠️ Whatever is
+   written is written on the Background — a colour somebody picked may be
+   white, so no words go on one — which is why person.js keeps that one dark
+   and the Bright one pale. ⚠️ Nothing here without .own-look, which the
+   shell wears while what is open has a colour of its own (main.js):
+   unpicked, the Bright colour is the studio's gold, and gold is a number and
+   nothing else. */
+.own-look .pane.chat.wardrobe { background-color: var(--look-deep); }
+.own-look .wardrobe > .bar {
+  border-bottom: 6px solid;
+  border-image: linear-gradient(90deg, var(--look-primary), var(--look-accent), var(--look-highlight)) 1;
+}
+.own-look .wardrobe h3 { color: var(--look-highlight); }
+/* The figure's card. In the wardrobe what you wear is beside the figure, so
+   the card is the figure's own; on somebody else's page nothing is, so it is
+   the whole width of the page. */
+.own-look .wardrobe:not(.person-page) .wardrobe-you > .avatar-figure,
+.own-look .person-page .wardrobe-you {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(150deg, var(--look-primary), var(--look-accent)) border-box;
+  box-shadow:
+    0 0 0 3px var(--look-highlight),
+    0 10px 36px color-mix(in oklab, var(--look-primary) 50%, transparent);
+}
+/* The border is the card's padding: a piece's place is measured from inside
+   any real padding, and the background reaches under a clear border. */
+.own-look .wardrobe:not(.person-page) .wardrobe-you > .avatar-figure {
+  box-sizing: content-box;
+  border: 16px solid transparent;
+}
+.own-look .person-page .wardrobe-you { justify-content: center; padding: 16px; }
+.own-look .wardrobe .person-about { padding-left: 12px; border-left: 4px solid var(--look-accent); }
+.own-look .wardrobe .gear-piece, .own-look .wardrobe .person-game {
+  border-color: color-mix(in oklab, var(--look-primary) 70%, transparent);
+  background: oklch(0 0 0 / 0.28);
+  color: var(--text);
+}
+/* What lights up is still the studio's: its cyan, its hover. */
+.own-look .wardrobe button.gear-piece:hover { border-color: var(--accent); }
+.own-look .wardrobe .person-game:hover { background: var(--hover); }
+
 .wardrobe-title { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 /* The ✎ beside the name, not at the far end of the bar. */
 .wardrobe .bar .wardrobe-title .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

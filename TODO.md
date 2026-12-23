@@ -89,6 +89,9 @@ deliberately deferred.
   well as where it is: easing only the position swings the whole view
   sideways on every turn, so a game that wants it smooth turns the easing
   off and does its own (⚠️ the compatibility law: Roll a ball's look moves)
+- make a gallery's Bright colour and Background do something: its pane
+  reads the Main and Second only, as a person's page did until it was
+  dressed in all four (spec/ §6)
 - remind a player with no studio access of a playtime: they have no
   bell to ring, and the catalog's line is all they get (spec/ §3)
 - give the wardrobe's gear-name field an id: without one a render from

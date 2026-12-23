@@ -23,12 +23,17 @@ const LOOK_NAMES = {
 
 // The four colour boxes and the way back to the studio's, saved through
 // `save(look)` as each is left — a gallery's, and a person's page
-// (wardrobe.js) the same way.
-export function lookFields(look, save) {
+// (wardrobe.js) the same way. ⚠️ `now()` is the look as it is when a box is
+// left, not as it was when the boxes were drawn: a colour box holds every
+// render while it has the focus (main.js), so the boxes on screen are older
+// than the colour before last, and a second colour saved over what they were
+// drawn with took the first one away.
+export function lookFields(now, save) {
+  const look = now();
   const colour = (role) => {
     const box = h('input', {
       type: 'color', 'aria-label': LOOK_NAMES[role],
-      onchange: (e) => save({ ...look, [role]: e.currentTarget.value }),
+      onchange: (e) => save({ ...now(), [role]: e.currentTarget.value }),
     });
     box.value = look[role] ?? STUDIO_LOOK[role];
     return h('label', { class: 'gallery-colour' }, box, h('span', { text: LOOK_NAMES[role] }));
@@ -282,7 +287,7 @@ function design(g) {
   blurb.value = g.blurb;
   return h('div', { class: 'pad gallery-design' },
     blurb,
-    ...lookFields(g.look, (look) => changeGallery({ look })));
+    ...lookFields(() => S.project?.gallery?.look ?? g.look, (look) => changeGallery({ look })));
 }
 
 // A link made, replaced (`on`) or stopped. The new one arrives with the

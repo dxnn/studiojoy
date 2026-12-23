@@ -72,11 +72,19 @@ is gone unless it is snapshotted and put back.
 - **An open colour picker.** It is the browser's own, over the page, and it
   closes when its `<input type="color">` leaves the document. On an iPad that
   was a second into dragging a slider, since every pick rendered (2026-10-05).
-  So while a colour box has the focus, `render()` does nothing but note that
-  it is owed. The hold ends on a press anywhere else, or when the focus really
-  leaves the box. Only the second pays the owed render at once: a press may be
-  the start of a stroke, and a render then would take the canvas from under
-  it. A window losing the focus leaves the box the active element, and the
+  So while a colour box has the focus, `render()` notes that it is owed and
+  does one thing more: it puts the *look* on the shell that is already there
+  (`showLook`), since a colour box is what picks one and a page that stays as
+  it was reads as a button that did nothing. The hold ends on a press
+  anywhere else, or when the focus really leaves the box. The second pays the
+  owed render at once; the first pays it when the press is let go — a press
+  may be the start of a stroke, and a render then would take the canvas from
+  under it. ⚠️ Until 2026-12-22 a press was trusted to render for itself, and
+  one on nothing at all never did. ⚠️ And since the boxes on screen may be
+  older than the last colour picked, nothing they save may be read from when
+  they were drawn: `lookFields` asks for the look as it is (`now()`), because
+  a second colour saved over the old one took the first away. A window losing
+  the focus leaves the box the active element, and the
   hold stands. ⚠️ So `focusSnapshot` never puts the focus back on a colour box.
   Focus from code opens no picker on an iPad, left the box focused so the
   next tap opened nothing, and would start the hold again. Every colour box
@@ -86,7 +94,8 @@ is gone unless it is snapshotted and put back.
 - **A slider being dragged** (`<input type="range">`, since 2026-11-30): a
   render takes it from under the pointer and the drag stops dead. The same
   hold, from the press on it to the release (or a cancel), and the owed
-  render runs just after the release. Covered by its type, like a colour box.
+  render runs just after the release — as it does after any release, a
+  slider's or not. Covered by its type, like a colour box.
   Never driven in a browser yet.
 - **The open dialog**, which is built once and re-appended as the same node,
   never rebuilt mid-decision — a background render used to wipe what was

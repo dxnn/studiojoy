@@ -10,8 +10,9 @@ import { install, all, withClass, textOf } from './dom-stand-in.js';
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
 
-const { S } = await import('../public/main.js');
-const { renderPerson } = await import('../public/person.js');
+const { S, lookStyle } = await import('../public/main.js');
+const { renderPerson, pageLook } = await import('../public/person.js');
+const { lookFields } = await import('../public/gallery.js');
 const { renderWardrobe } = await import('../public/wardrobe.js');
 
 const gear = (id, extra) => ({
@@ -50,6 +51,78 @@ test('somebody\'s page: their words, joy, chips, published games and gear', () =
   assert.deepEqual(links.map((a) => a.attrs.href), ['https://games.example/frog/'], 'published only, and only theirs');
   assert.equal(links[0].attrs.target, '_blank');
   assert.deepEqual(withClass(tree, 'gear-name').map((n) => n.textContent), ['piece 5', 'piece 6']);
+});
+
+// How bright a colour box's colour is: WCAG's relative luminance.
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const brightness = (hex) => channels(hex)
+  .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+test('⚠️ a page wears its owner\'s colours where the words on it can still be read', () => {
+  // Whatever is picked: the Background is under every word, and the studio's
+  // words are light; the Bright colour is what the headings are written in.
+  const picks = ['#ffffff', '#000000', '#ffff00', '#0000ff', '#ff0000', '#00ff88', '#808080', '#f2effe'];
+  const text = brightness('#f2effe');
+  const muted = brightness('#9a8fd0');
+  for (const deep of picks) {
+    for (const highlight of picks) {
+      const worn = pageLook({ deep, highlight });
+      const ground = brightness(worn.deep);
+      assert.ok(contrast(text, ground) >= 7, `words on ${deep}`);
+      assert.ok(contrast(muted, ground) >= 4.4, `muted words on ${deep}`);
+      assert.ok(contrast(brightness(worn.highlight), ground) >= 4.5, `${highlight} headings on ${deep}`);
+    }
+  }
+
+  // A darker shade of the same colour, not another colour: yellow is still
+  // red and green alike and no blue.
+  const [r, g, b] = channels(pageLook({ deep: '#ffff00' }).deep);
+  assert.ok(r > 0 && r === g && b === 0);
+  // A paler one of the same: blue is still mostly blue.
+  const [pr, pg, pb] = channels(pageLook({ highlight: '#0000ff' }).highlight);
+  assert.ok(pb === 255 && pr === pg && pr < pb);
+
+  // One already there is left alone, and the other two always are: nothing
+  // is written on or in them.
+  const fine = {
+    primary: '#ffff00', accent: '#000000', highlight: '#e6cf5a', deep: '#191033',
+  };
+  assert.deepEqual(pageLook(fine), fine);
+  assert.deepEqual(pageLook({ primary: '#123456' }), { primary: '#123456' });
+  assert.deepEqual(pageLook({}), {});
+  assert.deepEqual(pageLook(undefined), {});
+});
+
+// wardrobe.css dresses a page up only under `.own-look`, and style.test.js
+// holds it to that; this is the other half — when the shell wears it.
+test('the shell says a look is worn only while there is one', () => {
+  S.look = pageLook({});
+  assert.equal(lookStyle(), '', 'nobody picked anything: the studio\'s own page');
+  S.look = pageLook({ deep: '#ffffff', primary: '#00ff88' });
+  assert.equal(lookStyle(), '--look-primary:#00ff88;--look-deep:#303030');
+  S.look = {};
+});
+
+// ⚠️ A colour box holds every render while it has the focus (main.js), so
+// the boxes are not drawn again between one colour and the next. Each used
+// to save over the look they were drawn with, and the second took the first
+// away.
+test('⚠️ a second colour is saved over the look as it is, not as it was when the boxes were drawn', () => {
+  let look = {};
+  const saved = [];
+  const [row] = lookFields(() => look, (next) => { saved.push(next); look = next; });
+  const pick = (label, value) => all(row).find((n) => n.attrs['aria-label'] === label)
+    .handlers.get('change')({ currentTarget: { value } });
+  pick('Background', '#ff7a00');
+  pick('Bright colour', '#00e5ff');
+  pick('Background', '#102030');
+  assert.deepEqual(saved, [
+    { deep: '#ff7a00' },
+    { deep: '#ff7a00', highlight: '#00e5ff' },
+    { deep: '#102030', highlight: '#00e5ff' },
+  ]);
 });
 
 test('your wardrobe is named for your alias and lists your gear made, bought, to buy', () => {
