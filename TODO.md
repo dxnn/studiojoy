@@ -81,6 +81,10 @@ deliberately deferred.
   deploy ends every game being played (spec/ §7)
 - ask *played together?* in Game Design, so a game can be born holding the
   multiplayer library instead of having it added from the Overview
+- let the room's own screen start a round from Enter or a controller, so no
+  game hand-rolls it: two did, on `Input.pressed("start")`, and a results
+  screen's *Back to the room* — which Screens says as "start" too — began
+  the next round in both
 - find why Roll a ball's robot stops for good beside the second coin of its
   first level (x −3.51, z −1.49, one coin held): the same on version 1 and
   version 2 of the 3D library, so it is the template's robot or its maze
