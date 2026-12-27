@@ -143,7 +143,7 @@ the bell's 518 pixels sticking; never on a finger.
 | PATCH | `/api/projects/:slug` | `{name?, scores_on?}` | rename (display name only), and the scoreboard switch; a rename needs the project open, the switch is moderation and works archived |
 | GET | `/api/projects/:slug/scores` | — | every kept score with id and time, best first, plus the switch: `{scores, scores_on}`. Each row is its alias as `name` and the account's name as `real`, for Share's *Show real names* — this origin only |
 | DELETE | `/api/projects/:slug/scores` | — | delete them all; there is no undo — scores are not files. ⚠️ The board's only deletion: one row has no route, deliberately |
-| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with how many players hold it and the joy it gives: `{achievements: [{id, name, how, icon, players, joy}], stash, can_put}` — `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
+| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, holders: [{name, real}]}], stash, can_put}` — `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
 | POST | `/api/projects/:slug/achievements/:id/chips` | `{chips}` | chips from the reader's stash onto one achievement, for good (server/joy.js), and everybody who already holds it paid the difference: 201 `{joy, stash}` — the joy it gives now and what is left; 400 for anything but a whole number from 1; 403 for somebody not one of its editors; 404 for an id the file does not define; 409 when the game is not published or the stash is short |
 | GET | `/api/collection` | — | the *studio collection*: `{art: [{id, file, kind, name, who?, mood?, by, made_here, mine, created_at}]}`. ⚠️ No `licence` on any of them — see §3 |
 | POST | `/api/collection?kind=&name=&who=&mood=` | raw PNG bytes | add a picture, ≤ 2 MB. Refuses anything but a PNG, a background that is not landscape, and ⚠️ a portrait whose width is a whole multiple of its height; a sprite may be any shape, a strip included. Broadcasts `collection.changed` |
@@ -1101,8 +1101,12 @@ the way to a file opened from elsewhere opened for it (`files-tab.js`, since
 2026-10-29); Versions
 is every past version of the game — `git log`, one row a commit, each
 opening its diff — its own mode now, no longer folded into Share; Share is
-one page — the game's address and games-list status, then the achievements
-and the scoreboard, each keeping the rendering it had as a rail tab. `S.chat` is
+one page — the game's address, then the achievements
+and the scoreboard, each keeping the rendering it had as a rail tab. Under
+the address it says one thing, published or not — *Anyone with this link can
+play this game* — and what changes is its originator's button: **Publish**,
+green, or **Unpublish**, red, each opening the dialog that says what it means
+(2026-12-27). `S.chat` is
 untouched by the mode, so the chat behind another mode keeps filling and a
 mention marks the Chat pill rather than being read. The *story editor* is
 the first editor (below); a type may bring several. Old addresses still
@@ -1386,8 +1390,10 @@ a sentence it can act on. Anything else about the entry may change. Like the
 quiz and story it regenerates the whole file and
 is byte-identical on an untouched save; a file that outgrows the shape keeps
 its tab with a reason and the text. Under Files it opens as plain text only
-— one surface writes it. It reads two things no field can: how many players
-hold each achievement (`GET /api/projects/:slug/achievements`), and the
+— one surface writes it. It reads two things no field can: who holds each
+achievement (`GET /api/projects/:slug/achievements`) — how many on its row,
+and once it is open a **Players** list in the order they earned it, in
+aliases with the scoreboard's own *Show real names* beside it — and the
 moments the *reporter* has heard this game say this session (§8) — offered
 where a rule names one, flagged where a rule names one never heard — unless
 somebody holds an achievement waiting on that same moment, which proves the
@@ -1396,6 +1402,23 @@ had reached was flagged. Explicit
 Save with `if-match` and a conflict dialog on 409; unsaved edits park per
 game like the story's. The libraries and seed reach an existing game through
 the *sweep*; `<script>` tags and `Moments.say()` calls stay a helper's job.
+
+As it reads since 2026-12-27: no heading of its own, since Share's section
+says **Achievements** over it; an open row's names are as big as its fields,
+on a touchscreen too; **Joy** is the number alone, `0` plain and anything
+more in gold; and its bar is one link on the left, *Edit the achievements.js
+file directly* (*Show the text* for somebody who may not change the game),
+with *Not saved yet* and **Save** beside it only once something has changed
+— ⚠️ both are in the bar from the start, `hidden`, because a field edit shows
+them without a render. The text editor under Files has the same rule: its
+*Not saved yet*, **Save** and **Save and close** are one bar (`save-bar`),
+hidden until the text is typed in and absent where saving is off; ✕ closes a
+file that has not changed. And the text behind an editor closes **back to
+that editor** — Share for the achievements, Write, Scenes, Track, World or
+Level for a type's file — from ✕ and from Save and close alike, when that is
+where it was opened from (`S.open.back`, `closeBack` in `files.js`); the note
+over the text promises it only then, and names the editor by its pill.
+Opened from the list under Files, it closes to the list.
 
 The **visual novel** is the second, and the one that says what a template is
 for. Its heart is `config/story.js`: `CAST` (who speaks, and their moods) and

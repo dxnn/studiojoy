@@ -112,6 +112,16 @@ test('each player holds their own, and the studio counts them', async (t) => {
     ['first-run', 2], ['halfway', 0], ['secret', 1],
   ]);
   assert.equal(counts.body.achievements[0].name, 'First run');
+  // Who, for the open row under Share: the alias every board shows and the
+  // account's name for the studio's own switch, in the order they earned it.
+  const alias = (email) => app.db.prepare('SELECT alias FROM users WHERE email = ?').get(email).alias;
+  assert.deepEqual(counts.body.achievements.map((a) => a.holders), [
+    [{ name: alias('pat@example.com'), real: 'Pat' }, { name: alias('sam@example.com'), real: 'Sam' }],
+    [],
+    [{ name: alias('pat@example.com'), real: 'Pat' }],
+  ]);
+  // ⚠️ The games origin's own list says nobody's name: got, and nothing more.
+  assert.ok(pat.body.achievements.every((a) => !('holders' in a)));
 
   const out = await app.newClient().json('GET', '/api/projects/tank/achievements');
   assert.equal(out.status, 401, 'the studio side takes a studio sign-in');

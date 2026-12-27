@@ -31,6 +31,18 @@
 .ach-when { flex-wrap: wrap; }
 .ach-when .cfg-text { flex: 0 1 9rem; }
 .ach-when select { max-width: 12rem; }
+/* A field's name is as big as what is in the field (Dann, 2026-12-27): the
+   config form's 12.5px read as smaller than the value beside it. On a
+   touchscreen too, where base.css raises every field to 16px. */
+.cfg .ach-open .cfg-name { font-size: inherit; white-space: nowrap; }
+.ach-open .ach-joy { font-size: inherit; }
+@media (pointer: coarse) {
+  .cfg .ach-open .cfg-name { font-size: 16px; }
+}
+/* Who holds it: a list that wraps, each name whole. */
+.ach-open .ach-players-row { align-items: baseline; }
+.ach-players { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
+.ach-players li { white-space: nowrap; }
 /* The bin and the word, side by side: a picture alone is a button you press
    to find out about. */
 .ach-delete { display: inline-flex; align-items: center; gap: 5px; }

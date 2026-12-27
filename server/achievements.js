@@ -110,18 +110,29 @@ export async function unlockAchievement(db, project, dir, userId, body, now = ne
   });
 }
 
-// The studio side: each definition with how many players hold it and the joy
-// it gives, in file order — the editor's structural read. Rows whose id the
-// file no longer defines are not counted anywhere until the id comes back.
+// The studio side: each definition with who holds it, how many that is and
+// the joy it gives, in file order — the editor's structural read. Rows whose
+// id the file no longer defines are not counted anywhere until the id comes
+// back. ⚠️ `holders` is for this origin alone: `name` is the alias every
+// board shows and `real` the account's name, for the studio's own toggle, as
+// the scoreboard's rows are (routes/projects.js) — in the order they earned
+// it, a removed account included, as it is on the studio's board.
 export async function achievementCounts(db, project, dir) {
   const defined = await definedAchievements(dir);
-  const rows = db
+  const holders = new Map();
+  for (const r of db
     .prepare(
-      `SELECT achievement, COUNT(*) AS players FROM achievements
-        WHERE project_id = ? GROUP BY achievement`,
+      `SELECT a.achievement, u.alias AS name, u.display_name AS real
+         FROM achievements a JOIN users u ON u.id = a.user_id
+        WHERE a.project_id = ? ORDER BY a.created_at, a.user_id`,
     )
-    .all(project.id);
-  const counts = new Map(rows.map((r) => [r.achievement, Number(r.players)]));
+    .all(project.id)) {
+    if (!holders.has(r.achievement)) holders.set(r.achievement, []);
+    holders.get(r.achievement).push({ name: r.name, real: r.real });
+  }
   const joy = joyOn(db, project.id);
-  return defined.map((a) => ({ ...a, players: counts.get(a.id) ?? 0, joy: joy.get(a.id) ?? 0 }));
+  return defined.map((a) => {
+    const who = holders.get(a.id) ?? [];
+    return { ...a, players: who.length, joy: joy.get(a.id) ?? 0, holders: who };
+  });
 }

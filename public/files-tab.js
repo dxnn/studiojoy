@@ -18,7 +18,7 @@ import {
   S, render, frozen, sizeText, more, EDITOR_AREA, showMode, encodePath,
 } from './main.js';
 import {
-  chooseFile, closeOpenFile, saveOpenFile, RESERVED_IMAGES, DRESSING,
+  chooseFile, closeOpenFile, closeBack, saveOpenFile, RESERVED_IMAGES, DRESSING,
 } from './files.js';
 import { loadHistory } from './history.js';
 import { renderDrawing } from './drawing.js';
@@ -321,8 +321,9 @@ export function renderOpenFile() {
         class: 'icon tiny', text: '✕', title: 'Close this file',
         // Wrapped, not passed: closeOpenFile's first argument is the file to
         // open next, and handing it the click event asked for a file named
-        // "[object PointerEvent]" instead of closing anything.
-        onclick: () => closeOpenFile(),
+        // "[object PointerEvent]" instead of closing anything. Back to the
+        // editor it was opened from, when it is that editor's own text.
+        onclick: () => closeBack(),
       }));
 
     // A config file opens as fields rather than code, unless it holds something
@@ -337,8 +338,11 @@ export function renderOpenFile() {
     // story editor — its editor is Write, with a model of its own — and the
     // achievements, whose editor is under Share. A form there would be a
     // second thing writing the same file.
-    const inEditor = editorsFor(S.project?.type).some((e) => e.isPath?.(S.open.path))
-      || isAchievementsPath(S.open.path);
+    // What that editor is called where it is: the words on its pill.
+    const behind = isAchievementsPath(S.open.path)
+      ? 'the achievements under Share'
+      : editorsFor(S.project?.type).find((e) => e.isPath?.(S.open.path))?.label;
+    const inEditor = Boolean(behind);
     const parsed = isConfigPath(S.open.path) && S.open.content !== null && !inEditor
       ? parseConfigFile(S.open.content)
       : null;
@@ -375,13 +379,13 @@ export function renderOpenFile() {
       const area = h('textarea', {
         id: EDITOR_AREA,
         spellcheck: 'false',
+        // ⚠️ No render: it would take the text from under the fingers. The
+        // bar is there from the start, hidden, and this is what shows it.
         oninput: (e) => {
           S.open.content = e.currentTarget.value;
           S.open.dirty = true;
-          for (const id of ['save-btn', 'save-close-btn']) {
-            const btn = document.getElementById(id);
-            if (btn) btn.disabled = false;
-          }
+          const bar = document.getElementById('save-bar');
+          if (bar) bar.hidden = false;
         },
       });
       area.value = S.open.content;
@@ -393,36 +397,34 @@ export function renderOpenFile() {
         parsed && !parsed.ok
           ? h('div', { class: 'pad hint muted' }, `Showing the text because ${parsed.reason}.`)
           : null,
+        // Only promised where it is true: opened from the list under Files,
+        // closing it is the way back to the list (files.js, closeBack).
         inEditor
           ? h('div', {
             class: 'pad hint muted',
-            text: isAchievementsPath(S.open.path)
-              ? 'This is the text behind the achievements under Share. Close it here to go back to editing there.'
-              : 'This is the text behind Write. Close it here to go back to editing there.',
+            text: `This is the text behind ${behind}.${S.open.back ? ' Close it here to go back to editing there.' : ''}`,
           })
           : null,
         /\.svg$/i.test(S.open.path) ? svgPreview(area) : null,
         codeBox(area, S.open.path),
-        h('div', { class: 'editor-bar row' },
-          h('span', { class: 'hint muted', text: S.open.dirty ? 'Not saved yet' : 'Saved' }),
-          h('div', { class: 'spacer' }),
-          parsed?.ok
-            ? h('button', {
-              class: 'link', text: 'Show the fields',
-              onclick: () => { S.open.asText = false; render(); },
-            })
-            : null,
+        // Nothing under the text until there is something to save: "Saved"
+        // over two buttons that could not be pressed was three things sitting
+        // there (Dann, 2026-12-27). ✕ closes a file that has not changed.
+        // Left out whole where saving is off, apart from the way to the fields.
+        parsed?.ok ? h('div', { class: 'editor-bar row' },
           h('button', {
-            class: 'filled', id: 'save-btn', text: 'Save',
-            disabled: !S.open.dirty || frozen(),
-            onclick: () => saveOpenFile(),
-          }),
+            class: 'link', text: 'Show the fields',
+            onclick: () => { S.open.asText = false; render(); },
+          })) : null,
+        frozen() ? null : h('div', { class: 'editor-bar row', id: 'save-bar', hidden: !S.open.dirty },
+          h('span', { class: 'hint muted', text: 'Not saved yet' }),
+          h('div', { class: 'spacer' }),
+          h('button', { class: 'filled', text: 'Save', onclick: () => saveOpenFile() }),
           // Closes only once the save really landed: a conflict or a failure
           // keeps the file open with the words still in it.
           h('button', {
-            class: 'filled ok', id: 'save-close-btn', text: 'Save and close',
-            disabled: !S.open.dirty || frozen(),
-            onclick: async () => { if (await saveOpenFile()) closeOpenFile(); },
+            class: 'filled ok', text: 'Save and close',
+            onclick: async () => { if (await saveOpenFile()) await closeBack(); },
           })));
     }
   }

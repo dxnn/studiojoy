@@ -7,10 +7,11 @@
 // under the fingers); opening a row, adding and removing render, because the
 // shape changed.
 //
-// Two things the form knows that no field can: how many players hold each
-// one, from the studio (GET /api/projects/:slug/achievements), filled in place
-// when the answer comes; and which moments the game has been heard to say
-// this session (momentsFor in main.js), offered where a rule names one.
+// Two things the form knows that no field can: who holds each one, from the
+// studio (GET /api/projects/:slug/achievements) — how many on its row, each
+// of them by name once it is open — filled in place when the answer comes;
+// and which moments the game has been heard to say this session (momentsFor
+// in main.js), offered where a rule names one.
 //
 // Its state is S.achievements: {text, etag, model, dirty, saving, stale} while
 // the file reads as achievements, {grown: reason} when it does not (missing:
@@ -45,10 +46,13 @@ export const makeAchievementsButton = () => (S.project?.type === 'design' ? null
 let opened = { slug: null, index: null };
 // Holders and joy per id, per game, and the reader's own stash of chips and
 // whether they may put them here — fetched once a tab open, painted in place.
-const counts = new Map(); // slug -> { players, joy: Map(id -> n), stash, canPut, at }
+const counts = new Map(); // slug -> { players, holders, joy: Map(id -> n), stash, canPut, at }
 const COUNTS_FRESH_MS = 30 * 1000;
 let countNodes = new Map(); // id -> the span showing the count
 let joyNodes = new Map(); // id -> the gold span showing the joy it gives
+// The open row's own two, painted with the rest: what it gives as a bare
+// number, and the list of who holds it.
+let openNodes = null; // { id, joy, holders }
 // Unsaved edits, parked per game on the way out and put back on return while
 // the file is still the one they were made on — the story editor's bargain.
 const parked = new Map(); // slug -> { model, etag }
@@ -172,12 +176,15 @@ export async function discardAchievements() {
 
 /* The form ------------------------------------------------------------------- */
 
+// ⚠️ Without a render, which would take the field from under the fingers: so
+// Save and the words beside it are in the bar from the start, hidden, and
+// this is what shows them.
 function commit(st) {
   st.dirty = true;
-  const save = document.getElementById('ach-save');
-  if (save) save.disabled = false;
-  const status = document.getElementById('ach-status');
-  if (status) status.textContent = 'Not saved yet';
+  for (const id of ['ach-save', 'ach-status']) {
+    const node = document.getElementById(id);
+    if (node) node.hidden = false;
+  }
 }
 
 // Into the model as it is typed, and found again by its id: a write to
@@ -198,6 +205,10 @@ function paintCounts(slug) {
   if (!have) return;
   for (const [id, node] of countNodes) node.textContent = countText(have.players.get(id) ?? 0);
   for (const [id, node] of joyNodes) paintJoy(node, have.joy.get(id));
+  if (openNodes) {
+    paintGives(openNodes.joy, have.joy.get(openNodes.id));
+    paintHolders(openNodes.holders, have.holders.get(openNodes.id));
+  }
 }
 
 // Gold only while there is a number in it: an achievement with no chips on
@@ -205,6 +216,21 @@ function paintCounts(slug) {
 function paintJoy(node, n) {
   node.textContent = joyText(n);
   node.className = n ? 'ach-joy' : '';
+}
+
+// In the open row the number alone, beside the word Joy — a 0 too, plain.
+function paintGives(node, n = 0) {
+  node.textContent = String(n);
+  node.className = n ? 'ach-joy' : '';
+}
+
+// Who holds it, in the order they earned it: each their alias, as everywhere,
+// or the person behind it when the studio has asked — the scoreboard's own
+// switch (scoreboard.js), further down the same page.
+function paintHolders(node, list) {
+  node.replaceChildren(...(list?.length
+    ? list.map((p) => h('li', { text: S.realNames && p.real ? p.real : p.name }))
+    : [h('li', { class: 'muted', text: list ? 'nobody yet' : '' })]));
 }
 
 // The rail's default summary reads the same counts, snapshotted at game-open
@@ -215,7 +241,7 @@ export async function loadCounts(slug) {
   const have = counts.get(slug);
   if (have && Date.now() - have.at < COUNTS_FRESH_MS) return;
   counts.set(slug, {
-    players: have?.players ?? new Map(), joy: have?.joy ?? new Map(),
+    players: have?.players ?? new Map(), holders: have?.holders ?? new Map(), joy: have?.joy ?? new Map(),
     stash: have?.stash ?? null, canPut: have?.canPut ?? false, at: Date.now(),
   });
   const res = await api('GET', `/api/projects/${slug}/achievements`);
@@ -223,6 +249,7 @@ export async function loadCounts(slug) {
   const could = have?.canPut;
   counts.set(slug, {
     players: new Map(res.body.achievements.map((a) => [a.id, a.players])),
+    holders: new Map(res.body.achievements.map((a) => [a.id, a.holders ?? []])),
     joy: new Map(res.body.achievements.map((a) => [a.id, a.joy ?? 0])),
     stash: res.body.stash ?? null,
     canPut: res.body.can_put === true,
@@ -283,6 +310,7 @@ function renderAchievementsForm(st) {
   if (opened.slug !== slug) opened = { slug, index: null };
   countNodes = new Map();
   joyNodes = new Map();
+  openNodes = null;
   loadCounts(slug);
 
   const ruleText = (a) => {
@@ -384,11 +412,27 @@ function renderAchievementsForm(st) {
           ? `${gives} joy is the most an achievement gives.`
           : `${have.stash} in your stash — not enough for ${higher[0]} joy yet. Ten more chips come every Monday.`)];
     }
+    // The number alone (Dann, 2026-12-27): what it means is in the words
+    // under it, for whoever can change it.
+    const value = h('span');
+    paintGives(value, gives);
+    // Who holds it, once it has an id to be held by.
+    const holders = h('ul', { class: 'ach-players' });
+    paintHolders(holders, have?.holders.get(a.id));
+    openNodes = a.id ? { id: a.id, joy: value, holders } : null;
     return [
       h('div', { class: 'row ach-joy-row' },
         h('span', { class: 'cfg-name mono', text: 'Joy' }),
-        h('span', { class: 'hint', text: gives ? `Gives ${gives} joy to everybody who earns it.` : 'Gives no joy yet.' })),
+        value),
       more.length ? h('div', { class: 'row wrap ach-chips-row' }, ...more) : null,
+      a.id ? h('div', { class: 'row ach-players-row' },
+        h('span', { class: 'cfg-name mono', text: 'Players' }),
+        holders,
+        // A link: it changes how the list reads, as the scoreboard's does.
+        have?.holders.get(a.id)?.length ? h('button', {
+          class: 'link', text: S.realNames ? 'Show aliases' : 'Show real names',
+          onclick: () => { S.realNames = !S.realNames; render(); },
+        }) : null) : null,
     ];
   };
 
@@ -474,12 +518,7 @@ function renderAchievementsForm(st) {
     h('div', { class: 'scroll cfg', 'data-scroll': 'cfg' },
       h('datalist', { id: 'ach-moments' },
         ...[...heard.keys()].map((name) => h('option', { value: name }))),
-      h('div', { class: 'cfg-group-head' },
-        h('span', { class: 'cfg-name mono', text: 'Achievements' }),
-        h('span', {
-          class: 'hint muted',
-          text: `what a player can earn, kept forever · ${plural(entries.length, 'achievement')}`,
-        })),
+      // No heading of its own: Share's section says Achievements over it.
       ...entries.map(card),
       h('div', { class: 'row wrap' },
         h('button', {
@@ -493,22 +532,30 @@ function renderAchievementsForm(st) {
         }),
         entries.length || frozen() ? null : makeAchievementsButton()),
       ...checks.map((say) => h('p', { class: 'hint warn', text: `⚠ ${say}` }))),
+    // The way to the file itself, on the left, and nothing else until
+    // something here has changed: a Save that cannot be pressed and a "Saved"
+    // nobody asked for were two things to wonder about (Dann, 2026-12-27).
+    // Save and its words are in the bar all the same, hidden, because
+    // `commit` shows them without a render.
     h('div', { class: 'editor-bar row' },
-      h('span', { class: 'hint muted', id: 'ach-status', text: st.dirty ? 'Not saved yet' : 'Saved' }),
-      st.stale ? h('span', { class: 'hint warn', text: 'changed underneath — Save will ask' }) : null,
-      h('div', { class: 'spacer' }),
       // Saves first: the text opening on the Files tab is the file on disk,
       // and what was typed here must not be a second, unsaved version of it.
       h('button', {
-        class: 'link', text: 'Show the text',
+        class: 'link',
+        // Somebody who may not change the game can still read it.
+        text: frozen() ? 'Show the text' : 'Edit the achievements.js file directly',
         onclick: async () => {
           if (st.dirty && !(await saveAchievements())) return;
           await chooseFile(ACHIEVEMENTS_FILE);
         },
       }),
-      h('button', {
-        class: 'filled', id: 'ach-save', text: 'Save',
-        disabled: !st.dirty || frozen(),
+      h('div', { class: 'spacer' }),
+      st.stale ? h('span', { class: 'hint warn', text: 'changed underneath — Save will ask' }) : null,
+      h('span', {
+        class: 'hint muted', id: 'ach-status', text: 'Not saved yet', hidden: !st.dirty,
+      }),
+      frozen() ? null : h('button', {
+        class: 'filled', id: 'ach-save', text: 'Save', hidden: !st.dirty,
         onclick: () => saveAchievements(),
       })),
   ];

@@ -1385,14 +1385,12 @@ function renderShareMode() {
       h('a', {
         class: 'play-link mono', href: p.play_url, target: '_blank', rel: 'noopener', text: p.play_url,
       }),
-      h('p', {
-        class: 'hint muted',
-        text: p.published
-          ? 'It is on the games page, where everybody sees it. Anyone with the link can play it.'
-          : 'Anyone with the link can play it. It is not on the games page.',
-      }),
+      // The same words published or not (Dann, 2026-12-27): what changes is
+      // the button, green to put the game on the games page and red to take
+      // it off, and the dialog behind it says what that means.
+      h('p', { class: 'hint muted', text: 'Anyone with this link can play this game' }),
       p.mine && !p.archived ? h('button', {
-        class: 'quiet tiny',
+        class: p.published ? 'danger tiny' : 'filled ok tiny',
         text: p.published ? 'Unpublish' : 'Publish',
         onclick: () => { S.dialog = { kind: 'publish' }; render(); },
       }) : null),

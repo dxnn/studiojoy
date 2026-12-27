@@ -4,9 +4,11 @@
 // studio's collection. One lifecycle, whichever kind of file it is.
 
 import {
-  S, api, say, send, render, showMode, frozen, loadProjects, encodePath,
+  S, api, say, send, render, showMode, openMode, frozen, loadProjects, encodePath,
   problem, hasTree,
 } from './main.js';
+import { isAchievementsPath } from './achievements-editor.js';
+import { editorsFor } from './game-types.js';
 import {
   isDrawable, startDrawing, flushPalette, saveDrawing,
 } from './drawing.js';
@@ -168,6 +170,11 @@ export async function openFile(path) {
     content,
     etag: res.headers.get('etag'),
     dirty: false,
+    // Opened as the text behind an editor, from that editor — Share's
+    // achievements, a type's Write or Track: where closing it goes back to
+    // (closeBack). Opened from the list, closing it is the way to the list.
+    back: (S.mode === 'share' && isAchievementsPath(path))
+      || editorsFor(S.project?.type).some((e) => e.id === S.mode && e.isPath?.(path)) ? S.mode : null,
   };
   S.draw = null;
   S.drawRefused = null;
@@ -245,6 +252,15 @@ export function closeOpenFile(then = null) {
   if (then) return then();
   render();
   return undefined;
+}
+
+// The ✕ and Save and close over a file's text. The text behind an editor says
+// closing it goes back to editing there (files-tab.js), and closing it left
+// you under Files with the list: now it goes back, through the same question
+// the ✕ asks. ⚠️ Returned: where it goes opens something (see syncUrl).
+export function closeBack() {
+  const back = S.open?.back;
+  return closeOpenFile(back ? () => openMode(back) : null);
 }
 
 // What the close question does once it is answered: open the next file, or

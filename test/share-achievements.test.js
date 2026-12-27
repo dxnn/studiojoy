@@ -1,0 +1,275 @@
+// Share's achievements (public/achievements-form.js, spec/ §6) as they were
+// asked for on 2026-12-27: one heading; nothing about saving until something
+// has changed; the way to the file itself, on the left; an open achievement
+// saying its joy as a number and who holds it; and the file's text, closed,
+// going back to Share as the note over it says.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  install, all, withClass, hasClass, textOf, press,
+} from './dom-stand-in.js';
+
+// ⚠️ Before main.js, which reads `document` on the way in.
+install();
+// The bin beside Delete is an SVG, which the stand-in has no namespace for.
+document.createElementNS = (ns, tag) => document.createElement(tag);
+
+const { S, renderModeBody } = await import('../public/main.js');
+const { achievementsModel } = await import('../public/achievements-editor.js');
+const { openFile } = await import('../public/files.js');
+const { renderFilesTab } = await import('../public/files-tab.js');
+
+const FILE = 'config/achievements.js';
+const TEXT = `
+const ACHIEVEMENTS = [
+  { id: "first-run", name: "First run", how: "Finish a run", icon: "🚀", when: { moment: "run-over" } },
+  { id: "halfway", name: "Halfway there", how: "Reach level 5", when: { moment: "level", atLeast: 5 } },
+];
+`;
+const JSON_TYPE = { 'content-type': 'application/json' };
+const settled = () => new Promise((done) => { setImmediate(done); });
+const byId = (tree, id) => all(tree).find((n) => n.attrs?.id === id);
+// Everything a tree says, whether it is one node or the Files tab's several.
+const words = (tree) => [tree].flat(Infinity).map(textOf).join('');
+const button = (tree, text) => all(tree).find((n) => n.tag === 'button' && textOf(n) === text);
+
+// What the studio holds about the game's achievements, and what was asked.
+let held = [];
+const asked = [];
+globalThis.fetch = async (url, opts = {}) => {
+  const method = opts.method ?? 'GET';
+  asked.push(`${method} ${url}`);
+  if (String(url).endsWith('/achievements')) {
+    return new Response(JSON.stringify({ achievements: held, stash: 0, can_put: false }), { headers: JSON_TYPE });
+  }
+  if (String(url).endsWith(`/files/${FILE}`) && method === 'GET') {
+    return new Response(TEXT, { headers: { etag: '"1"' } });
+  }
+  if (String(url).endsWith(`/files/${FILE}`)) {
+    return new Response('{"etag":"\\"2\\""}', { headers: JSON_TYPE });
+  }
+  if (String(url).endsWith('/scores')) return new Response('{"scores":[],"scores_on":true}', { headers: JSON_TYPE });
+  if (String(url).endsWith('/files')) {
+    return new Response(JSON.stringify({ files: [{ path: FILE, text: true }] }), { headers: JSON_TYPE });
+  }
+  return new Response('{}', { headers: JSON_TYPE });
+};
+
+// A game on Share, each test its own, since what the studio said about a
+// game's holders is kept for half a minute.
+let games = 0;
+function share(extra = {}) {
+  games += 1;
+  const slug = `tank-${games}`;
+  const read = achievementsModel(TEXT);
+  assert.equal(read.ok, true, read.reason);
+  Object.assign(S, {
+    slug, mode: 'share', open: null, draw: null, sound: null, dialog: null, menu: null, banner: null,
+    realNames: false, chats: [], chat: null, scores: [],
+    files: [{ path: FILE, text: true }],
+    project: {
+      slug, name: 'Tank', kind: 'game', type: null, can_edit: true, archived: false, agents: [], messages: [],
+      mine: true, published: false, scores_on: true, play_url: 'http://games.test/tank/', ...extra,
+    },
+    achievements: {
+      text: TEXT, etag: '"1"', model: { entries: read.entries }, dirty: false,
+    },
+  });
+  return renderModeBody();
+}
+
+test('the link says one thing, published or not; Publish is green and Unpublish red', () => {
+  held = [];
+  const card = (extra) => withClass(share(extra), 'link-card')[0];
+  for (const published of [false, true]) {
+    const tree = card({ published });
+    assert.equal(textOf(withClass(tree, 'hint')[0]), 'Anyone with this link can play this game');
+    const press1 = all(tree).find((n) => n.tag === 'button');
+    assert.equal(textOf(press1), published ? 'Unpublish' : 'Publish');
+    assert.equal(hasClass(press1, 'ok') && hasClass(press1, 'filled'), !published, 'green to publish');
+    assert.equal(hasClass(press1, 'danger'), published, 'red to take it off');
+  }
+  // Somebody else's game: the words, and no button to wonder about.
+  assert.equal(all(card({ mine: false })).filter((n) => n.tag === 'button').length, 0);
+});
+
+test('Share says Achievements once, and nothing about saving until something changed', () => {
+  held = [];
+  const tree = share();
+  assert.deepEqual(
+    withClass(tree, 'section-label').map(textOf), ['The link', 'Achievements', 'Scoreboard'],
+  );
+  assert.equal(all(tree).filter((n) => textOf(n) === 'Achievements').length, 1, 'said once');
+  assert.doesNotMatch(textOf(tree), /kept forever|2 achievements/);
+
+  // The way to the file, first in the bar; Save and its words are there for
+  // `commit` to show, and not shown.
+  const bar = withClass(tree, 'editor-bar')[0];
+  assert.equal(textOf(bar.children[0]), 'Edit the achievements.js file directly');
+  assert.ok(hasClass(bar.children[0], 'link'));
+  assert.equal(byId(tree, 'ach-save').attrs.hidden, '');
+  assert.equal(byId(tree, 'ach-status').attrs.hidden, '');
+  assert.doesNotMatch(textOf(tree), /Saved/);
+  assert.ok(!all(tree).some((n) => n.disabled && n.tag === 'button' && textOf(n) === 'Save'), 'nothing greyed');
+});
+
+test('typing in an achievement shows Save, without a render', () => {
+  held = [];
+  let tree = share();
+  press(withClass(tree, 'ach-row')[0]);
+  tree = renderModeBody();
+  const real = document.getElementById;
+  document.getElementById = (id) => byId(tree, id) ?? null;
+  try {
+    byId(tree, 'ach-name-0').handlers.get('input')({ currentTarget: { value: 'First run!' } });
+  } finally {
+    document.getElementById = real;
+  }
+  assert.equal(S.achievements.dirty, true);
+  assert.equal(byId(tree, 'ach-save').hidden, false);
+  assert.equal(byId(tree, 'ach-status').hidden, false);
+  assert.equal(textOf(byId(tree, 'ach-status')), 'Not saved yet');
+  // …and a render after it keeps them there.
+  tree = renderModeBody();
+  assert.equal(byId(tree, 'ach-save').attrs.hidden, undefined);
+});
+
+test('somebody who may not change the game reads the text, and has no Save', () => {
+  held = [];
+  const tree = share({ can_edit: false, mine: false });
+  assert.equal(textOf(withClass(tree, 'editor-bar')[0].children[0]), 'Show the text');
+  assert.equal(byId(tree, 'ach-save'), undefined);
+});
+
+test('an open achievement says its joy as a number, and who holds it', async () => {
+  held = [
+    {
+      id: 'first-run', players: 2, joy: 5, holders: [{ name: 'Zap', real: 'Robin' }, { name: 'Nova', real: 'Sam' }],
+    },
+    { id: 'halfway', players: 0, joy: 0, holders: [] },
+  ];
+  share();
+  await settled();
+  const row = (i) => {
+    const before = renderModeBody();
+    if (!withClass(before, 'ach-open').length || !textOf(withClass(before, 'ach-card')[i]).includes('Name')) {
+      press(withClass(before, 'ach-row')[i]);
+    }
+    return withClass(renderModeBody(), 'ach-open')[0];
+  };
+
+  let open = row(0);
+  const joy = withClass(open, 'ach-joy-row')[0];
+  assert.deepEqual(joy.children.map(textOf), ['Joy', '5']);
+  assert.ok(hasClass(joy.children[1], 'ach-joy'), 'a number worth looking at');
+  const players = () => withClass(renderModeBody(), 'ach-players-row')[0];
+  assert.equal(textOf(players().children[0]), 'Players');
+  assert.deepEqual(withClass(players(), 'ach-players')[0].children.map(textOf), ['Zap', 'Nova'], 'aliases, in the order earned');
+
+  // The scoreboard's own switch, here too.
+  press(button(players(), 'Show real names'));
+  assert.deepEqual(withClass(players(), 'ach-players')[0].children.map(textOf), ['Robin', 'Sam']);
+  assert.ok(button(players(), 'Show aliases'));
+  S.realNames = false;
+
+  // One nobody holds, giving nothing: a plain 0, and no switch over no names.
+  open = row(1);
+  const none = withClass(open, 'ach-joy-row')[0];
+  assert.deepEqual(none.children.map(textOf), ['Joy', '0']);
+  assert.ok(!hasClass(none.children[1], 'ach-joy'), 'gold is a number above nothing');
+  assert.doesNotMatch(textOf(open), /Gives no joy yet/);
+  assert.deepEqual(withClass(open, 'ach-players')[0].children.map(textOf), ['nobody yet']);
+  assert.equal(button(open, 'Show real names'), undefined);
+});
+
+// ⚠️ A name is as big as its value: the config form's 12.5px was smaller than
+// the field beside it, and a touchscreen raises every field to 16px.
+test('a field’s name in an open achievement is no smaller than what is in it', () => {
+  const css = fs.readFileSync(
+    path.resolve(import.meta.dirname, '..', 'public', 'css', 'achievements-editor.css'), 'utf8',
+  );
+  // Whole, too: at that size "Happens when" broke mid-word on a phone.
+  assert.match(css, /\.cfg \.ach-open \.cfg-name \{ font-size: inherit; white-space: nowrap; \}/);
+  assert.match(css, /@media \(pointer: coarse\) \{\s*\.cfg \.ach-open \.cfg-name \{ font-size: 16px; \}/);
+});
+
+/* The file itself ------------------------------------------------------------ */
+
+test('⚠️ the achievements’ text, closed, goes back to Share — ✕ and Save and close alike', async () => {
+  held = [];
+  share();
+  await press(button(renderModeBody(), 'Edit the achievements.js file directly'));
+  assert.equal(S.mode, 'code');
+  assert.equal(S.open.path, FILE);
+  let tree = renderFilesTab();
+  assert.match(words(tree), /This is the text behind the achievements under Share\. Close it here to go back to editing there\./);
+  // Nothing changed: nothing about saving on screen.
+  assert.equal(byId(tree, 'save-bar').attrs.hidden, '');
+  assert.doesNotMatch(words(tree).replace(textOf(byId(tree, 'save-bar')), ''), /Saved|Save/);
+
+  await press(withClass(tree, 'icon').find((b) => textOf(b) === '✕'));
+  assert.equal(S.open, null);
+  assert.equal(S.mode, 'share', '✕ goes back');
+
+  // Changed: Save and close goes back the same way, once the save has landed.
+  await press(button(renderModeBody(), 'Edit the achievements.js file directly'));
+  S.open.content = `${TEXT}\n`;
+  S.open.dirty = true;
+  tree = renderFilesTab();
+  assert.equal(byId(tree, 'save-bar').attrs.hidden, undefined);
+  asked.length = 0;
+  await press(button(tree, 'Save and close'));
+  assert.ok(asked.includes(`PUT /api/projects/${S.slug}/files/${FILE}`));
+  assert.equal(S.open, null);
+  assert.equal(S.mode, 'share', 'Save and close goes back');
+});
+
+test('opened from the list under Files, it closes to the list and promises nothing else', async () => {
+  held = [];
+  share();
+  S.mode = 'code';
+  await openFile(FILE);
+  assert.equal(S.open.back, null);
+  const tree = renderFilesTab();
+  assert.match(words(tree), /This is the text behind the achievements under Share\./);
+  assert.doesNotMatch(words(tree), /go back to editing there/);
+  await press(withClass(tree, 'icon').find((b) => textOf(b) === '✕'));
+  assert.equal(S.open, null);
+  assert.equal(S.mode, 'code');
+});
+
+test('a file with nothing behind it has no bar until it is typed in, and none at all for a reader', async () => {
+  held = [];
+  share();
+  S.mode = 'code';
+  // Plain text, which nothing colours: the stand-in keeps one listener a
+  // name, and the colouring's own `input` would stand in front of this one.
+  S.files.push({ path: 'notes.txt', text: true });
+  S.open = {
+    path: 'notes.txt', content: 'a note\n', etag: '"1"', dirty: false, back: null,
+  };
+  let tree = renderFilesTab();
+  assert.equal(byId(tree, 'save-bar').attrs.hidden, '');
+  assert.doesNotMatch(words(tree).replace(textOf(byId(tree, 'save-bar')), ''), /Saved|Save/);
+  // Typed in: the bar shows itself, with no render to take the text away.
+  const real = document.getElementById;
+  document.getElementById = (id) => byId(tree, id) ?? null;
+  try {
+    all(tree).find((n) => n.tag === 'textarea').handlers.get('input')({ currentTarget: { value: 'a longer note\n' } });
+  } finally {
+    document.getElementById = real;
+  }
+  assert.equal(S.open.dirty, true);
+  assert.equal(byId(tree, 'save-bar').hidden, false);
+  tree = renderFilesTab();
+  assert.equal(byId(tree, 'save-bar').attrs.hidden, undefined);
+  assert.deepEqual(
+    all(byId(tree, 'save-bar')).filter((n) => n.tag === 'button').map(textOf), ['Save', 'Save and close'],
+  );
+  S.project.can_edit = false;
+  assert.equal(byId(renderFilesTab(), 'save-bar'), undefined);
+  S.open = null;
+});
