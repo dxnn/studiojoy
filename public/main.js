@@ -14,19 +14,20 @@
 
 import { h } from './dom.js';
 import { isFileDrag } from './upload.js';
-import { QUIZ_FILE } from './quiz-editor.js';
 import {
   loadAchievements, parkAchievements, renderAchievementsTab,
 } from './achievements-form.js';
 import { renderControlsEditor } from './controls-form.js';
-import { editorsFor, modesFor, allEditors } from './game-types.js';
+import {
+  editorsFor, modesFor, allEditors, firstEditor,
+} from './game-types.js';
 import { renderVersionsTab } from './versions.js';
 import { renderChat, renderPhoneHeader } from './chat.js';
 import { renderSidebar, wordmark } from './sidebar.js';
 import { dialogFor } from './dialogs.js';
 import {
   setReservedImages, loadReservedImages, chooseFile, closeOpenFile, openFile,
-  openControls, syncIcons,
+  openControls, openQuiz, syncIcons,
 } from './files.js';
 import {
   loadPalette, flushPalette, lookFileWith, LOOK_FILE, LOOK_ROLES,
@@ -678,7 +679,7 @@ export async function openMode(id) {
     if (S.mode === 'share' && hasTree()) await loadShare();
     if (S.mode === 'versions' && historyNeedsLoad(null)) await loadHistory(null);
     // Questions is the quiz file: arriving opens it.
-    if (S.mode === 'quiz' && S.open?.path !== QUIZ_FILE) await chooseFile(QUIZ_FILE);
+    if (S.mode === 'quiz') await openQuiz();
     if (S.mode === 'controls') await openControls();
   });
   render();
@@ -841,7 +842,7 @@ async function applyView({
     else if (!path && S.open) closeOpenFile();
   } else if (want === 'quiz') {
     // The mode is the file.
-    if (S.open?.path !== QUIZ_FILE) await chooseFile(QUIZ_FILE);
+    await openQuiz();
   } else if (want === 'controls') {
     await openControls();
   }
@@ -1030,8 +1031,9 @@ export async function openProject(slug, { view = null } = {}) {
   // game that does not. Settled before the first paint, so the address written
   // then is the one that stays rather than one entry on the way to it.
   const remembered = prefs.get(`mode-${slug}`, null);
-  // A gallery opens on itself, the way a game with an editor opens on it.
-  const first = res.body.kind === 'gallery' ? 'gallery' : editorsFor(res.body.type)[0]?.id;
+  // A gallery opens on itself, the way a game with an editor opens on it —
+  // an editor whose file the game still has (firstEditor).
+  const first = res.body.kind === 'gallery' ? 'gallery' : firstEditor(res.body.type, res.body.files ?? []);
   const mode = view?.mode ?? (view?.chat !== null && view?.chat !== undefined
     ? 'chat'
     : (remembered ?? first ?? 'chat'));

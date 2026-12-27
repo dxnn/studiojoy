@@ -37,9 +37,17 @@ const field = (id, value, placeholder, oninput) => {
 // Questions: the quiz editor as a mode of its own (public/game-types.js). The
 // mode is the file — arriving opens config/questions.js (main.js, openMode) —
 // so the form is the open file's editor with the tree left out.
+// ⚠️ A quiz can lose its file — somebody deletes it and has the builder make
+// a racer — and is still a quiz, pill and all. The pane says so, the way the
+// track's and the level's do, and nothing is asked of the studio (openQuiz).
 export function renderQuizEditor() {
   if (S.open?.path === QUIZ_FILE) return renderOpenFile();
-  return h('div', { class: 'pad muted' }, h('p', { text: `Opening ${QUIZ_FILE}…` }));
+  const gone = !S.files.some((f) => f.path === QUIZ_FILE);
+  return h('div', { class: 'pad muted' }, h('p', {
+    text: gone
+      ? `There is no ${QUIZ_FILE} in this game, so there are no questions to change here.`
+      : `Opening ${QUIZ_FILE}…`,
+  }));
 }
 
 export function renderQuizForm(model) {

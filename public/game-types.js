@@ -27,6 +27,7 @@ import {
   selectScene, dropStageImages,
 } from './story-form.js';
 import { renderQuizEditor } from './quiz-form.js';
+import { isQuizPath } from './quiz-editor.js';
 import {
   renderAdventureEditor, loadAdventure, parkAdventure, saveAdventure,
   adventureChanged, selectAdventureScene, dropAdventureSizes,
@@ -57,6 +58,9 @@ import { S } from './main.js';
 //
 //   isPath(p)      the file is this editor's — a change to it is `changed`,
 //                  and under Code it opens as plain text only
+//   holds(p)       the file under an editor with no `isPath` — the quiz's,
+//                  which opens as its form under Code too. Asked one thing:
+//                  whether the game still has it (firstEditor)
 //   load()         read it into the editor's state, on opening the game
 //   park()         keep unsaved work aside on leaving the game
 //   saveDirty(opts)  write it if there is unsaved work, on leaving a mode, the
@@ -118,6 +122,7 @@ export const GAME_TYPES = {
       label: 'Questions',
       what: 'Every question, its answers and the endings — no code needed',
       render: renderQuizEditor,
+      holds: (p) => isQuizPath(p),
     }],
   },
   adventure: {
@@ -195,6 +200,18 @@ export const allEditors = () => Object.values(GAME_TYPES).flatMap((t) => t.edito
 // The editors a project of this type brings, in row order. A free-form game —
 // null type, or one the studio has no entry for — brings none.
 export const editorsFor = (type) => GAME_TYPES[type]?.editors ?? [];
+
+// The mode a game opens on when neither the address nor the browser says:
+// its type's first editor, while the file under it is in the game. A quiz
+// somebody made into a racer is a quiz for good (its type is a column, spec/
+// §12) with no questions: it keeps the pill, which says so, and opens on the
+// chat rather than on a pane with nothing in it. Game Design writes its own
+// file, so it has none to lose.
+export const firstEditor = (type, files) => {
+  const [e] = editorsFor(type);
+  const held = e?.isPath ?? e?.holds;
+  return !held || type === 'design' || files.some((f) => held(f.path)) ? e?.id : undefined;
+};
 
 // ⚠️ `what` is doing more work than a tooltip usually does: Recall says
 // nothing about what is behind it, and the senses little more, so the words under the pointer

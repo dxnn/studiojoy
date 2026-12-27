@@ -6,12 +6,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { install } from './dom-stand-in.js';
+import { install, textOf } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
 
 const { S, openMode } = await import('../public/main.js');
+const { renderQuizEditor } = await import('../public/quiz-form.js');
 
 function inGame(type = null, extra = {}) {
   Object.assign(S, {
@@ -51,6 +52,26 @@ test('Speak pressed reads the room, on the pill and in the sidebar', async (t) =
   assert.equal(S.chats[0].unread, false);
   assert.equal(row.unread, false, 'the sidebar\'s dot');
   assert.ok(seen.includes('/api/projects/pics/chats/7/seen'));
+});
+
+// "Racer": a quiz whose questions were deleted. The pill asked the studio for
+// the file and said "Could not open config/questions.js" (2026-12-28).
+test('Questions over no file asks for nothing and says so in the pane', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(url); return new Response('{"error":"not found"}', { status: 404 }); };
+  inGame('quiz', { mode: 'chat', files: [{ path: 'js/game.js', text: true }], banner: null });
+  await openMode('quiz');
+  assert.equal(S.mode, 'quiz');
+  assert.deepEqual(seen.filter((url) => String(url).includes('/files/')), [], 'no file was asked for');
+  assert.equal(S.banner, null, 'and nothing went wrong');
+  assert.match(textOf(renderQuizEditor()), /There is no config\/questions\.js in this game/);
+
+  // With the file there, the pill still opens it.
+  inGame('quiz', { mode: 'chat', files: [{ path: 'config/questions.js', text: true }], banner: null });
+  await openMode('quiz');
+  assert.ok(seen.some((url) => String(url).includes('/files/config/questions.js')));
 });
 
 test('the pill you are on goes back to how its mode opens', async () => {

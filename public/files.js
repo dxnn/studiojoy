@@ -11,7 +11,7 @@ import {
   isDrawable, startDrawing, flushPalette, saveDrawing,
 } from './drawing.js';
 import { isSound, startSound, saveSound } from './sound-editor.js';
-import { isQuizPath } from './quiz-editor.js';
+import { isQuizPath, QUIZ_FILE } from './quiz-editor.js';
 import { isControlsPath, CONTROLS_FILE } from './controls-editor.js';
 import { revealPath } from './files-tab.js';
 import { dropArtIndex } from './story-guide.js';
@@ -392,6 +392,16 @@ export async function openControls() {
   await loadSchemes();
   if (!S.files.some((f) => f.path === CONTROLS_FILE)) return;
   if (S.open?.path !== CONTROLS_FILE) await chooseFile(CONTROLS_FILE);
+}
+
+// Questions is the quiz file: arriving opens it — while the game has one. A
+// quiz somebody made into a racer keeps the pill, its type being a column
+// (spec/ §12), and the pane says the file is gone (quiz-form.js); asked for
+// anyway it was "Could not open config/questions.js", an error about a file
+// nobody had named (2026-12-28).
+export async function openQuiz() {
+  if (!S.files.some((f) => f.path === QUIZ_FILE)) return;
+  if (S.open?.path !== QUIZ_FILE) await chooseFile(QUIZ_FILE);
 }
 
 // The pixel and sound editors save themselves (spec.md §5): two seconds after

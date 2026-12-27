@@ -9,7 +9,7 @@ import { install } from './dom-stand-in.js';
 // ⚠️ game-types.js reaches the editors, which reach the client's core.
 install();
 
-const { modesFor, editorsFor } = await import('../public/game-types.js');
+const { modesFor, editorsFor, firstEditor } = await import('../public/game-types.js');
 
 const game = (type = null) => ({ kind: 'game', type });
 const idsOf = (project) => modesFor(project).map((m) => m.id);
@@ -54,6 +54,21 @@ test('a type\'s editors sit after the chat, keeping their plain names', () => {
   assert.deepEqual(labelsOf(game('rollball')).slice(1, 3), ['Speak', 'Level']);
   assert.deepEqual(idsOf(game('rollball')).slice(1, 3), ['chat', 'level']);
   assert.equal(editorsFor(null).length, 0, 'a free-form game brings none');
+});
+
+// "Racer" began as a quiz, had its questions deleted and was built into a
+// racer: still a quiz by its column, with a Questions pill over no file. It
+// opened there, on an error (2026-12-28).
+test('a game opens on its first editor only while the file under it is there', () => {
+  const files = (...paths) => paths.map((path) => ({ path }));
+  assert.equal(firstEditor('quiz', files('config/questions.js', 'js/quiz.js')), 'quiz');
+  assert.equal(firstEditor('quiz', files('js/game.js')), undefined, 'the chat, then');
+  assert.equal(firstEditor('racing', files('config/track.js')), 'track');
+  assert.equal(firstEditor('racing', files('config/play.js')), undefined);
+  assert.equal(firstEditor('rollball', files()), undefined);
+  assert.equal(firstEditor('design', files()), 'design', 'the cards write their own file');
+  assert.equal(firstEditor(null, files('js/game.js')), undefined, 'a free-form game has none');
+  assert.ok(idsOf(game('quiz')).includes('quiz'), 'and the pill stays: the type is a column');
 });
 
 // A game born in Game Design opens on the cards, and has no Controls: how it
