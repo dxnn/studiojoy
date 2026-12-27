@@ -678,7 +678,7 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   assert.equal(button.style.display, 'none', 'no button out of the room: it would do nothing');
 });
 
-// Safari on a desk, 2026-12-28: the button pressed eight times, "no microphone
+// Safari on a desk, 2026-12-27: the button pressed eight times, "no microphone
 // (AudioSession category is not compatible with audio capture.)" eight times.
 // The sound library had asked for a session that only plays.
 test('⚠️ voice in Safari: talking takes a session that records, and stopping hands the old one back', async () => {

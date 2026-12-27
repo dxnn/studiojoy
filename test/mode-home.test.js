@@ -55,7 +55,7 @@ test('Speak pressed reads the room, on the pill and in the sidebar', async (t) =
 });
 
 // "Racer": a quiz whose questions were deleted. The pill asked the studio for
-// the file and said "Could not open config/questions.js" (2026-12-28).
+// the file and said "Could not open config/questions.js" (2026-12-27).
 test('Questions over no file asks for nothing and says so in the pane', async (t) => {
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });

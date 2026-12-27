@@ -2008,7 +2008,7 @@ while a plan canvas is on screen. On a phone the canvas keeps its own height
 and the column under it scrolls (`css/plan-editor.css`).
 
 What the track, world and level editors are *around* that canvas is one
-module as well (`public/plan-editor.js`, since 2026-12-28; each carried its
+module as well (`public/plan-editor.js`, since 2026-12-27; each carried its
 own copy before): the file read into `S[key]`, unsaved work parked per game
 and put back while the file is the one it was made on, a change on disk met,
 the explicit Save, the note that stands in for a plan — reading, no file,

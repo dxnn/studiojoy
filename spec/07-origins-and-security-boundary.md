@@ -212,7 +212,7 @@ microphone is asked for only when its player presses it.
 ⚠️ **Safari has one audio session a page**, and two libraries want it. The
 sound library says `playback`, so a game sounds with an iPhone switched to
 silent; under that WebKit refuses every microphone (*AudioSession category
-is not compatible with audio capture*, met on a desk 2026-12-28). So the
+is not compatible with audio capture*, met on a desk 2026-12-27). So the
 multiplayer library, from its version 2, sets `play-and-record` for as long
 as its player is talking and hands back what was there when they stop.
 Anything else that sets `navigator.audioSession` has to give way the same.

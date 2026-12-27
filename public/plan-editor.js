@@ -1,6 +1,6 @@
 // What the track, the world and the level editors are around their canvas
 // (ideas/level-editors.md, step 1). Each carried its own copy of this until
-// 2026-12-28, the same but for the nouns: the file read into `S[key]`, unsaved
+// 2026-12-27, the same but for the nouns: the file read into `S[key]`, unsaved
 // work parked per game on the way out and put back while the file is still
 // the one it was made on, a change on disk met, an explicit Save, the note
 // that stands in when there is no plan to draw, the bar under one, and — for

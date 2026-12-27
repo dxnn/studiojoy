@@ -1,6 +1,6 @@
 # Level editors: what one standard could look like
 
-A sketch, 2026-12-27, asked for by Dann. Step 1 is built (2026-12-28); 2 and
+A sketch, 2026-12-27, asked for by Dann. Step 1 is built (2026-12-27); 2 and
 3 are not. Dann's steer on 3 is under it, with the questions left.
 
 ## What is there
@@ -64,7 +64,7 @@ ask "which level" without knowing the template.
 
 ### 3. An editor a game holds, not one its type brings
 
-Dann, 2026-12-28: *probably a lot more game types can support the level
+Dann, 2026-12-27: *probably a lot more game types can support the level
 editor, like the new multiplayer games.* They can, and two of the three
 already keep the same thing the level editor paints:
 

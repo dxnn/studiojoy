@@ -301,7 +301,7 @@ function slingFields(model) {
 
 // The chosen thing's own numbers, in place under its row (spec.md §6).
 // ⚠️ Handed the editor's state, not only the level: taking the thing out
-// clears the choice, and until 2026-12-28 that line named a `st` this
+// clears the choice, and until 2026-12-27 that line named a `st` this
 // function did not have — the crate went and nothing after it ran.
 function bodyFields(st, model) {
   const ro = frozen();

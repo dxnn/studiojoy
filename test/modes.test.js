@@ -58,7 +58,7 @@ test('a type\'s editors sit after the chat, keeping their plain names', () => {
 
 // "Racer" began as a quiz, had its questions deleted and was built into a
 // racer: still a quiz by its column, with a Questions pill over no file. It
-// opened there, on an error (2026-12-28).
+// opened there, on an error (2026-12-27).
 test('a game opens on its first editor only while the file under it is there', () => {
   const files = (...paths) => paths.map((path) => ({ path }));
   assert.equal(firstEditor('quiz', files('config/questions.js', 'js/quiz.js')), 'quiz');
