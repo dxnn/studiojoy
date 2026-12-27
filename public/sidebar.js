@@ -372,13 +372,15 @@ function crewRows(matches) {
     })),
     h('div', { class: 'section-label', text: 'Humans' }),
     people.length
-      // Lined up, each their whole avatar over both their names — the one
-      // the studio calls them, and under it the alias they chose, which is
-      // who they are on every scoreboard: the one place in the studio
-      // everybody is seen together, and where the two names are matched up.
-      // The `@` menu and your own row keep the studio's name alone.
+      // Lined up, each their whole avatar over both their names — the alias
+      // they chose, which is who they are on every scoreboard, and under it
+      // the one the studio calls them (flipped 2026-12-27, Dann: the alias
+      // was the small one): the one place in the studio everybody is seen
+      // together, and where the two names are matched up. The `@` menu and
+      // your own row keep the studio's name alone.
       ? h('div', { class: 'crew-line' }, people.map((p) => {
         const you = p.id === S.me.id;
+        const [first, under] = aliasOf(p) ? [aliasOf(p), p.display_name] : [p.display_name, null];
         // Their figure, and on a click their page (person.js) — yours being
         // your wardrobe, where it is changed. ⚠️ Returned: it opens a place.
         return h('div', { class: `srow crew-card${S.person?.id === p.id || (you && S.wardrobe) ? ' sel' : ''}` },
@@ -387,8 +389,8 @@ function crewRows(matches) {
             title: you ? 'You — your wardrobe' : `${p.display_name}’s page`,
             onclick: () => (you ? openWardrobe() : openPerson(p.id)),
           }, avatarFigure(you ? S.me.avatar : p.avatar, { size: 'crew' }),
-          h('span', { text: p.display_name }),
-          aliasOf(p) ? h('span', { class: 'crew-alias', text: aliasOf(p) }) : null),
+          h('span', { text: first }),
+          under ? h('span', { class: 'crew-under', text: under }) : null),
           you ? h('span', { class: 'tag', text: 'you' }) : null);
       }))
       : nothing('Nobody yet — accounts are made with npm run adduser.'),

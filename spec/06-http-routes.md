@@ -642,9 +642,10 @@ for the pane's height before. Crew is everyone in the studio, **Humans** over
 **Helpers**, since both belong to the studio rather than a game, from `GET
 /api/users` — names, aliases and ids, no addresses — read once at boot; the
 empty state says where accounts come from, since nothing here makes one. The
-humans are lined up as cards, each their whole avatar over their name and,
-under it and quieter, their **alias** — the name they chose for themselves,
-which is who they are on the games site — and the filter finds somebody by
+humans are lined up as cards, each their whole avatar over their **alias** —
+the name they chose for themselves, which is who they are on the games site
+— and, under it and quieter, their name (flipped 2026-12-27: the name was
+on top), and the filter finds somebody by
 either (since 2026-12-21; a head beside a name before). The `@` menu and
 the sidebar's foot say the name alone: a mention is typed by a name. The
 tab is

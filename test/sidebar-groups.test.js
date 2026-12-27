@@ -190,11 +190,12 @@ test('the Crew shows everybody\'s whole avatar, not only a head', () => {
   assert.equal(withClass(cards[1], 'head')[0].attrs.src, '/api/gear/7/picture?v=2', 'the version its wearer sees');
 });
 
-// Both names, the studio's and under it the alias they chose — who they are
-// on every scoreboard — so the Crew is where the two are matched up. Your own
-// is the one you just set, not the list's copy of it; the row at the foot of
-// the sidebar keeps the studio's name alone.
-test('the Crew shows each person\'s chosen name under their real one, and finds them by either', () => {
+// Both names: the alias they chose — who they are on every scoreboard — and
+// under it the studio's (flipped 2026-12-27; the alias was the small one), so
+// the Crew is where the two are matched up. Your own is the one you just set,
+// not the list's copy of it; the row at the foot of the sidebar keeps the
+// studio's name alone.
+test('the Crew shows each person\'s real name under their chosen one, and finds them by either', () => {
   store.clear();
   open();
   S.sideTab = 'crew';
@@ -205,16 +206,21 @@ test('the Crew shows each person\'s chosen name under their real one, and finds 
   ];
   const names = () => withClass(renderSidebar(), 'crew-card').map((card) => withClass(card, 'hname')[0].children
     .filter((n) => n.tag === 'span').map(textOf));
-  assert.deepEqual(names(), [[S.me.display_name, 'Captain'], ['Robin', 'Sparrow']]);
+  assert.deepEqual(names(), [['Captain', S.me.display_name], ['Sparrow', 'Robin']]);
+  const small = withClass(renderSidebar(), 'crew-under').map(textOf);
+  assert.deepEqual(small, [S.me.display_name, 'Robin'], 'the real name is the small one');
   const foot = withClass(renderSidebar(), 'who')[0];
   assert.equal(textOf(withClass(foot, 'name-text')[0]), S.me.display_name);
   assert.ok(!textOf(foot).includes('Captain'), 'the foot keeps the real name');
 
   S.sideFind = 'sparr';
-  assert.deepEqual(names(), [['Robin', 'Sparrow']], 'found by the alias');
+  assert.deepEqual(names(), [['Sparrow', 'Robin']], 'found by the alias');
   S.sideFind = 'robi';
-  assert.deepEqual(names(), [['Robin', 'Sparrow']], 'and by the name');
+  assert.deepEqual(names(), [['Sparrow', 'Robin']], 'and by the name');
   S.sideFind = '';
+  // Somebody with no alias yet is their name, once.
+  S.people = [{ id: 2, display_name: 'Robin', alias: null, avatar: {} }];
+  assert.deepEqual(names(), [['Robin']]);
 });
 
 // The line under a game of yours says who spoke last: You, as the thread says

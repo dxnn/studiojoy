@@ -590,7 +590,7 @@ specified:
   Background kept dark and the Bright pale so the words stay read (seen in
   the MCP browser at 1280 and 390, picked through the boxes) — from your name in the sidebar's foot
   or your crew card — the Crew is a card a person, their whole avatar over
-  their name and, under it, their alias; anybody else's opens their **person page** at
+  their alias and, under it, their name; anybody else's opens their **person page** at
   `/people/<id>` (2026-10-29, driven in the MCP browser at 1280 and 390); heads in chat and
   the sidebar; the catalog card shows each game's maker. Driven in the MCP browser end to end
   at 1280 and 390, never on a finger. **Hair** (2026-10-13) is a fourth
