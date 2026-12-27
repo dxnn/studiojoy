@@ -480,7 +480,12 @@ specified:
   `applyMessage`, ⚠️ narrowed (2026-11-21): a person's message is told to
   everybody else, a helper's — every plan piece too — only to the person it
   `answers`, the last to speak in that chat; web push keeps the same rule.
-  The switch is the bell in the sidebar's `who` row, remembered per browser.
+  The switch is the bell in the sidebar's `who` row, remembered per browser,
+  and a press goes round three positions: everything, **mentions** (`@`: only
+  a message that mentions you — ⚠️ not a helper answering you, not a
+  playtime — and the announcements), off. ⚠️ Mentions has been pressed in
+  Chromium and never rung: that browser refuses notifications, so who is told
+  is held by tests alone.
 - **Web push** reaches a studio that is closed (`server/push.js`,
   `server/notify.js`, §6). ⚠️ Hand-rolled VAPID and `aes128gcm` — `new-y`
   takes `web-push` off npm and this studio has no runtime dependency — so it

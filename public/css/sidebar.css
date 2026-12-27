@@ -81,7 +81,9 @@
 /* Whether the studio may tell you things while you are away. Dimmed while it
    may not, so the row reads at a glance without being a second colour in a
    pane that is already the studio's cyan and nothing else. */
-.who .bell { flex: 0 0 auto; padding: 2px 4px; font-size: 14px; opacity: 0.45; }
+/* As wide with the @ of mentions on it as with a bell, or the row shifts at
+   every press. */
+.who .bell { flex: 0 0 auto; min-width: 2em; padding: 2px 4px; font-size: 14px; opacity: 0.45; }
 .who .bell.on { opacity: 1; }
 .who .bell:hover:not(:disabled) { opacity: 1; background: var(--hover); }
 /* One initial in a pink-to-crimson tile: the same shape the game tiles use, so

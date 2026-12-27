@@ -32,15 +32,18 @@ export const notifySupported = () => typeof Notification !== 'undefined';
 // false in exactly that tab and undefined in every other browser.
 const needsHomeScreen = () => !notifySupported() && globalThis.navigator?.standalone === false;
 
-// 'unsupported' | 'install' | 'blocked' | 'on' | 'off'. `blocked` is the
-// browser's answer and outranks the stored preference: a yes here under a
-// denied permission is a switch that does nothing.
+// 'unsupported' | 'install' | 'blocked' | 'on' | 'mentions' | 'off'.
+// `blocked` is the browser's answer and outranks the stored preference: a yes
+// here under a denied permission is a switch that does nothing. `mentions` is
+// the bell on for your name alone: a message that mentions you, and nothing
+// else anybody says.
 export function notifyState() {
   if (needsHomeScreen()) return 'install';
   if (!notifySupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'blocked';
   if (Notification.permission !== 'granted') return 'off';
-  return prefs.get('notify', 'off') === 'on' ? 'on' : 'off';
+  const want = prefs.get('notify', 'off');
+  return want === 'on' || want === 'mentions' ? want : 'off';
 }
 
 // The press. ⚠️ It must be called from a real click: `requestPermission`
@@ -63,13 +66,26 @@ export async function toggleNotify() {
       + 'Turn notifications back on for this site in its settings.', true);
     return;
   }
+  // Three presses round: everything, your name alone, off.
   if (state === 'on') {
+    prefs.set('notify', 'mentions');
+    render();
+    // Said the way the first press says it: on a touchscreen nothing else
+    // tells what the bell has just become.
+    await show('The studio will tell you', {
+      body: 'Only when somebody calls you by name.',
+      tag: 'notify-test',
+    });
+    await subscribePush('mentions');
+    return;
+  }
+  if (state === 'mentions') {
     prefs.set('notify', 'off');
     render();
     // Off is quieter, not silent: the announcements still reach a browser
     // that has allowed it (spec.md §6), so the subscription is kept and
     // marked rather than dropped.
-    await subscribePush({ announcementsOnly: true });
+    await subscribePush('off');
     return;
   }
   if (Notification.permission !== 'granted') {
@@ -93,8 +109,10 @@ export async function toggleNotify() {
 // a 404 and means "rung 1 only"; anything else leaves somebody with exactly
 // what they had a moment ago, which is a browser that tells them things while
 // its tab is alive. Neither is worth a banner about a thing they did not ask
-// for by name (ideas/notifications.md).
-async function subscribePush({ announcementsOnly = false } = {}) {
+// for by name (ideas/notifications.md). `bell` is what the bell says — 'on',
+// 'mentions' or 'off' — and the server keeps the browser either way: off for
+// the announcements alone, mentions for those and your name.
+async function subscribePush(bell = 'on') {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
     const key = await send('/api/push/key');
@@ -111,7 +129,9 @@ async function subscribePush({ announcementsOnly = false } = {}) {
     await send('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...subscription.toJSON(), announcements_only: announcementsOnly }),
+      body: JSON.stringify({
+        ...subscription.toJSON(), announcements_only: bell === 'off', mentions_only: bell === 'mentions',
+      }),
     });
   } catch { /* rung 1 still works, which is what the switch promised */ }
 }
@@ -127,8 +147,8 @@ async function subscribePush({ announcementsOnly = false } = {}) {
 // pressed the bell, including whoever turned it off before off meant this.
 export function renewPush() {
   const state = notifyState();
-  if (state === 'on') return subscribePush();
-  if (state === 'off' && allowed()) return subscribePush({ announcementsOnly: true });
+  if (state === 'on' || state === 'mentions') return subscribePush(state);
+  if (state === 'off' && allowed()) return subscribePush('off');
   return Promise.resolve();
 }
 
@@ -155,8 +175,12 @@ export function keyBytes(base64url) {
 // the event already (§9), so nothing here asks the studio anything.
 export function notifyMessage(data) {
   const project = S.projects.find((p) => p.slug === data.project_slug);
-  // An announcement is told with the bell off too, where the browser allows.
-  if (notifyState() !== 'on' && !(project?.announce && allowed())) return;
+  const state = notifyState();
+  // On mentions, only a message that names you — the ids a person's message
+  // carries (§9), so never a helper's answer, which names nobody.
+  const wanted = state === 'on' || (state === 'mentions' && data.mentions?.includes(S.me?.id));
+  // An announcement is told whatever the bell says, where the browser allows.
+  if (!wanted && !(project?.announce && allowed())) return;
   // Only while nobody is looking. The *marks* on the game, the chat and its
   // pill are what the studio says while you are here; a notification over the
   // top of them is saying it twice, and louder.

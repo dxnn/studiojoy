@@ -159,7 +159,7 @@ the bell's 518 pixels sticking; never on a finger.
 | DELETE | `/api/projects/:slug/gallery/link` | — | stop sharing: the link is a 404, and only the studio sees the gallery again |
 | GET | `/api/projects/:slug/media/:hash` | — | a gallery thing's bytes, to anybody in the studio — ⚠️ only a hash this gallery shows: an item's own, its compressed copy or its original. `immutable`, Range answered, `Content-Security-Policy: sandbox` |
 | GET | `/api/push/key` | — | the VAPID public key, which a browser needs before it can subscribe at all. ⚠️ **404 when no keys are configured**, which the client reads as "push is not set up here" and says nothing about |
-| POST | `/api/push/subscribe` | `{endpoint, keys: {p256dh, auth}}` | remember where to reach this browser (`push_subscriptions`, §3). ⚠️ `endpoint` is UNIQUE, so a second person on the same browser takes the row over — the first can no longer be reached there. 404 like the above when push is not set up |
+| POST | `/api/push/subscribe` | `{endpoint, keys: {p256dh, auth}, announcements_only?, mentions_only?}` | remember where to reach this browser (`push_subscriptions`, §3), and what its bell says: neither is on, `announcements_only` off, `mentions_only` on mentions. ⚠️ `endpoint` is UNIQUE, so a second person on the same browser takes the row over — the first can no longer be reached there. 404 like the above when push is not set up |
 | POST | `/api/push/unsubscribe` | `{endpoint}` | forget it. ⚠️ Scoped to the caller, so knowing somebody's endpoint is not a way to switch their notifications off. 204 whether there was a row or not — turning a thing off should never fail |
 | POST | `/api/projects/:slug/story/fill` | `{sentence, scene: {key, about}, cast: [{key, name, about}], lines: [{who, say}]}` | the *fill*: a sentence about what happens back as `{lines: [{who, say}], tokens}` in the story's own keys. An editor's, like every change to a game |
 | POST | `/api/projects/:slug/story/picture` | `{kind, name?, about?, colours?}` | the drawn *stand-in*: `{svg, width, height, tokens}` — a flat SVG at the size `kind` (`portrait` 128², `background` 480×270) wants. The browser draws and saves it; the server writes nothing |
@@ -724,6 +724,23 @@ deserves to hear it. ⚠️ The permission is asked from the press and nowhere
 else — asked without a gesture it resolves `denied` without a prompt, which
 spends the one chance the browser gives, permanently.
 
+**The bell has three positions** (2026-12-27), and a press goes round them:
+everything, **mentions**, off. On mentions it wears `@`, the sign a mark
+counts with, and tells you one thing: a message that *mentions* you — the
+ids a person's message carries as `mentions` (§9), the same ones that leave
+the mark. ⚠️ Only that. Not what anybody else says; not a helper answering
+you, which names nobody; not a playtime. The announcements still come, as
+they do with the bell off, or mentions would be quieter than off. The press
+that narrows it shows one notification saying so — *Only when somebody calls
+you by name* — since on a touchscreen nothing else tells what the bell has
+become; its title says what the next press does, and `aria-pressed` is
+`mixed`. The same rule both ways out: `notifyMessage` in the open studio,
+`audience` for web push (`mentions_only`, §3). Its faces, titles and the
+round were driven in Chromium with real presses, at one fixed width. ⚠️ No
+notification was: that browser refuses them, so what is told and to whom is
+held by `test/notifications.test.js` and `test/push-fanout.test.js` alone,
+and no real push service has carried one.
+
 **And when the studio is closed altogether**, through web push. A browser
 that has said yes subscribes with the push service its vendor runs and hands
 the studio the address and two keys of its own (`push_subscriptions`, §3);
@@ -740,7 +757,8 @@ quieter rather than silent: pressing the bell off subscribes the browser
 again with `announcements_only: true` instead of unsubscribing it, every open
 renews that wherever the browser has said yes, and an announcement is shown
 in a hidden tab with the bell off too. So an announcement goes to every
-subscription and anything else to the bell-on ones (`audience` in
+subscription and anything else to the bell-on ones — and to a bell on
+mentions when it names that browser's person (`audience` in
 `server/notify.js`). The bell says so in its title. A browser that never said
 yes is the one place an announcement cannot reach, past its mark.
 

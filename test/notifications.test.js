@@ -36,7 +36,9 @@ class FakeNotification {
 globalThis.Notification = FakeNotification;
 
 const { S } = await import('../public/main.js');
-const { notifyState, notifyMessage, keyBytes, renewPush } = await import('../public/notify.js');
+const {
+  notifyState, notifyMessage, notifyPlaytime, toggleNotify, keyBytes, renewPush,
+} = await import('../public/notify.js');
 
 function studio({ permission = 'granted', want = 'on', hidden = true } = {}) {
   FakeNotification.permission = permission;
@@ -162,6 +164,49 @@ test('an announcement is told with the switch off, and not past a blocking brows
   assert.deepEqual(shown, []);
 });
 
+// The bell on mentions (2026-12-27): your name alone. A message that names
+// you is told; what anybody else says is not, nor a helper answering you —
+// it names nobody — nor a playtime. The announcements still are.
+test('on mentions, only a message that names you — and the announcements', async () => {
+  const { applyMessage } = await import('../public/stream.js');
+  studio({ want: 'mentions' });
+  assert.equal(notifyState(), 'mentions');
+  S.slug = null;
+  S.chats = [];
+  applyMessage(message({ id: 20, body: 'look at the new level' }));
+  applyMessage(message({ id: 21, body: 'hey @Kit', mentions: [5] }));
+  applyMessage(message({ id: 22, user_id: null, user_name: null, agent_id: 7, answers: 1, body: 'done' }));
+  notifyPlaytime({ project_slug: 'tank', title: 'Playtime soon', body: 'Tank in ten minutes' });
+  assert.deepEqual(shown, [], 'none of those named you');
+  applyMessage(message({ id: 23, body: 'hey @Dann come and see', mentions: [1] }));
+  assert.deepEqual(shown.map((n) => n.options.body), ['Robin: hey @Dann come and see']);
+
+  S.projects.push({ slug: 'announcements', name: 'Announcements', kind: 'chat', announce: true });
+  applyMessage(message({ id: 24, project_slug: 'announcements', chat_id: 1, body: 'Pizza on Friday' }));
+  assert.deepEqual(shown.map((n) => n.title), ['Tank', 'Announcements']);
+});
+
+// Three presses round, and the one that narrows it says so: on a touchscreen
+// nothing but the notification tells what the bell has just become.
+test('the bell goes round: everything, your name alone, off', async () => {
+  studio({ want: 'on' });
+  // The cheapest page: each press renders, and the bell is all that is asked about.
+  S.loading = true;
+  try {
+    await toggleNotify();
+    assert.equal(notifyState(), 'mentions');
+    assert.deepEqual(shown.map((n) => n.options.body), ['Only when somebody calls you by name.']);
+    await toggleNotify();
+    assert.equal(notifyState(), 'off');
+    assert.equal(shown.length, 1, 'off says nothing');
+    await toggleNotify();
+    assert.equal(notifyState(), 'on');
+    assert.equal(shown.at(-1).options.body, 'When somebody says something while you are away.');
+  } finally {
+    S.loading = false;
+  }
+});
+
 // One line that keeps changing, not four lines. The tag is the conversation,
 // so two chats in one game stay two of them.
 test('a burst from one conversation collapses into one', () => {
@@ -220,9 +265,17 @@ test('an open subscribes again: everything, the announcements, or nothing', asyn
     await renewPush();
     assert.deepEqual(asked, ['/api/push/key', '/api/push/subscribe']);
     assert.equal(bodies.at(-1).announcements_only, true, 'off still carries the announcements');
+    assert.equal(bodies.at(-1).mentions_only, false);
     studio({ want: 'on' });
     await renewPush();
     assert.equal(bodies.at(-1).announcements_only, false, 'on carries everything');
+    assert.equal(bodies.at(-1).mentions_only, false);
+    studio({ want: 'mentions' });
+    await renewPush();
+    assert.deepEqual(
+      [bodies.at(-1).announcements_only, bodies.at(-1).mentions_only], [false, true],
+      'on mentions carries your name, and says so',
+    );
   } finally {
     globalThis.fetch = realFetch;
     delete globalThis.PushManager;

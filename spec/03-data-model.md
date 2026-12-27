@@ -527,6 +527,7 @@ broadcast, never for a message the reader wrote themselves.
 | `auth` | TEXT NOT NULL | sixteen bytes of its secret, base64url |
 | `created_at` | TEXT NOT NULL | |
 | `announcements_only` | INTEGER NOT NULL DEFAULT 0 | the bell is off in that browser: it is told what is said in the **announcements** and nothing else |
+| `mentions_only` | INTEGER NOT NULL DEFAULT 0 | the bell is on mentions in that browser (2026-12-27): it is told a message that *mentions* its person, and the announcements, and nothing else |
 
 One row per browser that has pressed the bell and been given permission (§6,
 `server/notify.js`). ⚠️ `endpoint` is UNIQUE and not `(user_id, endpoint)`: a
@@ -550,8 +551,9 @@ browser: a row saying yes on a laptop that has denied it is a row that lies.
 Having a row here means a browser asked. ⚠️ The switch being off no longer
 means it unsubscribed (2026-10-02): off keeps the row with
 `announcements_only = 1`, so the announcements still reach it, and every open
-of a browser that has said yes renews one of the two kinds. Only a browser
-that never said yes has no row.
+of a browser that has said yes renews one of the three kinds — on, on
+mentions (`mentions_only = 1`), off. Only a browser that never said yes has
+no row. A row from before `mentions_only` reads 0, which is what it was.
 
 ### `message_writes`
 

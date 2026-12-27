@@ -261,6 +261,53 @@ test('a helper is told only to the person it answers, and to nobody when nobody 
     'a person, to everybody else');
 });
 
+// A bell on mentions (2026-12-27): that browser hears a message that names
+// its person and the announcements, and nothing else — not what anybody else
+// says, not a helper answering them, not a playtime.
+test('a bell on mentions hears its person named, and the announcements, and nothing else', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const robin = person(app.db, 'Robin');
+  const sam = person(app.db, 'Sam');
+  const kit = person(app.db, 'Kit');
+  subscribe(app.db, sam.id, { ...sub('https://push.test/sam'), mentionsOnly: true });
+  subscribe(app.db, kit.id, sub('https://push.test/kit'));
+  const keys = await vapid();
+  const told = async (message) => {
+    const seen = [];
+    await tell(app.db, keys, { project_slug: 'tank', chat_id: 2, body: 'hi', ...message }, async (url) => {
+      seen.push(url);
+      return { status: 201 };
+    });
+    return seen.sort();
+  };
+  const robinSays = { user_id: robin.id, user_name: 'Robin', agent_id: null };
+  assert.deepEqual(await told(robinSays), ['https://push.test/kit'], 'what somebody says, to the bell that is on');
+  assert.deepEqual(await told({ ...robinSays, mentions: [sam.id] }), ['https://push.test/kit', 'https://push.test/sam'],
+    'and named, to Sam too');
+  assert.deepEqual(await told({ ...robinSays, mentions: [kit.id] }), ['https://push.test/kit'], 'somebody else named is not Sam');
+  assert.deepEqual(await told({ user_id: null, agent_id: 7, answers: sam.id }), [], 'a helper answering Sam names nobody');
+
+  const ends = (rows) => rows.map((r) => r.endpoint).sort();
+  assert.deepEqual(ends(audience(app.db, null)), ['https://push.test/kit'], 'a playtime: bells that are on');
+  assert.deepEqual(ends(audience(app.db, null, { announcement: true })), ['https://push.test/kit', 'https://push.test/sam'],
+    'an announcement: everybody');
+});
+
+test('the bell a browser subscribes with is the one it is kept with', async (t) => {
+  const app = await setup({ push: await vapid() });
+  t.after(() => app.close());
+  await signIn(app);
+  const row = () => app.db.prepare('SELECT announcements_only, mentions_only FROM push_subscriptions').get();
+  const as = (extra) => app.client.post('/api/push/subscribe', { endpoint: 'https://push.test/x', keys: KEYS, ...extra });
+  await as({ mentions_only: true });
+  assert.deepEqual({ ...row() }, { announcements_only: 0, mentions_only: 1 });
+  await as({ announcements_only: true });
+  assert.deepEqual({ ...row() }, { announcements_only: 1, mentions_only: 0 }, 'off, and no longer on mentions');
+  await as({});
+  assert.deepEqual({ ...row() }, { announcements_only: 0, mentions_only: 0 }, 'on');
+});
+
 // Whom it answers is the last person to speak in that conversation before it,
 // worked out when the message is sent — and nothing on a person's own.
 test('a helper\'s message answers whoever spoke last in its chat', async (t) => {

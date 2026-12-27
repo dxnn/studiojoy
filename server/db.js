@@ -775,6 +775,9 @@ export function openDb(dbPath) {
   // A browser whose bell is off still hears the announcements, so its
   // subscription is kept and marked rather than dropped (spec/ §6).
   addColumnIfMissing(db, 'push_subscriptions', 'announcements_only', 'INTEGER NOT NULL DEFAULT 0');
+  // And one whose bell is on mentions hears only a message that names its
+  // person, and the announcements.
+  addColumnIfMissing(db, 'push_subscriptions', 'mentions_only', 'INTEGER NOT NULL DEFAULT 0');
   return db;
 }
 

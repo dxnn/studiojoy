@@ -152,8 +152,12 @@ export function renderSidebar() {
 // that cannot do it at all: a control that can never be pressed is left out.
 // Blocked is still offered, because there the press has something to say, and
 // so is an iPhone or iPad in a Safari tab, where it says to use the Home Screen.
+// Three presses round — everything, your name alone, off — and each says what
+// the next press does. `mentions` wears the @ a mark wears when it counts
+// the messages that named you (chats.js), since it is the same thing asked for.
 const BELL = {
-  on: { text: '🔔', title: 'The studio tells you when somebody says something. Press to stop.' },
+  on: { text: '🔔', title: 'The studio tells you when somebody says something. Press to hear only your name.' },
+  mentions: { text: '@', title: 'The studio tells you only when somebody calls you by name. Press to stop.' },
   off: { text: '🔕', title: 'Tell me when somebody says something while I am away' },
   // Off in a browser that has said yes: the announcements still come.
   quiet: { text: '🔕', title: 'Only the announcements reach you while you are away. Press to hear everything.' },
@@ -166,11 +170,12 @@ function bell() {
   if (state === 'unsupported') return null;
   const { text, title } = BELL[quietBell() ? 'quiet' : state];
   return h('button', {
-    class: `icon tiny bell${state === 'on' ? ' on' : ''}`,
+    class: `icon tiny bell${state === 'on' || state === 'mentions' ? ' on' : ''}`,
     text,
     title,
     'aria-label': title,
-    'aria-pressed': state === 'on' ? 'true' : 'false',
+    // Part of the way on is what `mixed` is for.
+    'aria-pressed': { on: 'true', mentions: 'mixed' }[state] ?? 'false',
     onclick: toggleNotify,
   });
 }
