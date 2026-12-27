@@ -141,6 +141,38 @@ timer. Checked at 87,000 characters of trace. A file being written moves the
 same line by its arrival (`agent.tool` with `bytes`, §9) and the sizing call
 names itself on it: every movement there is something that arrived.
 
+### A render that asks for a render
+
+⚠️ **Nothing a render builds may ask for a render unless something changed.**
+A render builds every node again, so whatever a node does when it is ready —
+a picture loading, a size measured — happens again after every render, and
+if that asks for a render the studio goes round for good. The adventure's
+stage did: its picture's `load` rendered "for a size just learned" whether or
+not the size was news, and every render built the picture again. Measured at
+1,100 renders a second in Chromium (2026-12-27), with any adventure whose
+scene has a picture open on Scenes and nothing unsaved. Each one takes the
+node from under the pointer, so a press never ends on the node it began on
+and no `click` fires: every button in the studio was dead, the sidebar's
+too. The stage now renders only for a size that differs from the one it
+knew.
+
+And since a rule gets broken, `render()` holds what runs away, whoever asked:
+past 30 renders in one second with no release or key among them the rest are
+owed, the way a colour box's are, and paid one at a time — after 1 s, then
+2, 4 and 8 — until a wait goes by with nothing owed. Never under a press
+younger than 2 s, so the node a press began on is there when it is let go;
+the limit is for a press let go over the preview, which this page never
+hears end. A release or a key ends the hold at once and pays what is owed,
+so what somebody does shows as they do it; a loop still going is held again
+30 renders later. The console is told once a hold, with the stack of who
+asked. Opening a game costs 2 renders in its first second, so 30 is far from
+anything ordinary, and a false alarm costs one second's delay on a
+background change. `test/render-hold.test.js` holds both halves, each
+watched failing with its bug put back. Driven in Chromium with a real
+pointer: a loop made on purpose ran 32 renders in 3.5 s, and a 90 ms press on
+a pill during it landed. ⚠️ Never on Safari or a finger — and it is a net,
+not a cure: a loop it catches still wants finding.
+
 ### The URL is the view
 
 `?mode=`, `?file=`, `?version=`, `?chat=` and `?scene=` carry what you are

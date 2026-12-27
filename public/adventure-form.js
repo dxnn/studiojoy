@@ -312,10 +312,16 @@ function buildStage(st, scene) {
 
   if (scene?.picture) {
     picture.addEventListener('load', () => {
-      sizes.set(scene.picture, { width: picture.naturalWidth, height: picture.naturalHeight });
+      const was = known();
+      const size = { width: picture.naturalWidth, height: picture.naturalHeight };
+      sizes.set(scene.picture, size);
       fit();
       paintBoxes();
       // A size just learned may have made a spot off the edge, or not.
+      // ⚠️ Only one that is news: the render builds this picture again, which
+      // loads again, and rendering for a size already known went round 1,100
+      // times a second — no press in the studio landed (2026-12-27).
+      if (was?.width === size.width && was?.height === size.height) return;
       const status = document.getElementById('adventure-status');
       if (status && !st.dirty) render();
     });

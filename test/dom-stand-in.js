@@ -90,10 +90,19 @@ class StandInNode {
   }
 }
 
+// What the client listens for on the document itself — a press let go, a key
+// going down — kept so a test can say one happened.
+const heard = new Map();
+
+export function fire(name, event = { target: {} }) {
+  for (const fn of heard.get(name) ?? []) fn(event);
+}
+
 // The globals the client reaches for on the way in, and nothing more. Returns
 // the root the shell renders into.
 export function install() {
   const root = element('div');
+  heard.clear();
   globalThis.Node = StandInNode;
   globalThis.document = {
     body: element('body'),
@@ -105,7 +114,7 @@ export function install() {
     getElementById: (id) => (id === 'root' ? root : null),
     querySelector: () => null,
     querySelectorAll: () => [],
-    addEventListener() {},
+    addEventListener(name, fn) { heard.set(name, [...(heard.get(name) ?? []), fn]); },
     removeEventListener() {},
   };
   globalThis.window = globalThis;

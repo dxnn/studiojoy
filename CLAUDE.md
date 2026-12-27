@@ -286,7 +286,11 @@ walk into, each paid for once already.
 - The client's rules are spec/ §17. The three most often walked into: a new
   `.scroll` container needs a `data-scroll` name; nothing calls `fetch`
   directly, `send()` does; and an `onclick` that opens something must return
-  its promise all the way up, or Back stops working.
+  its promise all the way up, or Back stops working. ⚠️ And nothing a render
+  builds asks for a render unless something changed: a picture that rendered
+  whenever it loaded went round 1,100 times a second and no button in the
+  studio worked. `render()` holds a runaway now, which is a net and not a
+  licence.
 - ⚠️ The pixel editor has **two** sizes: `MAX_DRAWN` (256) is the biggest it
   will make, per picture and per *frame* of a strip; `MAX_SIDE` (1024) is the
   biggest it will open, because uploads arrive bigger. Mixing them up makes a

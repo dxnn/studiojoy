@@ -1439,12 +1439,83 @@ document.addEventListener('focusout', (e) => {
 // at all never did — the colours picked sat unshown until something else
 // happened to render. A box still holding puts it off again.
 let sliding = null;
-document.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') sliding = e.target; }, true);
+// When the press under way began, for payRunaway below.
+let pressedAt = -Infinity;
+document.addEventListener('pointerdown', (e) => {
+  pressedAt = performance.now();
+  if (e.target.type === 'range') sliding = e.target;
+}, true);
 for (const type of ['pointerup', 'pointercancel']) {
   document.addEventListener(type, () => {
     sliding = null;
+    pressedAt = -Infinity;
+    endRunaway();
     if (renderOwed) setTimeout(render);
   }, true);
+}
+document.addEventListener('keydown', () => {
+  endRunaway();
+  if (renderOwed) setTimeout(render);
+}, true);
+
+// A render that sets off the next one holds itself. The adventure's stage
+// rendered when its picture loaded, and every render built the picture again:
+// 1,100 renders a second, each taking the node from under the pointer before
+// a press on it was let go, so no button in the studio did anything
+// (2026-12-27). Nothing a render builds may ask for a render unless something
+// changed — and since a rule gets broken, past RUNAWAY renders in a second
+// with no release or key among them the rest are owed, like a colour box's,
+// and paid one at a time: each wait twice the last, never under a press,
+// until a wait goes by with nothing owed. A release or a key ends the hold at
+// once, so what somebody does is shown as they do it. ⚠️ The console is told
+// who asked: a loop is the studio's bug, and this only keeps it from being
+// the bug of whoever is sitting there.
+const RUNAWAY = 30;
+const RUNAWAY_WAIT_MS = 1000;
+const RUNAWAY_LONGEST_MS = 8000;
+// How long a press is waited out. One let go over the preview never says so
+// here, and would otherwise hold what is owed until the next press.
+const PRESS_MS = 2000;
+let runaway = { since: 0, renders: 0, wait: 0, timer: null };
+let paying = false;
+
+function endRunaway() {
+  clearTimeout(runaway.timer);
+  runaway = { since: 0, renders: 0, wait: 0, timer: null };
+}
+
+function ranAway() {
+  if (runaway.wait) return true;
+  const now = performance.now();
+  if (now - runaway.since > 1000) {
+    runaway.since = now;
+    runaway.renders = 0;
+  }
+  runaway.renders += 1;
+  if (runaway.renders <= RUNAWAY) return false;
+  console.warn(new Error(`render() ran ${RUNAWAY} times in a second and is held. Asked for by:`));
+  runaway.wait = RUNAWAY_WAIT_MS;
+  runaway.timer = setTimeout(payRunaway, runaway.wait);
+  return true;
+}
+
+function payRunaway() {
+  if (performance.now() - pressedAt < PRESS_MS) {
+    runaway.timer = setTimeout(payRunaway, 100);
+    return;
+  }
+  if (!renderOwed) {
+    endRunaway();
+    return;
+  }
+  runaway.wait = Math.min(runaway.wait * 2, RUNAWAY_LONGEST_MS);
+  runaway.timer = setTimeout(payRunaway, runaway.wait);
+  paying = true;
+  try {
+    render();
+  } finally {
+    paying = false;
+  }
 }
 
 // What the shell says of S.look: the four colours of whatever is open — a
@@ -1467,7 +1538,7 @@ function showLook() {
 }
 
 export function render() {
-  if (picker?.isConnected || sliding?.isConnected) {
+  if (picker?.isConnected || sliding?.isConnected || (!paying && ranAway())) {
     renderOwed = true;
     showLook();
     return;

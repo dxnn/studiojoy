@@ -16,6 +16,15 @@ deliberately deferred.
   the noise. It wants a bigger ask list and more reps before another go
   — `probes/probe-prompt-eval.mjs` is that list's start (the freeze ask
   sized as work 8 times in 9 on 2026-10-06)
+- ! open an adventure with a scene picture on Safari and on an iPad, on
+  Scenes, and press things: the render loop that killed every button there
+  was found and fixed in Chromium only (spec/ §17)
+- ! keep a render that throws from emptying the page: `render()` clears the
+  root before it builds, so one editor throwing on one game's data leaves no
+  sidebar to leave by, and the address brings a reload straight back. Wants
+  a decision on what the pane says instead (spec/ §17)
+- tell the operator when `render()` holds a runaway: only the console of
+  whoever was sitting there hears of it today (spec/ §17)
 - watch what the builder does with `look_at` and `look_at_game` now it can see
   (spec/ §8). Two questions a browser cannot answer: whether a *shot* taken
   only on send is the right moment, and whether "nobody has the game open"
