@@ -11,6 +11,7 @@ import {
 import { LOOK_ROLES } from './drawing.js';
 import { pageLook } from './look.js';
 import { startPhoto, stopPhoto, renderPhoto } from './photo-editor.js';
+import { reactionsRow } from './chat.js';
 
 // What the colour boxes start on for a colour the gallery has not picked:
 // near enough the studio's own (base.css), which are oklch and a colour box
@@ -210,6 +211,14 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// What people think of a thing: the chips and the + a message has (chat.js),
+// on its card and under it when it is open. ⚠️ Everybody's, whoever may
+// change the gallery — a reaction is talk about a thing, not a change to it —
+// so nothing here asks frozen().
+const reactions = (item) => reactionsRow(item, {
+  key: `item:${item.id}`, url: `/api/projects/${S.slug}/items/${item.id}/reactions/toggle`,
+});
+
 function card(item) {
   return h('div', {
     class: 'card gallery-card',
@@ -226,7 +235,8 @@ function card(item) {
   h('div', {
     class: 'csub',
     text: S.project.gallery.hero_item === item.id ? 'at the top' : sizeText(item.shown.size),
-  }));
+  }),
+  reactions(item));
 }
 
 // Its name and what it says under it: fields saved as they are left, for
@@ -276,6 +286,7 @@ function openItem(item) {
     S.photo?.item.id === item.id
       ? renderPhoto()
       : h('div', { class: `pad gallery-big ${item.kind}` }, media(item, { big: true })),
+    h('div', { class: 'pad gallery-reactions' }, reactions(item)),
     h('div', { class: 'pad gallery-fields' }, itemWords(item)));
 }
 

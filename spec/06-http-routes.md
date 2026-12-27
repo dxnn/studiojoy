@@ -153,6 +153,7 @@ the bell's 518 pixels sticking; never on a finger.
 | PATCH | `/api/projects/:slug/items/:id` | `{name?, caption?}` | name ≤ 60, caption ≤ 500 with newlines; no zero-width or bidi characters |
 | PUT | `/api/projects/:slug/items/:id/media` | raw bytes, `content-type: application/octet-stream` | a picture edited in the *photo editor* (`public/photo-editor.js`): new bytes into the store, the item moved onto them, the first bytes it showed kept as `original_hash`. Pictures only, both ways — 409 for a movie or a song, 415 for bytes that are not a picture; the uploader's 1 GB counts what it shows now. Answers with the item, `edited: true` |
 | POST | `/api/projects/:slug/items/:id/original` | — | *Put the original back*: every edit undone at once. 409 when it has not been edited |
+| POST | `/api/projects/:slug/items/:id/reactions/toggle` | `{emoji}` | toggle that emoji on that thing for the signed-in person, as a message's toggle does (below): ⚠️ anybody signed in, not its editors alone, archived or not. Answers `{action: 'add'\|'remove'}` and broadcasts `gallery.reaction` (§9), never `gallery.changed`. 404 for a thing that is not in that gallery, 409 for a project that is not one |
 | DELETE | `/api/projects/:slug/items/:id` | — | take it out of the gallery. ⚠️ No Versions behind it; the media stays in the store, and the picture at the top is let go if it was this |
 | PATCH | `/api/projects/:slug/gallery` | `{blurb?, look?, hero_item?, order?}` | how it looks and in what order: `blurb` ≤ 2,000; `look` the four colours as `#rrggbb`, replaced whole (`{}` is the studio's); `hero_item` a picture of its own or null; `order` every item id once, else 409 |
 | POST | `/api/projects/:slug/gallery/link` | — | the *share link*: a new token, replacing any there was, so the old link is a 404 from now (§7). Editors only. 201 `{share_token}`; broadcasts `gallery.changed`. The gallery's own read carries `share_token` for everybody in the studio. In the interface it is the gallery's **Share** pill: the link, *Copy*, *Open*, and *Make a new link…* and *Stop sharing…*, each confirmed first |
@@ -688,6 +689,16 @@ confirms because nothing brings it back. A gallery starts closed — its
 maker's — and wears no lock, since that is no news; its `···` holds Editors
 and Archive and nothing about being played. Driven in the MCP browser at
 1280 and 390 as an editor and a reader, never on a finger.
+
+A thing takes **reactions** as a message does (2026-12-27): the same chips
+and `+`, the same twenty, drawn by the chat's own `reactionsRow` handed where
+its toggle goes — at the foot of its card and under it once it is open. ⚠️
+Everybody's, whoever may change the gallery and archived or not, so nothing
+about it asks `frozen()`. A chip pressed on a card is not the card pressed. A
+press is applied at once and put back if the studio refuses it; somebody
+else's arrives as `gallery.reaction` (§9) and lands by the same merge.
+⚠️ Not behind the share link: who reacted is a name, and that page names
+nobody (§7).
 
 **The studio can tell you things while you are away** (ideas/notifications.md).
 A message landing in a room you are not reading already leaves a *mark*; if

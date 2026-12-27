@@ -391,6 +391,17 @@ const MIGRATIONS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items ON gallery_items (project_id, position)`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items_by ON gallery_items (added_by)`,
+  // An emoji a person put on a thing in a gallery: message_reactions' shape
+  // and its toggle, on a gallery_items row, and found by its key's first
+  // column. Taken out with its thing (galleries.js, removeItem) — the one
+  // row here a real delete reaches.
+  `CREATE TABLE IF NOT EXISTS item_reactions (
+    item_id INTEGER NOT NULL REFERENCES gallery_items,
+    user_id INTEGER NOT NULL REFERENCES users,
+    emoji TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (item_id, user_id, emoji)
+  )`,
 
   // What the builder's sizing call split a big request into, and how far it
   // has got: one row per plan card, the `messages` row of kind 'plan' the chat

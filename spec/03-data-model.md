@@ -1030,6 +1030,15 @@ and leaves the media, which the store never deletes. At most 500 a gallery;
 1 GB a person, summed over the items they added, so the same bytes added
 twice count twice. A compressed copy counts against nobody: the server made it.
 
+`item_reactions`, an emoji a person put on a thing (2026-12-27):
+`message_reactions`' columns with `item_id` → `gallery_items` for the message,
+PK `(item_id, user_id, emoji)`, so the key is the toggle here too. Each item
+carries them as a message does — `reactions: [{emoji, users: [{id, name}]}]`,
+grouped in the order the first of each landed — read for the whole gallery in
+one query. ⚠️ The one table here a real delete reaches: taking a thing out
+deletes its rows first, since they point at it. ⚠️ `users` holds names, so
+the page behind the share link is handed none of it (§7).
+
 `media.clean` is 1 for a media known to carry no metadata (§4,
 `server/clean.js`) — every picture since 2026-11-03, a movie or a song when
 ffmpeg copied it, and every compressed copy — and 0 for one stored before, or

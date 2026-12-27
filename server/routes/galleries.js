@@ -8,9 +8,12 @@ import { serveFile } from '../http/static.js';
 import { putMedia, mediaPath } from '../media.js';
 import {
   assertRoom, addItem, nameFrom, requireItem, changeItem, removeItem, changeGallery, mediaIn,
-  editItem, restoreItem, setShareLink, roomFor, FULL,
+  editItem, restoreItem, setShareLink, roomFor, FULL, toggleItemReaction,
 } from '../galleries.js';
-import { requireProject } from './helpers.js';
+import { requireProject, requireString } from './helpers.js';
+
+// One emoji, however many code points it takes — a message's cap.
+const MAX_EMOJI_BYTES = 32;
 
 function requireGallery(ctx, opts) {
   const project = requireProject(ctx, opts);
@@ -98,6 +101,32 @@ export function galleryRoutes(r) {
     const updated = restoreItem(ctx.db, project, requireItem(ctx.db, project, ctx.params.id));
     changed(ctx, project);
     json(ctx.res, 200, updated);
+  });
+
+  // Toggle an emoji on a thing: on if you had not put it there, off if you
+  // had. ⚠️ Everybody's, as a message's is (routes/messages.js) — no `write`
+  // asked of the gallery, so somebody who may not change it can still say
+  // what they think of a picture in it, archived or not. Its own event and
+  // not `gallery.changed`: nothing about the gallery moved, so it is not
+  // read again and its row keeps its place in the sidebar.
+  r.post('/api/projects/:slug/items/:id/reactions/toggle', async (ctx) => {
+    const user = requireAuth(ctx);
+    const project = requireGallery(ctx);
+    const emoji = requireString((await readJson(ctx.req)).emoji, 'emoji');
+    if (Buffer.byteLength(emoji, 'utf8') > MAX_EMOJI_BYTES) {
+      throw new HttpError(400, `emoji must be at most ${MAX_EMOJI_BYTES} bytes`);
+    }
+    const item = requireItem(ctx.db, project, ctx.params.id);
+    const action = toggleItemReaction(ctx.db, item, user, emoji);
+    ctx.broker.broadcast('gallery.reaction', {
+      project_slug: project.slug,
+      item_id: item.id,
+      user_id: user.id,
+      user_name: user.display_name,
+      emoji,
+      action,
+    });
+    json(ctx.res, 200, { action });
   });
 
   r.delete('/api/projects/:slug/items/:id', (ctx) => {

@@ -33,7 +33,8 @@ const STREAM_EVENTS = [
   'project.new', 'project.updated', 'message.new', 'message.reaction',
   'agent.stream.start', 'agent.stream.reasoning', 'agent.stream.chunk',
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
-  'collection.changed', 'plan.update', 'gallery.changed', 'playtimes.changed', 'playtime.soon',
+  'collection.changed', 'plan.update', 'gallery.changed', 'gallery.reaction',
+  'playtimes.changed', 'playtime.soon',
 ];
 
 export function connectStream() {
@@ -506,6 +507,18 @@ function onEvent(name, data) {
       if (row) row.updated_at = new Date().toISOString();
       if (mine(data)) reloadGallery();
       else render();
+      return;
+    }
+
+    // An emoji on a thing in the open gallery, or on nothing: a gallery that
+    // is not open gets its reactions with its things when it is read. Your
+    // own click already applied this, and the merge shrugs at seeing it again.
+    case 'gallery.reaction': {
+      if (!mine(data)) return;
+      const item = S.project?.gallery?.items.find((i) => i.id === data.item_id);
+      if (!item) return;
+      applyReactionDelta(item, data);
+      render();
       return;
     }
 

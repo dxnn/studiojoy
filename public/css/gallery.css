@@ -63,6 +63,12 @@
   color: var(--text);
 }
 
+/* What people think of a thing (chat.css's chips): at the foot of its card,
+   whatever the cards beside it hold, and under the thing once it is open. */
+.gallery-card .reactions { margin-top: auto; gap: 4px; }
+.gallery-reactions { padding-block: 0; }
+.gallery-reactions .reactions { justify-content: center; }
+
 .gallery-open { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; }
 .gallery-title { margin: 0; }
 .gallery-big { display: flex; justify-content: center; }

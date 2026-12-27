@@ -43,7 +43,32 @@ const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name,
   LEFT JOIN media cm ON cm.hash = c.compressed_hash
   WHERE i.project_id = ?`;
 
-const itemPublic = (slug, row) => {
+// Every emoji on a gallery's things — or on one of them — grouped by thing
+// the way a message's are (routes/helpers.js): ids for "is this yours",
+// names for the chip's tooltip, each group where its first one landed.
+// ⚠️ Names, so the studio's alone: the share link's page is handed a thing's
+// picture and words and nothing else (games.js).
+function reactionsOn(db, project, itemId = null) {
+  const rows = db.prepare(
+    `SELECT r.item_id, r.emoji, r.user_id, u.display_name AS name
+       FROM item_reactions r
+       JOIN gallery_items i ON i.id = r.item_id
+       JOIN users u ON u.id = r.user_id
+      WHERE i.project_id = ? AND (? IS NULL OR i.id = ?)
+      ORDER BY r.created_at, r.user_id`,
+  ).all(project.id, itemId, itemId);
+  const by = new Map();
+  for (const r of rows) {
+    if (!by.has(r.item_id)) by.set(r.item_id, []);
+    const list = by.get(r.item_id);
+    const entry = list.find((e) => e.emoji === r.emoji);
+    if (entry) entry.users.push({ id: r.user_id, name: r.name });
+    else list.push({ emoji: r.emoji, users: [{ id: r.user_id, name: r.name }] });
+  }
+  return by;
+}
+
+const itemPublic = (slug, row, reactions = []) => {
   const url = (hash) => `/api/projects/${slug}/media/${hash}`;
   // What every view shows: the compressed copy if there is one, else itself.
   // An animated GIF's is a movie, so `shown.mime` is what picks the tag.
@@ -72,11 +97,13 @@ const itemPublic = (slug, row) => {
       hash: row.o_hash, size: row.o_size, src: url(row.o_hash), clean: row.o_clean === 1,
     },
     edited: row.original_hash !== null,
+    reactions,
   };
 };
 
 export function galleryPublic(db, project) {
   const g = db.prepare('SELECT * FROM galleries WHERE project_id = ?').get(project.id);
+  const reactions = reactionsOn(db, project);
   return {
     blurb: g.blurb,
     look: JSON.parse(g.look),
@@ -85,14 +112,28 @@ export function galleryPublic(db, project) {
     // its editors make, replace or stop one.
     share_token: g.share_token,
     items: db.prepare(`${ITEMS} ORDER BY i.position, i.id`).all(project.id)
-      .map((row) => itemPublic(project.slug, row)),
+      .map((row) => itemPublic(project.slug, row, reactions.get(row.id))),
   };
 }
 
 const oneItem = (db, project, id) => {
   const row = db.prepare(`${ITEMS} AND i.id = ?`).get(project.id, id);
-  return row ? itemPublic(project.slug, row) : null;
+  return row ? itemPublic(project.slug, row, reactionsOn(db, project, id).get(id)) : null;
 };
+
+// An emoji put on a thing, or taken back off it: the same toggle a message
+// has (routes/messages.js), and everybody's — a reaction is talk about the
+// thing, not a change to it. Answers which of the two happened.
+export function toggleItemReaction(db, item, user, emoji, now = new Date().toISOString()) {
+  return tx(db, () => {
+    const gone = db.prepare('DELETE FROM item_reactions WHERE item_id = ? AND user_id = ? AND emoji = ?')
+      .run(item.id, user.id, emoji);
+    if (gone.changes > 0) return 'remove';
+    db.prepare('INSERT INTO item_reactions (item_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?)')
+      .run(item.id, user.id, emoji, now);
+    return 'add';
+  });
+}
 
 export function requireItem(db, project, raw) {
   const id = Number(raw);
@@ -185,6 +226,8 @@ export function restoreItem(db, project, item) {
 // first. The media stays in the store: another gallery may show it, and the
 // store never deletes (server/media.js).
 export function removeItem(db, project, item) {
+  // What people put on it goes first: the rows point at this one.
+  db.prepare('DELETE FROM item_reactions WHERE item_id = ?').run(item.id);
   db.prepare('DELETE FROM gallery_items WHERE id = ?').run(item.id);
   db.prepare('UPDATE galleries SET hero_item = NULL WHERE project_id = ? AND hero_item = ?')
     .run(project.id, item.id);

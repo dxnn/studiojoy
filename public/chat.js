@@ -249,7 +249,8 @@ async function loadWorking(msg, kept) {
 }
 
 /* Reactions -----------------------------------------------------------------
-   An emoji a person puts on a message. The chips under a bubble are the
+   An emoji a person puts on a message — or on a thing in a gallery, which
+   has the same row (gallery.js). The chips under a bubble are the
    reactions it has, each carrying who on its tooltip; + opens a fixed
    palette. A click is applied here first and the stream's echo lands on the
    same merge, which is idempotent — that is the whole correctness story for
@@ -280,12 +281,17 @@ export function applyReactionDelta(msg, {
 const myReaction = (msg, emoji) => (msg.reactions ?? [])
   .some((r) => r.emoji === emoji && r.users.some((u) => u.id === S.me.id));
 
-async function toggleReaction(msg, emoji) {
+// What a row of reactions is on, when it is a message: where its toggle
+// goes, and what the open palette is held by. A gallery's thing hands
+// reactionsRow its own (gallery.js) — a key no message id can be.
+const onMessage = (msg) => ({ key: msg.id, url: `/api/messages/${msg.id}/reactions/toggle` });
+
+async function toggleReaction(msg, emoji, on) {
   const action = myReaction(msg, emoji) ? 'remove' : 'add';
   const me = { user_id: S.me.id, user_name: S.me.display_name };
   applyReactionDelta(msg, { emoji, ...me, action });
   render();
-  const res = await api('POST', `/api/messages/${msg.id}/reactions/toggle`, { emoji });
+  const res = await api('POST', on.url, { emoji });
   if (!res.ok) {
     // Put it back the way it was — only your own reaction can have moved.
     applyReactionDelta(msg, { emoji, ...me, action: action === 'add' ? 'remove' : 'add' });
@@ -303,21 +309,21 @@ document.addEventListener('click', () => {
   render();
 });
 
-function reactionsRow(msg) {
+export function reactionsRow(msg, on = onMessage(msg)) {
   const chips = (msg.reactions ?? []).map((r) => h('button', {
     class: `reaction${r.users.some((u) => u.id === S.me.id) ? ' mine' : ''}`,
     // Who, on the chip itself: the count says how many, this says which.
     title: r.users.map((u) => u.name).join(', '),
-    onclick: (e) => { e.stopPropagation(); toggleReaction(msg, r.emoji); },
+    onclick: (e) => { e.stopPropagation(); toggleReaction(msg, r.emoji, on); },
   }, `${r.emoji} `, h('span', { class: 'count', text: String(r.users.length) })));
-  const palette = S.reactionPicker === msg.id
+  const palette = S.reactionPicker === on.key
     ? h('div', { class: 'reaction-palette' },
       REACTION_EMOJI.map((emoji) => h('button', {
         text: emoji, title: 'React with this',
         onclick: (e) => {
           e.stopPropagation();
           S.reactionPicker = null;
-          toggleReaction(msg, emoji);
+          toggleReaction(msg, emoji, on);
         },
       })))
     : null;
@@ -325,7 +331,7 @@ function reactionsRow(msg) {
     class: 'reaction add', text: '+', title: 'React with an emoji',
     onclick: (e) => {
       e.stopPropagation();
-      S.reactionPicker = S.reactionPicker === msg.id ? null : msg.id;
+      S.reactionPicker = S.reactionPicker === on.key ? null : on.key;
       render();
     },
   });

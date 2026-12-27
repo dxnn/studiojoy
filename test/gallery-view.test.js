@@ -19,12 +19,14 @@ const { renderGalleryMode, wearLook } = await import('../public/gallery.js');
 const thing = (id, caption = '', kind = 'image') => ({
   id, kind, name: `Thing ${id}`, caption, size: 10, by: 'Dann', src: `/x/${id}`,
   shown: { hash: `h${id}`, mime: kind === 'image' ? 'image/png' : 'audio/mpeg', size: 10 }, original: null,
+  reactions: [],
 });
 
 function inGallery({ mine }) {
   Object.assign(S, {
     slug: 'pics', mode: 'gallery', galleryOpen: null, galleryDesign: false,
-    photo: null, dialog: null, menu: null,
+    photo: null, dialog: null, menu: null, reactionPicker: null, banner: null,
+    me: { id: 1, display_name: 'Dann' },
     project: {
       kind: 'gallery', archived: false, mine, can_edit: mine, open_edit: false, agents: [], messages: [],
       gallery: {
@@ -66,6 +68,103 @@ test('an editor opens a song to its fields and no photo editor', async () => {
   await press(withClass(renderGalleryMode(), 'gallery-card')[1]);
   assert.equal(S.galleryOpen, 2);
   assert.equal(S.photo, null);
+});
+
+/* Reactions: a message's chips and its + (chat.js), on a thing ------------- */
+
+const JSON_TYPE = { 'content-type': 'application/json' };
+// An open palette is placed beside its + on the next frame, which Node has none of.
+globalThis.requestAnimationFrame = () => {};
+const settled = () => new Promise((done) => { setImmediate(done); });
+const chips = (tree) => withClass(tree, 'reaction').filter((b) => !b.className.includes('add'));
+const plus = (tree) => withClass(tree, 'reaction').find((b) => b.className.includes('add'));
+
+// ⚠️ Somebody who may not change the gallery: a reaction is talk about a
+// thing, not a change to it, so nothing about it asks who may edit.
+test('a reaction goes on a thing from its card, by somebody who may only look', async (t) => {
+  inGallery({ mine: false });
+  S.project.gallery.items[0].reactions = [{ emoji: '👍', users: [{ id: 2, name: 'Robin' }] }];
+  const asked = [];
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (url, opts = {}) => {
+    asked.push({ url: String(url), method: opts.method, body: opts.body });
+    return new Response('{"action":"add"}', { headers: JSON_TYPE });
+  };
+
+  const card = () => withClass(renderGalleryMode(), 'gallery-card')[0];
+  const [theirs] = chips(card());
+  assert.equal(textOf(theirs), '👍 1');
+  assert.equal(theirs.attrs.title, 'Robin', 'who, on the chip');
+  assert.ok(!theirs.className.includes('mine'));
+
+  // Joining a chip: yours at once, and asked of the thing's own toggle.
+  press(theirs);
+  assert.equal(S.galleryOpen, null, 'a chip is not the card');
+  assert.match(chips(card())[0].className, /mine/);
+  assert.equal(textOf(chips(card())[0]), '👍 2');
+  await settled();
+  assert.deepEqual(asked, [{
+    url: '/api/projects/pics/items/1/reactions/toggle', method: 'POST', body: '{"emoji":"👍"}',
+  }]);
+
+  // + opens the palette on this thing alone, and a pick from it closes it.
+  assert.equal(withClass(card(), 'reaction-palette').length, 0);
+  press(plus(card()));
+  assert.equal(S.reactionPicker, 'item:1');
+  const cards = withClass(renderGalleryMode(), 'gallery-card');
+  assert.equal(withClass(cards[0], 'reaction-palette').length, 1);
+  assert.equal(withClass(cards[2], 'reaction-palette').length, 0);
+  press(withClass(cards[0], 'reaction-palette')[0].children.find((b) => b.textContent === '🎉'));
+  assert.equal(S.reactionPicker, null);
+  await settled();
+  assert.equal(asked[1].body, '{"emoji":"🎉"}');
+  assert.deepEqual(S.project.gallery.items[0].reactions.map((r) => r.emoji), ['👍', '🎉']);
+
+  // The same row under the thing once it is open.
+  S.galleryOpen = 1;
+  assert.deepEqual(chips(withClass(renderGalleryMode(), 'gallery-reactions')[0]).map(textOf), ['👍 2', '🎉 1']);
+  S.galleryOpen = null;
+});
+
+test('a reaction the studio refuses is put back, and says so', async (t) => {
+  inGallery({ mine: true });
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async () => new Response('{"error":"no such thing in this gallery"}', { status: 404, headers: JSON_TYPE });
+  press(plus(withClass(renderGalleryMode(), 'gallery-card')[2]));
+  press(withClass(renderGalleryMode(), 'reaction-palette')[0].children[0]);
+  assert.equal(S.project.gallery.items[2].reactions.length, 1, 'yours at once');
+  await settled();
+  assert.deepEqual(S.project.gallery.items[2].reactions, []);
+  assert.match(S.banner.message, /no such thing/);
+  assert.equal(S.banner.bad, true);
+});
+
+// ⚠️ The stream delivers only what it has subscribed to (stream.js): a
+// handler without its name in the list is dead code that looks alive, so
+// this goes in through the list.
+test('somebody else’s reaction lands on the open gallery’s thing, and on no other gallery’s', async () => {
+  const { connectStream } = await import('../public/stream.js');
+  const heard = new Map();
+  globalThis.EventSource = class {
+    addEventListener(name, fn) { heard.set(name, fn); }
+  };
+  connectStream();
+  const say = (data) => heard.get('gallery.reaction')({ data: JSON.stringify(data) });
+  const robin = { user_id: 2, user_name: 'Robin', emoji: '🔥', action: 'add' };
+
+  inGallery({ mine: true });
+  assert.ok(heard.has('gallery.reaction'), 'subscribed to');
+  say({ project_slug: 'other', item_id: 3, ...robin });
+  assert.deepEqual(S.project.gallery.items[2].reactions, []);
+  say({ project_slug: 'pics', item_id: 3, ...robin });
+  say({ project_slug: 'pics', item_id: 3, ...robin });
+  assert.deepEqual(S.project.gallery.items[2].reactions, [{ emoji: '🔥', users: [{ id: 2, name: 'Robin' }] }], 'once, however often it is said');
+  say({ project_slug: 'pics', item_id: 3, ...robin, action: 'remove' });
+  assert.deepEqual(S.project.gallery.items[2].reactions, []);
+  // A thing somebody took out a moment ago: nothing to put it on, no harm.
+  say({ project_slug: 'pics', item_id: 99, ...robin });
 });
 
 // The studio wears a gallery's four colours while it is open, all four where
