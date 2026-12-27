@@ -614,9 +614,10 @@ specified:
   room. The library draws the lobby, glides the other players, draws
   anybody's avatar, and is a room of one in the preview, or on a page with
   no studio behind it at all — ⚠️ and nowhere else: behind a studio, a room
-  it cannot reach is looked for again, never played alone. ⚠️ Its version 1
-  is held by two games now, both 3D — Tag and Sky Hop — so its calls are the
-  compatibility law's to keep. Driven in two
+  it cannot reach is looked for again, never played alone. ⚠️ It is held by
+  three games, all 3D — Tag, Sky Hop and Sky Bridge — so its calls are the
+  compatibility law's to keep; version 2 takes Safari's audio session for
+  the microphone, and reaches them only by `npm run sweep`. Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
   a phone, never behind a proxy, never with more than two. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
@@ -632,7 +633,8 @@ specified:
   network only, and talkers learn each other's addresses. The library names
   everybody who is talking, whatever the game draws. ⚠️ Only its signalling
   has been watched — the browser here connects no WebRTC, so no sound has
-  ever been heard through it.
+  ever been heard through it, and the Safari microphone fix (spec/ §7) has
+  never run in a Safari.
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere
@@ -698,7 +700,9 @@ specified:
   (spec/ §7). A gallery with any colour picked wears all four, in the studio
   and behind its link, as a person's page does — ⚠️ the Background kept dark
   and the Bright pale, which the link's page did not do before. Steps 5–6 of the plan are still to come: the studio collection
-  moved into one, games linking to them. Driven in the MCP
+  moved into one, games linking to them. A thing takes **reactions** as a
+  message does, from anybody signed in, and never behind the link
+  (2026-12-27). Driven in the MCP
   browser at 1280 and 390; never on a finger, never a real movie. A picture
   in one is edited in the **photo editor** (2026-10-29: turn, flip, crop,
   Light, Punch; the first bytes kept for *Put the original back*), driven in

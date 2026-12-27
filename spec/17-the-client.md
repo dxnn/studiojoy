@@ -170,8 +170,10 @@ anything ordinary, and a false alarm costs one second's delay on a
 background change. `test/render-hold.test.js` holds both halves, each
 watched failing with its bug put back. Driven in Chromium with a real
 pointer: a loop made on purpose ran 32 renders in 3.5 s, and a 90 ms press on
-a pill during it landed. ⚠️ Never on Safari or a finger — and it is a net,
-not a cure: a loop it catches still wants finding.
+a pill during it landed. The adventure it was built for opens and takes
+presses on desktop Safari and an iPad since (the operator, 2026-12-27); ⚠️
+the hold itself has only ever been made to fire in Chromium — and it is a
+net, not a cure: a loop it catches still wants finding.
 
 ### The URL is the view
 
