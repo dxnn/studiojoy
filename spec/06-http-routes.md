@@ -1972,6 +1972,20 @@ otherwise, and Delete never reached the studio — and Delete is answered only
 while a plan canvas is on screen. On a phone the canvas keeps its own height
 and the column under it scrolls (`css/plan-editor.css`).
 
+What the track, world and level editors are *around* that canvas is one
+module as well (`public/plan-editor.js`, since 2026-12-28; each carried its
+own copy before): the file read into `S[key]`, unsaved work parked per game
+and put back while the file is the one it was made on, a change on disk met,
+the explicit Save, the note that stands in for a plan — reading, no file,
+grown past the editor, open as text — the bar (what is saved, *Show the
+text*, *Try it*, Save), and for a game with levels their rows, the same four
+choices in every `···`. An editor hands it its file, its nouns, its model's
+reader and writer, and what a fresh read keeps of where the person was; what
+is drawn, the checks and the column's own sections stay the editor's.
+⚠️ A plan is drawn in the open game's colours from `S.look`, the way the
+shell wears them: until then all three read `--look-*` off the root, where
+only the studio's fallback is, and no plan had ever worn its game's colours.
+
 #### Knock it down
 
 The **knock-it-down template** is the sixth (`public/game-templates/knockdown/`,

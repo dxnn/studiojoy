@@ -1,0 +1,251 @@
+// The track, the world and the level editors around their canvas
+// (public/plan-editor.js, ideas/level-editors.md): three editors that read,
+// park, save and say the same things about a file each, held to it here so
+// the part they share stays one thing. What each draws and what a drag does
+// are its own, and a browser's to judge (CLAUDE.md, the last dev gotcha).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  install, all, textOf, press,
+} from './dom-stand-in.js';
+
+// ⚠️ Before main.js, which reads `document` on the way in.
+install();
+// An open ··· is placed on the next frame, which nothing here ever draws.
+globalThis.requestAnimationFrame = () => {};
+
+const { S } = await import('../public/main.js');
+const level = await import('../public/level-form.js');
+const world = await import('../public/world-form.js');
+const track = await import('../public/track-form.js');
+
+const template = (name) => fs.readFileSync(new URL(`../public/game-templates/${name}`, import.meta.url), 'utf8');
+
+const EDITORS = [
+  {
+    key: 'level', type: 'rollball', file: 'config/level.js', text: template('rollball/config/level.js'),
+    load: level.loadLevel, park: level.parkLevel, changed: level.levelChanged, save: level.saveLevel,
+    discard: level.discardLevel, render: level.renderLevelEditor,
+    gone: /There is no config\/level\.js in this game, so there is no level to paint here\./,
+  },
+  {
+    key: 'world', type: 'knockdown', file: 'config/bodies.js', text: template('knockdown/config/bodies.js'),
+    load: world.loadWorld, park: world.parkWorld, changed: world.worldChanged, save: world.saveWorld,
+    discard: world.discardWorld, render: world.renderWorldEditor,
+    gone: /There is no config\/bodies\.js in this game, so there is no world to build here\./,
+  },
+  {
+    key: 'track', type: 'racing', file: 'config/track.js', text: template('racing/config/track.js'),
+    load: track.loadTrack, park: track.parkTrack, changed: track.trackChanged, save: track.saveTrack,
+    discard: track.discardTrack, render: track.renderTrackEditor,
+    gone: /There is no config\/track\.js in this game, so there is no track to draw here\./,
+  },
+];
+
+const JSON_TYPE = { 'content-type': 'application/json' };
+
+// A studio holding one game's files: what was asked of it, and what it holds.
+function studio(files) {
+  const asked = [];
+  let saves = 0;
+  globalThis.fetch = async (url, opts = {}) => {
+    const method = opts.method ?? 'GET';
+    asked.push({ url: String(url), method, headers: opts.headers ?? {}, body: opts.body });
+    const path = String(url).match(/\/files\/(.+)$/)?.[1];
+    if (path && method === 'GET') {
+      const file = files[path];
+      if (!file) return new Response('{"error":"not found"}', { status: 404, headers: JSON_TYPE });
+      return new Response(file.text, { headers: { etag: file.etag } });
+    }
+    if (path && method === 'PUT') {
+      saves += 1;
+      files[path] = { text: opts.body, etag: `"saved-${saves}"` };
+      return new Response(JSON.stringify({ etag: files[path].etag }), { headers: JSON_TYPE });
+    }
+    if (/\/files$/.test(String(url))) {
+      return new Response(JSON.stringify({ files: Object.keys(files).map((p) => ({ path: p, text: true })) }), { headers: JSON_TYPE });
+    }
+    return new Response('{}', { headers: JSON_TYPE });
+  };
+  return asked;
+}
+
+function inGame(e, files) {
+  Object.assign(S, {
+    slug: 'frog', loading: true, open: null, banner: null, menu: null, look: {}, mode: e.key,
+    project: {
+      slug: 'frog', kind: 'game', type: e.type, can_edit: true, archived: false, agents: [], messages: [],
+    },
+    files: Object.keys(files).map((path) => ({ path, text: true })),
+    level: null, world: null, track: null,
+  });
+}
+
+const buttons = (tree) => all(tree).filter((n) => n.tag === 'button');
+const button = (tree, text) => buttons(tree).find((n) => n.textContent === text);
+const byId = (tree, id) => all(tree).find((n) => n.attrs?.id === id || n.id === id);
+
+for (const e of EDITORS) {
+  test(`the ${e.key} editor says why there is no plan, in the pane`, async (t) => {
+    const real = globalThis.fetch;
+    t.after(() => { globalThis.fetch = real; });
+    studio({});
+    inGame(e, {});
+    assert.match(textOf(e.render()), new RegExp(`Reading the ${e.key}…`));
+
+    await e.load();
+    assert.equal(S[e.key].missing, true);
+    assert.match(textOf(e.render()), e.gone);
+
+    // Grown past the editor: said, with the way to the text.
+    const files = { [e.file]: { text: 'const SOMETHING_ELSE = 1;\n', etag: '"a"' } };
+    studio(files);
+    inGame(e, files);
+    await e.load();
+    const grown = e.render();
+    assert.match(textOf(grown), new RegExp(`${e.file.replace('.', '\\.')} has grown past the ${e.key} editor`));
+    assert.ok(button(grown, 'Open it under Files'));
+
+    // Open as text under Files: one thing writes a file at a time.
+    files[e.file] = { text: e.text, etag: '"b"' };
+    await e.load();
+    S.open = { path: e.file, content: e.text };
+    assert.match(textOf(e.render()), new RegExp(`is open as text under Files\\. Close it there to come back to the ${e.key}\\.`));
+  });
+
+  test(`the ${e.key} editor reads its file, parks unsaved work, and saves against what it read`, async (t) => {
+    const real = globalThis.fetch;
+    t.after(() => { globalThis.fetch = real; });
+    const files = { [e.file]: { text: e.text, etag: '"one"' } };
+    const asked = studio(files);
+    inGame(e, files);
+    await e.load();
+    const st = S[e.key];
+    assert.ok(st.model, 'the template\'s own file is one the editor reads');
+    assert.equal(st.dirty, false);
+    assert.equal(st.etag, '"one"');
+
+    // The bar: what is saved, the text, a try, and Save only with work in it.
+    const tree = e.render();
+    assert.equal(byId(tree, `${e.key}-status`).textContent, 'Saved');
+    assert.ok(button(tree, 'Show the text'));
+    assert.ok(button(tree, 'Try it'));
+    assert.equal(byId(tree, `${e.key}-save`).disabled, true);
+    assert.ok(all(tree).some((n) => n.tag === 'canvas'), 'and the plan itself');
+
+    // Unsaved work is parked on the way out, and is back while the file is
+    // the one it was made on.
+    st.dirty = true;
+    st.model.marked = 'mine';
+    e.park();
+    S[e.key] = null;
+    await e.load();
+    assert.equal(S[e.key].dirty, true);
+    assert.equal(S[e.key].model.marked, 'mine');
+    assert.equal(byId(e.render(), `${e.key}-status`).textContent, 'Not saved yet');
+    assert.ok(!byId(e.render(), `${e.key}-save`).disabled);
+
+    // Changed on disk meanwhile: what is here stays, and Save will ask.
+    e.changed();
+    assert.equal(S[e.key].stale, true);
+    assert.match(S.banner.message, /changed while you were working on it/);
+
+    // Save writes the model's own text against the etag it read.
+    delete S[e.key].model.marked;
+    asked.length = 0;
+    assert.equal(await e.save(), true);
+    const put = asked.find((a) => a.method === 'PUT');
+    assert.match(put.url, new RegExp(`/api/projects/frog/files/${e.file}$`));
+    assert.equal(put.headers['if-match'], '"one"');
+    assert.equal(S[e.key].dirty, false);
+    assert.equal(S[e.key].stale, false);
+    assert.equal(S[e.key].etag, '"saved-1"');
+    assert.equal(S.banner.message, `Saved ${e.file}.`);
+    // And what it wrote is a file it reads back to the same model.
+    const model = JSON.stringify(S[e.key].model);
+    S[e.key] = null;
+    await e.load();
+    assert.equal(JSON.stringify(S[e.key].model), model);
+
+    // Parked on a file that has since changed: dropped, and said.
+    S[e.key].dirty = true;
+    e.park();
+    files[e.file] = { text: files[e.file].text, etag: '"somebody-else"' };
+    S[e.key] = null;
+    await e.load();
+    assert.equal(S[e.key].dirty, false);
+    assert.match(S.banner.message, /changed since you were last here/);
+
+    // Keep theirs, from the conflict dialog: read again, nothing unsaved.
+    S[e.key].dirty = true;
+    await e.discard();
+    assert.equal(S[e.key].dirty, false);
+  });
+}
+
+test('levels are rows in the order they are played, each with the same four choices', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  for (const e of EDITORS.slice(0, 2)) {
+    const files = { [e.file]: { text: e.text, etag: '"one"' } };
+    studio(files);
+    inGame(e, files);
+    await e.load();
+    const st = S[e.key];
+    const count = st.model.levels.length;
+    assert.ok(count >= 1);
+
+    let tree = e.render();
+    const rows = () => all(tree).filter((n) => /canvas-row/.test(n.className) && /^Level \d+/.test(textOf(n)));
+    assert.equal(rows().length, count);
+    assert.match(rows()[st.at].className, /\bon\b/);
+
+    // + Add a level: one more, opened, and the file now differs.
+    press(button(tree, '+ Add a level'));
+    assert.equal(st.model.levels.length, count + 1);
+    assert.equal(st.at, 1, 'the new one, right after the one that was open');
+    assert.equal(st.dirty, true);
+
+    // Its ··· — Duplicate, Move earlier, Move later, Delete — in that order.
+    S.menu = e.key === 'level' ? 'level:1' : 'world-level:1';
+    tree = e.render();
+    const items = all(tree).filter((n) => /menu-item|item/.test(n.className) && n.tag === 'button').map((n) => n.textContent);
+    const wanted = ['Duplicate', 'Move earlier', count > 1 ? 'Move later' : null, 'Delete'].filter(Boolean);
+    assert.deepEqual(items.filter((text) => ['Duplicate', 'Move earlier', 'Move later', 'Delete'].includes(text)), wanted);
+    S.menu = null;
+  }
+});
+
+// "Take the crate out" named a variable that was not there: the crate went,
+// and nothing after it ran — still selected, not marked unsaved, not drawn.
+test('taking the chosen thing out of the world clears the choice and marks it unsaved', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const e = EDITORS[1];
+  const files = { [e.file]: { text: e.text, etag: '"one"' } };
+  studio(files);
+  inGame(e, files);
+  await e.load();
+  const st = S.world;
+  const bodies = st.model.levels[st.at].bodies;
+  const before = bodies.length;
+  st.selected = bodies.findIndex((b) => b.kind === 'box');
+  assert.ok(st.selected >= 0, 'the template has a crate');
+  press(button(e.render(), 'Take the crate out'));
+  assert.equal(bodies.length, before - 1);
+  assert.equal(st.selected, null);
+  assert.equal(st.dirty, true);
+});
+
+// All three read the game's colours off the root, where only the studio's
+// fallback is: the look is set on the shell, from S.look (main.js).
+test('a plan is drawn in the open game\'s colours', async () => {
+  const { planColours } = await import('../public/plan-editor.js');
+  S.look = { primary: '#112233', deep: '#000011' };
+  const c = planColours();
+  assert.equal(c.primary, '#112233');
+  assert.equal(c.deep, '#000011');
+  assert.ok(c.accent, 'a role the game left out still has a colour');
+  S.look = {};
+});

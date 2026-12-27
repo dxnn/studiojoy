@@ -86,7 +86,9 @@ test('it plays the levels in order, and arrives fresh on the one "Try it" names'
   assert.match(GAME, /if \(L\.at \+ 1 >= LEVELS\.length\)/);
   assert.match(GAME, /Moments\.say\("level", L\.at \+ 1\);\s*enterLevel\(L\.at \+ 1\)/);
   assert.match(GAME, /if \(State\.playing && !State\.started\) enterLevel\(State\.at\)/);
-  assert.match(read('world-form.js'), /tryFrom\(all\.old \? null : \{ playing: true, at: st\.at, started: false \}\)/);
+  // …which the editor hands the shared bar (plan-editor.js), and it tryFrom.
+  assert.match(read('world-form.js'), /tryState: \(\) => \(all\.old \? null : \{ playing: true, at: st\.at, started: false \}\)/);
+  assert.match(read('plan-editor.js'), /return tryFrom\(tryState\?\.\(\) \?\? null\)/);
 });
 
 test('the shipped levels are ones the editor reads clean and writes back byte for byte', () => {

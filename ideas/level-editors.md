@@ -1,41 +1,14 @@
 # Level editors: what one standard could look like
 
-A sketch, 2026-12-27, asked for by Dann. Nothing here is built. Waiting on
-the questions at the end.
+A sketch, 2026-12-27, asked for by Dann. Step 1 is built (2026-12-28); 2 and
+3 are not. Dann's steer on 3 is under it, with the questions left.
 
-## What is there, measured
+## What is there
 
 Three editors draw a game's world flat and let somebody change it there: the
 **track editor** (racing), the **world editor** (Knock it down) and the
 **level editor** (Roll a ball). A fourth, the adventure's, draws boxes on a
 picture in DOM rather than on a canvas.
-
-What the three already share:
-
-- the split into a model (`*-editor.js`: read, write, change, check) and an
-  interface (`*-form.js`);
-- `public/editor-file.js`, 60 lines: read the file, write it, the 409;
-- `public/plan-canvas.js`, 97 lines: the pointer, the drag, Delete;
-- explicit Save, *Try it*, *Show the text*, a *To look at* list of checks.
-
-What each still carries its own copy of — read side by side, the same code
-but for the nouns:
-
-- `load…`, `park…`, `…Changed`, `save…`, `discard…`, `markUnsaved`. The only
-  real differences: which of its own keys is parked (`tool, at` / `selected,
-  at` / `selected`), and the track also reads `config/play.js`.
-- `colours()`, the bar (status, *Show the text*, *Try it*, Save), and the
-  three notes for a file that is missing, grown, or open as text.
-- In the two that have levels, the *Levels* rows and their four `···` items
-  (Duplicate, Move earlier, Move later, Delete) and `?level=`.
-
-That is roughly 150 of each form's 455, 463 and 514 lines — an estimate from
-reading, not a count by a tool.
-
-⚠️ One copy has a mistake in it three times: `colours()` reads `--look-*` off
-`document.documentElement`, and the studio sets a game's four colours on
-`.app` (base.css says so). So every plan is drawn in the studio's fallback
-colours, never the open game's. Read in the code, not looked at in a browser.
 
 In the game, the two with levels each hand-roll the same thing: `LEVELS`,
 `State.at`, "next one, or the end", `Moments.say("level", n)` and a HUD chip
@@ -49,21 +22,28 @@ free-form game brings none, and a typed game cannot gain a second.
 
 They stack. Each is worth having without the next.
 
-### 1. The repeated part, once
+### 1. The repeated part, once — built
 
-One function the three forms call for everything in the list above; each
-keeps its model, its checks, its paint, its press/drag/lift and its own
-sections of the side panel. No change anybody can see, except the plans
-start wearing the game's colours.
+`public/plan-editor.js`. The three forms call it for the file (read, park,
+changed, save, discard), the note when there is no plan, the bar, the game's
+colours and the levels' rows; each keeps its model, its checks, its paint,
+its press/drag/lift and its own sections of the column.
 
-- Buys: about 450 lines out for about 120 in; one place for the colours fix;
-  the next plan editor — the move-and-collect map, Knock it down's kinds — is
-  its drawing and its checks and nothing else.
-- Costs: ideas/modularity.md tried this and stopped short "because they
-  differ". Today they differ by a list of keys and one extra file, which a
-  parameter covers. The story and adventure editors save themselves and stay
-  out.
-- Risk: three forms to drive again in a browser at 1280 and 390.
+What it came to: the three forms went from 1,432 lines to 1,072, and the
+shared module is 246 — 114 fewer in all. The sketch guessed 450 out for 120
+in; the module's own comments and the levels' rows are the difference.
+
+Found on the way, and fixed with it:
+
+- Every plan was drawn in the studio's fallback colours, never the open
+  game's (`--look-*` read off the root; the look is on `.app`, from
+  `S.look`).
+- *Take the crate out*, under a chosen thing in the world editor, named a
+  variable that was not there: the crate went, and it stayed chosen, unsaved
+  and undrawn.
+
+Held by `test/plan-editors.test.js`, written against the three copies first
+and passing on them before anything moved.
 
 ### 2. One meaning of a level, in the game
 
@@ -84,47 +64,56 @@ ask "which level" without knowing the template.
 
 ### 3. An editor a game holds, not one its type brings
 
-The grid painter is nearly engine-free already: six characters, a legend of
-made-up kinds, checks. Let any game hold it, the way any game can hold an
-extra library — a platformer, a collect game, a free-form game the builder
-wrote from nothing. The move-and-collect template stops being a template
-with an editor and becomes a game that holds the grid.
+Dann, 2026-12-28: *probably a lot more game types can support the level
+editor, like the new multiplayer games.* They can, and two of the three
+already keep the same thing the level editor paints:
 
-- Buys: "make me a level" works in a game that was never a template.
-- Costs, and the hard part: ⚠️ it meets an invariant. A type is a column so
-  that no `write_file` changes which editors somebody sees (spec/ §12). An
-  editor that appears because a file has a shape breaks that. The way that
-  keeps it: a person adds the editor, as *Add multiplayer* adds a library —
-  a row, not a file — and the six built-in squares become the game's own
-  legend with a ready-made set, so the checks ask for roles (a start, a
-  goal, what is solid) rather than for `S`, `G` and `#`.
+| game | file | what it is |
+| --- | --- | --- |
+| Sky Bridge | `config/level.js` | `LEVELS` and `SQUARES`, Roll a ball's shape — but a level has as many `S` as it has players |
+| Tag | `config/arena.js` | `ARENA`, one grid: `#` `=` `.` `S` `>` `*` and teleporters `1`–`9`, each exactly twice |
+| Sky Hop | `config/course.js` | `COURSE`, pieces at `[x, y, z]` — not a grid; a different editor |
+
+What stops the level editor opening the first two is three things it has
+hard-coded, none of them the painting:
+
+1. **Where it lives.** The pill comes from `projects.type === 'rollball'`.
+2. **What the file is called.** `config/level.js`, and `LEVELS` then
+   `SQUARES`, in that order, or it declines.
+3. **What a square can be.** Six characters are the studio's, and two rules
+   ride on them: one `S`, one `G`. Tag has five starts and no goal; Sky
+   Bridge has a start a player.
+
+So the shape of 3 is a **legend the game declares** — every character, the
+six included, as an entry: a name, a colour, solid or not, and whatever
+rules the checks need (*only one*, *exactly two*, *at least one*). Roll a
+ball's six become a ready-made legend, written into the file once. The
+editor paints with whatever the legend holds and checks what it says; a
+grid is one level or a list of them.
+
+⚠️ It meets an invariant. A type is a column so that no `write_file` changes
+which editors somebody sees (spec/ §12). An editor that appears because a
+file has a shape breaks that. The way that keeps it: a person adds the
+editor, as *Add multiplayer* adds a library — a row, not a file.
 
 ## What I would not start with
 
 One file shape for every level — a grid, things placed on it, a path, a
 backdrop — and one editor with three tools. It is where "one level editor"
-ends up if taken literally, and every game maps onto it: Roll a ball is the
-grid, Knock it down the things, racing the path, the adventure boxes on a
-backdrop. But it means moving every existing game's heart file, a much
-bigger shape for the editor to be locked to, and three good tools traded for
-one general one. Worth knowing it is there; not worth doing first.
-
-## Order
-
-1, then 2 for the two templates that have levels, then 3. 1 is small and
-changes nothing anybody sees. 2 is the one that outlives everything, so its
-calls want the most care. 3 is a product decision before it is an
-engineering one.
+ends up if taken literally, and every game maps onto it. But it means moving
+every existing game's heart file, a much bigger shape for the editor to be
+locked to, and three good tools traded for one general one.
 
 ## Questions
 
-1. Which of the three did you mean — or all of them, in that order?
-2. For 2: do existing games move onto the library, or only new ones?
-3. For 3: is a person adding an editor to any game the model you want, and
-   does it start with the grid alone?
-4. Names. The repeated part needs one in code; the library needs one, and
-   *level* already means two things here (an entry of `LEVELS`, and what a
-   piece of gear has).
+1. For 3: is a person adding the editor to a game — a button, a row — the
+   way in you want? The other way is the type, which Tag and Sky Bridge do
+   not have.
+2. For 3: does the legend live in the game's file (as `SQUARES` does), so
+   the builder can add a kind, or with the editor?
+3. For 2: do existing games move onto the library, or only new ones?
+4. Names: the library needs one, and *level* already means two things here
+   (an entry of `LEVELS`, and what a piece of gear has).
 5. Does the adventure's stage join the plan canvas? It is the one editor
-   whose boxes have never been dragged in a browser, and the one that just
-   broke the studio.
+   whose boxes have never been dragged in a browser, and the one that broke
+   the studio on 2026-12-27.

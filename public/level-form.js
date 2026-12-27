@@ -6,8 +6,9 @@
 // played, the kinds to paint with, the grid's size and the checks; the rail
 // says what the chosen kind does, and is where a made-up kind is named and
 // coloured. The model and the checks are level-editor.js; the drag plumbing
-// is plan-canvas.js; this is the interface and the loading and saving around
-// it.
+// is plan-canvas.js; the file, the bar and the levels' rows are
+// plan-editor.js, shared with the track and the world; this is what is
+// drawn, what a press paints, and the column beside it.
 //
 // Explicit Save, like the track's and the world's: a maze half-painted is a
 // level the ball cannot finish, and Save is what puts the preview on it. The
@@ -21,11 +22,12 @@ import {
   MAX_SIDE, MIN_SIDE, MAX_NAME, LEVEL_FILE,
 } from './level-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
-import { S, render, say, frozen, more } from './main.js';
-import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
+import { S, render, frozen, more } from './main.js';
+import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
-import { tryFrom } from './preview-player.js';
+import {
+  planEditor, planColours, clampAt, levelParam, levelRows,
+} from './plan-editor.js';
 
 export { LEVEL_FILE };
 
@@ -53,57 +55,34 @@ const whatOf = (ch, squares) => WHAT[ch] ?? (squares[ch]?.solid
 
 /* State --------------------------------------------------------------------- */
 
-const parked = new Map();
+// The file and everything around the canvas (plan-editor.js). What a fresh
+// read keeps of where the person was: the kind they were painting with, when
+// the game still has it, and the level they were on.
+const plan = planEditor({
+  key: 'level',
+  file: LEVEL_FILE,
+  noun: 'level',
+  verb: 'paint',
+  parse: levelModel,
+  write: levelText,
+  keep: ['tool', 'at'],
+  fresh: (read, { tool = '#', at }) => {
+    const model = { levels: read.levels, squares: read.squares };
+    return {
+      model,
+      tool: CHARS.includes(tool) || tool in model.squares ? tool : '#',
+      at: clampAt(at, model),
+    };
+  },
+});
+export const loadLevel = () => plan.load();
+export const parkLevel = () => plan.park();
+export const levelChanged = () => plan.changed();
+export const saveLevel = (opts) => plan.save(opts);
+export const discardLevel = () => plan.discard();
+const markUnsaved = () => plan.unsaved();
 
-// The level being painted, kept inside the list.
-const clampAt = (at, model) => Math.max(0, Math.min(model.levels.length - 1, at ?? 0));
-
-export async function loadLevel() {
-  const slug = S.slug;
-  const got = await readEditorFile(slug, LEVEL_FILE, levelModel);
-  if (!got) return;
-  if (got.state) {
-    S.level = got.state;
-    return;
-  }
-  const kept = parked.get(slug);
-  parked.delete(slug);
-  const { text, etag, read } = got;
-  const { tool = '#', at } = S.level ?? {};
-  if (kept && kept.etag === etag) {
-    S.level = { text, etag, model: kept.model, dirty: true, tool: kept.tool, at: kept.at };
-    return;
-  }
-  if (kept) say(`${LEVEL_FILE} changed since you were last here, so the edits you had not saved were dropped.`, true);
-  const model = { levels: read.levels, squares: read.squares };
-  S.level = {
-    text, etag, model, dirty: false,
-    tool: CHARS.includes(tool) || tool in model.squares ? tool : '#',
-    at: clampAt(at, model),
-  };
-}
-
-export function parkLevel() {
-  const st = S.level;
-  if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, { model: st.model, etag: st.etag, tool: st.tool, at: st.at });
-}
-
-export function levelChanged() {
-  const st = S.level;
-  if (st?.saving) return;
-  if (st?.model && st.dirty) {
-    st.stale = true;
-    say(`${LEVEL_FILE} changed while you were working on it. What you have is still here — Save will ask which to keep.`);
-    render();
-    return;
-  }
-  loadLevel().then(render);
-}
-
-// The address's ?level=, counted from 1, and only past the first: a link to
-// the level editor means its front door.
-export const levelView = () => (S.level?.model && S.level.at > 0 ? String(S.level.at + 1) : null);
+export const levelView = () => levelParam(S.level);
 
 export function selectLevel(n) {
   const st = S.level;
@@ -111,58 +90,7 @@ export function selectLevel(n) {
   st.at = clampAt(Number(n) - 1 || 0, st.model);
 }
 
-export async function saveLevel({ force = false } = {}) {
-  const st = S.level;
-  if (!st?.model) return false;
-  const text = levelText(st.model);
-  st.saving = true;
-  const etag = await writeEditorFile(LEVEL_FILE, text, {
-    etag: st.etag, force, editor: 'level', noun: 'level',
-  });
-  st.saving = false;
-  if (etag === null) return false;
-  if (S.level === st) {
-    st.etag = etag;
-    st.text = text;
-    st.dirty = false;
-    st.stale = false;
-  }
-  S.previewNonce += 1;
-  await refreshFiles();
-  say(`Saved ${LEVEL_FILE}.`);
-  render();
-  return true;
-}
-
-export async function discardLevel() {
-  if (S.level) S.level.dirty = false;
-  await loadLevel();
-  render();
-}
-
-// An edit: the file will differ, and the bar says so in place.
-function markUnsaved() {
-  S.level.dirty = true;
-  const status = document.getElementById('level-status');
-  if (status) status.textContent = 'Not saved yet';
-  const save = document.getElementById('level-save');
-  if (save) save.disabled = frozen();
-}
-
 /* Drawing ------------------------------------------------------------------- */
-
-// The game's own colours, off the shell, since the plan stands in for it.
-function colours() {
-  const css = typeof getComputedStyle === 'function'
-    ? getComputedStyle(document.documentElement) : null;
-  const read = (name, fallback) => (css?.getPropertyValue(name)?.trim() || fallback);
-  return {
-    primary: read('--look-primary', '#4fc3f7'),
-    accent: read('--look-accent', '#b39ddb'),
-    deep: read('--look-deep', '#0e1726'),
-    danger: read('--danger', '#ff5470'),
-  };
-}
 
 // A letter in the middle of a square, in the plan's dark.
 function letter(ctx, ch, mid, deep, px) {
@@ -177,7 +105,7 @@ function paintPlan(ctx, px, st) {
   const { squares } = st.model;
   const level = st.model.levels[st.at];
   const { rows } = level;
-  const c = colours();
+  const c = planColours();
   const can = reachable(level, squares);
   ctx.fillStyle = c.deep;
   ctx.fillRect(0, 0, rows[0].length * CELL, rows.length * CELL);
@@ -226,22 +154,11 @@ function paintPlan(ctx, px, st) {
 
 /* The editor ----------------------------------------------------------------- */
 
-const note = (...kids) => h('div', { class: 'plan-editor' }, h('div', { class: 'pad muted' }, ...kids));
-
 export function renderLevelEditor() {
-  const st = S.level;
-  if (!st) return note(h('p', { text: 'Reading the level…' }));
-  if (st.missing) return note(h('p', { text: `There is no ${LEVEL_FILE} in this game, so there is no level to paint here.` }));
-  if (st.grown) {
-    return note(
-      h('p', { text: grownLine(st, LEVEL_FILE, 'level') }),
-      h('p', {}, h('button', { class: 'link', text: 'Open it under Files', onclick: () => chooseFile(LEVEL_FILE) })),
-    );
-  }
-  if (S.open?.path === LEVEL_FILE) {
-    return note(h('p', { text: `${LEVEL_FILE} is open as text under Files. Close it there to come back to the level.` }));
-  }
+  const instead = plan.note();
+  if (instead) return instead;
 
+  const st = S.level;
   const { model } = st;
   const { squares } = model;
   const level = model.levels[st.at];
@@ -276,28 +193,22 @@ export function renderLevelEditor() {
     remove: () => false,
   });
 
-  // The levels, in the order they are played. A row lights up because a
-  // click anywhere on it opens that level.
-  const levelRow = (lv, i) => {
-    const problems = levelChecks(lv, squares).length;
-    const { rows, cols } = levelShape(lv);
-    return h('div', {
-      class: `canvas-row${st.at === i ? ' on' : ''}`,
-      onclick: (e) => {
-        if (e.target.closest('button')) return;
-        go(i);
-      },
+  // The levels, in the order they are played (plan-editor.js): what a row
+  // says of one here is how big it is.
+  const levels = levelRows(st, {
+    menu: 'level',
+    problems: (lv) => levelChecks(lv, squares).length,
+    about: (lv) => {
+      const { rows, cols } = levelShape(lv);
+      return h('span', { class: 'hint muted mono', text: `${cols} × ${rows}` });
     },
-    h('span', { class: 'label', text: `Level ${i + 1}` }),
-    problems ? h('span', { class: 'hint warn', text: `⚠ ${problems}` }) : null,
-    h('span', { class: 'hint muted mono', text: `${cols} × ${rows}` }),
-    ro ? null : more(`level:${i}`, [
-      { text: 'Duplicate', title: 'A copy of this level right after it', onPick: () => changed(duplicateLevel(model, i)) },
-      i > 0 && { text: 'Move earlier', onPick: () => changed(moveLevel(model, i, -1)) },
-      i < model.levels.length - 1 && { text: 'Move later', onPick: () => changed(moveLevel(model, i, 1)) },
-      model.levels.length > 1 && { text: 'Delete', danger: true, onPick: () => changed(deleteLevel(model, i)) },
-    ], { label: `More about level ${i + 1}` }));
-  };
+    go,
+    changed,
+    ops: {
+      add: addLevel, duplicate: duplicateLevel, move: moveLevel, remove: deleteLevel,
+    },
+    addTitle: 'A new level after this one, walled, with a start and a goal',
+  });
 
   // A kind of square the game made up, as a row: picking it paints with it,
   // and opens under the row where it is named and coloured.
@@ -338,11 +249,7 @@ export function renderLevelEditor() {
 
   const side = h('div', { class: 'plan-side scroll', 'data-scroll': 'level-side' },
     h('div', { class: 'section-label', text: 'Levels' }),
-    ...model.levels.map(levelRow),
-    ro ? null : h('button', {
-      class: 'quiet tiny', text: '+ Add a level', title: 'A new level after this one, walled, with a start and a goal',
-      onclick: () => changed(addLevel(model, st.at)),
-    }),
+    ...levels,
     h('div', { class: 'section-label', text: 'Paint with' }),
     ro ? null : h('div', { class: 'row wrap level-tools' }, ...PALETTE.map(tool)),
     made.length ? h('div', { class: 'section-label', text: 'Made up for this game' }) : null,
@@ -376,35 +283,14 @@ export function renderLevelEditor() {
       h('button', { class: 'link tiny', text: PLAY_FILE, onclick: () => chooseFile(PLAY_FILE) }),
       '.'));
 
-  const bar = h('div', { class: 'editor-bar row' },
-    h('span', { class: 'hint muted', id: 'level-status', text: st.dirty ? 'Not saved yet' : 'Saved' }),
-    h('div', { class: 'spacer' }),
-    h('button', {
-      class: 'link', text: 'Show the text', title: `Open ${LEVEL_FILE} as text under Files`,
-      onclick: async () => {
-        if (st.dirty && !(await saveLevel())) return;
-        await chooseFile(LEVEL_FILE);
-      },
-    }),
-    h('button', {
-      class: 'link', text: 'Try it', title: 'Save, then roll through this level and the ones after it in the preview',
-      onclick: async () => {
-        if (st.dirty && !(await saveLevel())) return;
-        // The template's State: this level, arrived at fresh — no coins in
-        // State is what makes Roll a ball build them again.
-        return tryFrom({ playing: true, at: st.at, coins: null });
-      },
-    }),
-    h('button', {
-      class: 'filled', id: 'level-save', text: 'Save', disabled: !st.dirty || ro,
-      onclick: () => saveLevel(),
-    }));
-
-  return h('div', { class: 'plan-editor' },
-    h('div', { class: 'plan-body' },
-      h('div', { class: 'plan-canvas-box' }, canvas),
-      side),
-    bar);
+  return plan.frame({
+    canvas,
+    side,
+    tryTitle: 'Save, then roll through this level and the ones after it in the preview',
+    // The template's State: this level, arrived at fresh — no coins in State
+    // is what makes Roll a ball build them again.
+    tryState: () => ({ playing: true, at: st.at, coins: null }),
+  });
 }
 
 /* A made-up square's fields ---------------------------------------------------- */

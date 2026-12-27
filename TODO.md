@@ -159,11 +159,11 @@ deliberately deferred.
   no rate limit outside login, and sessions that never expire or rotate
 - give Knock it down levels and kinds of body it makes up, the way Roll a ball
   has them — ideas/knockdown-levels.md, three questions waiting
-- decide what standard level editors means — the repeated part once, a
-  library for levels, an editor any game can hold — ideas/level-editors.md,
+- let any game hold the level editor, its squares a legend the game declares —
+  Tag and Sky Bridge already keep such a grid — ideas/level-editors.md step 3,
   five questions waiting
-- draw the plan editors in the open game's colours: all three read `--look-*`
-  off the root, where only the studio's fallback is (ideas/level-editors.md)
+- give games one meaning of a level, as a library — ideas/level-editors.md
+  step 2
 - decide how a free-form game reaches three.js and a 3D physics engine —
   ideas/open-engines.md, three questions waiting
 - read a Game Design *Something else…* answer with Jev: the answers as

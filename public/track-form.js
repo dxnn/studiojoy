@@ -5,8 +5,9 @@
 // a puddle to move it. Beside it a column for the width, what is on the road,
 // and the checks; the selected point's or thing's own numbers are the rail's.
 // The model reading, the file writing, the geometry and the checks are
-// track-editor.js; this is the interface, and the loading and saving around
-// it.
+// track-editor.js; the file and the bar are plan-editor.js, shared with the
+// world and the level; this is what is drawn, what a drag does, and the
+// column beside it.
 //
 // Explicit Save, unlike the story's and the adventure's: a track half-dragged
 // is a race nobody can finish, and Save is what puts the preview on the new
@@ -21,12 +22,11 @@ import {
 import { parseConfigFile } from './config-file.js';
 import { h, inspector, fieldRow } from './dom.js';
 import {
-  S, render, send, say, frozen, encodePath, more,
+  S, render, send, frozen, encodePath, more,
 } from './main.js';
-import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
+import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
-import { tryFrom } from './preview-player.js';
+import { planEditor, planColours } from './plan-editor.js';
 
 export { TRACK_FILE };
 
@@ -37,8 +37,6 @@ const NAMES = { rock: 'a rock', boost: 'a boost pad', puddle: 'a puddle' };
 const LABELS = { rock: 'Rock', boost: 'Boost pad', puddle: 'Puddle' };
 
 /* State --------------------------------------------------------------------- */
-
-const parked = new Map();
 
 // The two numbers the checks want from the game's own play.js, when the
 // file has them in the plain shape: how fast a rival goes and how long the
@@ -57,119 +55,39 @@ async function loadPlay(slug) {
   return { RIVAL_SPEED: num('RIVAL_SPEED'), COUNTDOWN: num('COUNTDOWN'), LAPS: num('LAPS'), RIVALS: num('RIVALS') };
 }
 
-export async function loadTrack() {
-  const slug = S.slug;
-  const [got, play] = await Promise.all([
-    readEditorFile(slug, TRACK_FILE, trackModel),
-    loadPlay(slug),
-  ]);
-  if (!got) return;
-  if (got.state) {
-    S.track = got.state;
-    return;
-  }
-  const kept = parked.get(slug);
-  parked.delete(slug);
-  const { text, etag, read } = got;
-  if (kept && kept.etag === etag) {
-    S.track = {
-      text, etag, model: kept.model, play, dirty: true, selected: kept.selected,
-    };
-    return;
-  }
-  if (kept) say(`${TRACK_FILE} changed since you were last here, so the track edits you had not saved were dropped.`, true);
-  S.track = {
-    text,
-    etag,
+// The file and everything around the canvas (plan-editor.js). The game's own
+// play.js is read beside the track, for the checks.
+const plan = planEditor({
+  key: 'track',
+  file: TRACK_FILE,
+  noun: 'track',
+  verb: 'draw',
+  parse: trackModel,
+  write: trackText,
+  keep: ['selected'],
+  beside: async (slug) => ({ play: await loadPlay(slug) }),
+  fresh: (read) => ({
     model: {
       width: read.width, points: read.points, start: read.start, things: read.things,
     },
-    play,
-    dirty: false,
     selected: null,
-  };
-}
-
-export function parkTrack() {
-  const st = S.track;
-  if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, { model: st.model, etag: st.etag, selected: st.selected });
-}
-
-export function trackChanged() {
-  const st = S.track;
-  if (st?.saving) return;
-  if (st?.model && st.dirty) {
-    st.stale = true;
-    say(`${TRACK_FILE} changed while you were working on it. What you have is still here — Save will ask which to keep.`);
-    render();
-    return;
-  }
-  loadTrack().then(render);
-}
-
-export async function saveTrack({ force = false } = {}) {
-  const st = S.track;
-  if (!st?.model) return false;
-  const text = trackText(st.model);
-  st.saving = true;
-  const etag = await writeEditorFile(TRACK_FILE, text, {
-    etag: st.etag, force, editor: 'track', noun: 'track',
-  });
-  st.saving = false;
-  if (etag === null) return false;
-  if (S.track === st) {
-    st.etag = etag;
-    st.text = text;
-    st.dirty = false;
-    st.stale = false;
-  }
-  S.previewNonce += 1;
-  await refreshFiles();
-  say(`Saved ${TRACK_FILE}.`);
-  render();
-  return true;
-}
-
-export async function discardTrack() {
-  if (S.track) S.track.dirty = false;
-  await loadTrack();
-  render();
-}
-
-// An edit: the file will differ, and the bar says so in place — a render here
-// would replace the slider under the finger.
-function markUnsaved() {
-  const st = S.track;
-  st.dirty = true;
-  const status = document.getElementById('track-status');
-  if (status) status.textContent = 'Not saved yet';
-  const save = document.getElementById('track-save');
-  if (save) save.disabled = frozen();
-}
+  }),
+});
+export const loadTrack = () => plan.load();
+export const parkTrack = () => plan.park();
+export const trackChanged = () => plan.changed();
+export const saveTrack = (opts) => plan.save(opts);
+export const discardTrack = () => plan.discard();
+const markUnsaved = () => plan.unsaved();
 
 /* Drawing ------------------------------------------------------------------- */
-
-// The studio's own colours, off the shell: the track wears the game's look
-// the way the story's stage does, since it is standing in for the game.
-function colours() {
-  const css = typeof getComputedStyle === 'function'
-    ? getComputedStyle(document.documentElement) : null;
-  const read = (name, fallback) => (css?.getPropertyValue(name)?.trim() || fallback);
-  return {
-    primary: read('--look-primary', '#ffb347'),
-    accent: read('--look-accent', '#5fd3bc'),
-    deep: read('--look-deep', '#0b1a0f'),
-    danger: read('--danger', '#ff5470'),
-  };
-}
 
 // Handles are a thumb's size on screen whatever the canvas is scaled to, so
 // everything drawn for the hand is measured in screen pixels and scaled up.
 function paint(ctx, px, st) {
   const { model, selected } = st;
   const { points, width, things } = model;
-  const c = colours();
+  const c = planColours();
 
   ctx.fillStyle = c.deep;
   ctx.fillRect(0, 0, WORLD.width, WORLD.height);
@@ -288,22 +206,11 @@ function paint(ctx, px, st) {
 
 /* The editor ----------------------------------------------------------------- */
 
-const note = (...kids) => h('div', { class: 'plan-editor' }, h('div', { class: 'pad muted' }, ...kids));
-
 export function renderTrackEditor() {
-  const st = S.track;
-  if (!st) return note(h('p', { text: 'Reading the track…' }));
-  if (st.missing) return note(h('p', { text: `There is no ${TRACK_FILE} in this game, so there is no track to draw here.` }));
-  if (st.grown) {
-    return note(
-      h('p', { text: grownLine(st, TRACK_FILE, 'track') }),
-      h('p', {}, h('button', { class: 'link', text: 'Open it under Files', onclick: () => chooseFile(TRACK_FILE) })),
-    );
-  }
-  if (S.open?.path === TRACK_FILE) {
-    return note(h('p', { text: `${TRACK_FILE} is open as text under Files. Close it there to come back to the track.` }));
-  }
+  const instead = plan.note();
+  if (instead) return instead;
 
+  const st = S.track;
   const { model } = st;
   const ro = frozen();
   const checks = trackChecks(model, st.play);
@@ -423,35 +330,7 @@ export function renderTrackEditor() {
       h('button', { class: 'link tiny', text: PLAY_FILE, onclick: () => chooseFile(PLAY_FILE) }),
       '.'));
 
-  /* The bar --------------------------------------------------------------- */
-
-  const bar = h('div', { class: 'editor-bar row' },
-    h('span', { class: 'hint muted', id: 'track-status', text: st.dirty ? 'Not saved yet' : 'Saved' }),
-    h('div', { class: 'spacer' }),
-    h('button', {
-      class: 'link', text: 'Show the text', title: `Open ${TRACK_FILE} as text under Files`,
-      onclick: async () => {
-        if (st.dirty && !(await saveTrack())) return;
-        await chooseFile(TRACK_FILE);
-      },
-    }),
-    h('button', {
-      class: 'link', text: 'Try it', title: 'Save, then race on this track under Play',
-      onclick: async () => {
-        if (st.dirty && !(await saveTrack())) return undefined;
-        return tryFrom();
-      },
-    }),
-    h('button', {
-      class: 'filled', id: 'track-save', text: 'Save', disabled: !st.dirty || ro,
-      onclick: () => saveTrack(),
-    }));
-
-  return h('div', { class: 'plan-editor' },
-    h('div', { class: 'plan-body' },
-      h('div', { class: 'plan-canvas-box' }, canvas),
-      side),
-    bar);
+  return plan.frame({ canvas, side, tryTitle: 'Save, then race on this track under Play' });
 }
 
 /* The selected one's fields --------------------------------------------------- */
