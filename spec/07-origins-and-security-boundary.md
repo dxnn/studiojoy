@@ -209,6 +209,15 @@ help across two, and each of those learns its talkers' addresses too. So a
 game can only ask for the 🎤; whether there is one is the studio's, and a
 microphone is asked for only when its player presses it.
 
+⚠️ **Safari has one audio session a page**, and two libraries want it. The
+sound library says `playback`, so a game sounds with an iPhone switched to
+silent; under that WebKit refuses every microphone (*AudioSession category
+is not compatible with audio capture*, met on a desk 2026-12-28). So the
+multiplayer library, from its version 2, sets `play-and-record` for as long
+as its player is talking and hands back what was there when they stop.
+Anything else that sets `navigator.audioSession` has to give way the same.
+Held by a test that refuses as WebKit does; ⚠️ never heard in a Safari.
+
 In production the two listeners sit behind separate hostnames
 (`studio.example.com`, `games.example.com`), and `GAMES_URL` names the games
 one. ⚠️ Whatever sits in front of the games one has to pass a WebSocket

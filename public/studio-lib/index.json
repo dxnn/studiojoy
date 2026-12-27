@@ -152,7 +152,7 @@
       "module": true
     },
     "multiplayer": {
-      "version": 1,
+      "version": 2,
       "core": false,
       "what": "Playing together over the network — up to 16 signed-in players in a room the studio keeps: who is here, what each says about themselves, the state they share. With a waiting screen, everybody's avatar, and a way to tell the others what just happened.",
       "shape": [

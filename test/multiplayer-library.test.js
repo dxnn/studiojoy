@@ -16,7 +16,9 @@ const settle = async () => { for (let i = 0; i < 6; i += 1) await new Promise((r
 // everything it warns about, and a clock that moves when told to.
 // `studio`: a studio is behind the page — one puts where the save is kept
 // into every page it serves, which is how the library tells.
-function page({ pathname = '/tag/', search = '', studio = false } = {}) {
+// `session`: Safari's one audio session a page, as the sound library leaves
+// it — and, as WebKit does, no microphone under a kind that only plays.
+function page({ pathname = '/tag/', search = '', studio = false, session = null } = {}) {
   const sockets = [];
   const intervals = [];
   const timeouts = [];
@@ -98,8 +100,12 @@ function page({ pathname = '/tag/', search = '', studio = false } = {}) {
       createElement: node, body, title: 'Tag', getElementById: (id) => (studio && id === 'studio-saves' ? {} : null),
     },
     navigator: {
+      ...(session ? { audioSession: session } : {}),
       mediaDevices: {
         async getUserMedia() {
+          if (session && !['auto', 'play-and-record'].includes(session.type)) {
+            throw new Error('AudioSession category is not compatible with audio capture.');
+          }
           const track = { stopped: false, stop() { track.stopped = true; } };
           tracks.push(track);
           return { getTracks: () => [track] };
@@ -132,8 +138,8 @@ const welcome = (over = {}) => ({
 });
 
 // In a room, as player 2 of two.
-function joined(options, over) {
-  const p = page();
+function joined(options, over, on) {
+  const p = page(on);
   p.M.join(options ?? { max: 4 });
   p.sockets[0].open();
   p.sockets[0].say(welcome(over));
@@ -670,4 +676,36 @@ test('⚠️ voice: only where the studio has it, only on a press, and only to s
   assert.equal(p.tracks[0].stopped, true);
   assert.equal(p.M.me.talking, false);
   assert.equal(button.style.display, 'none', 'no button out of the room: it would do nothing');
+});
+
+// Safari on a desk, 2026-12-28: the button pressed eight times, "no microphone
+// (AudioSession category is not compatible with audio capture.)" eight times.
+// The sound library had asked for a session that only plays.
+test('⚠️ voice in Safari: talking takes a session that records, and stopping hands the old one back', async () => {
+  const session = { type: 'playback' };
+  const voice = [{ urls: 'stun:stun.example:3478' }];
+  const p = joined({ max: 4, voice: true }, { voice }, { session });
+  const [button] = p.made.filter((el) => el.tag === 'button');
+
+  button.onclick();
+  await settle();
+  assert.deepEqual(p.warned, [], 'the microphone was not refused');
+  assert.equal(p.tracks.length, 1);
+  assert.equal(p.M.me.talking, true);
+  assert.equal(session.type, 'play-and-record');
+
+  // Stopped: a game sounds through a silenced iPhone again.
+  button.onclick();
+  await settle();
+  assert.equal(p.tracks[0].stopped, true);
+  assert.equal(session.type, 'playback');
+
+  // A session that will not be told: refused as before, said once, not talking.
+  const refusing = {};
+  Object.defineProperty(refusing, 'type', { get: () => 'ambient', set() {} });
+  const q = joined({ max: 4, voice: true }, { voice }, { session: refusing });
+  q.made.filter((el) => el.tag === 'button')[0].onclick();
+  await settle();
+  assert.equal(q.warned.length, 1);
+  assert.equal(q.M.me.talking, false);
 });

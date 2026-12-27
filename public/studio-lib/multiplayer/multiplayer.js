@@ -667,6 +667,26 @@ const Multiplayer = (function () {
   // Player id → { pc, audio, busy }: one connection to each other talker.
   const peers = new Map();
 
+  // ⚠️ Safari keeps one audio session a page, and the sound library asks it
+  // for "playback" so a game still sounds with an iPhone switched to silent —
+  // under which WebKit refuses every microphone ("AudioSession category is
+  // not compatible with audio capture"). So talking asks for the one kind
+  // that plays and records, and stopping hands back what was there before.
+  let sessionWas = null;
+  function session(talking) {
+    const s = navigator.audioSession;
+    if (!s) return;
+    try {
+      if (talking) {
+        if (sessionWas === null) sessionWas = s.type;
+        s.type = "play-and-record";
+      } else if (sessionWas !== null) {
+        s.type = sessionWas;
+        sessionWas = null;
+      }
+    } catch (err) { /* a browser that will not be told keeps what it had */ }
+  }
+
   function hangUp(id) {
     const peer = peers.get(id);
     if (!peer) return;
@@ -771,6 +791,7 @@ const Multiplayer = (function () {
     if (!on) {
       if (mic) for (const track of mic.getTracks()) track.stop();
       mic = null;
+      session(false);
       update({ _voice: null });
     } else if (ice && !mic && !asking && status === "in") {
       if (players.filter((p) => p.state._voice).length >= VOICE_MOST) {
@@ -779,6 +800,7 @@ const Multiplayer = (function () {
       }
       asking = true;
       let got = null;
+      session(true);
       try {
         got = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch (err) {
@@ -791,7 +813,10 @@ const Multiplayer = (function () {
         for (const track of got.getTracks()) track.stop();
         got = null;
       }
-      if (!got) return;
+      if (!got) {
+        session(false);
+        return;
+      }
       mic = got;
       // Said before anybody is rung, so nobody hangs up on a stranger — and
       // now, whatever is left of the second's budget.
