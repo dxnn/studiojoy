@@ -4,6 +4,9 @@
    whole thing's settings, the list of what is in it and the checks; the bar
    under both. On a phone the column drops under the canvas. */
 .plan-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The bar under both, with the room every other editor's has (code-editor.css):
+   without it Saved sat on the pane's edge and Save ran off the other. */
+.plan-editor > .editor-bar { padding: 9px 14px; border-top: 1px solid var(--border); }
 .plan-body { flex: 1; min-height: 0; display: flex; }
 .plan-canvas-box {
   flex: 1;
