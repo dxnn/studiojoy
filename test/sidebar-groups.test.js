@@ -1,4 +1,4 @@
-// The games list's groups (spec/ §6): four of them, Archived last, each
+// The games list's groups (spec/ §6): five of them, Archived last, each
 // folding away behind its own heading, Archived folded to begin with. The
 // four things worth holding are that an archived game leaves the other
 // groups whatever else is true of it, that folding is remembered, that a
@@ -28,10 +28,11 @@ const game = (slug, extra) => ({
 });
 
 const GAMES = [
-  game('tank', { mine: true }),
+  game('tank', { mine: true, originator: true }),
+  game('pong', { mine: true }),
   game('kart', { open_edit: true }),
   game('maze'),
-  game('old-tank', { mine: true, archived: true }),
+  game('old-tank', { mine: true, originator: true, archived: true }),
   game('old-maze', { archived: true }),
 ];
 
@@ -56,26 +57,68 @@ const headings = (tree) => all(tree)
 
 const names = (tree) => withClass(tree, 'iname').map((n) => n.textContent);
 
-test('four groups, Archived last', () => {
+test('five groups, Archived last', () => {
   store.clear();
-  assert.deepEqual(headings(open()), ['Yours', 'Open to everyone', 'Everyone else’s', 'Archived']);
+  assert.deepEqual(headings(open()), [
+    'Games you started', 'Games you helped', 'Games you can help', 'Other games', 'Archived games',
+  ]);
 });
 
-// The three groups above Archived are about what you may do to a game. There
+// ⚠️ Started and helped were one group, *Yours*, until 2026-12-28. Helped is
+// a hand in somebody else's game: one of its editors, or — `helped`, from
+// the studio — somebody who has asked its builder for something, whether or
+// not the game is still open to them. Never the game you made yourself.
+test('a game you helped is one somebody else started', () => {
+  store.clear();
+  const tree = open({
+    projects: [
+      game('made', { mine: true, originator: true, helped: true }),
+      game('edits', { mine: true }),
+      game('asked', { open_edit: true, helped: true }),
+      game('asked-once', { helped: true }),
+      game('could', { open_edit: true }),
+      game('theirs'),
+    ],
+  });
+  assert.deepEqual(names(tree), ['made', 'edits', 'asked', 'asked-once', 'could', 'theirs']);
+  assert.deepEqual(
+    withClass(tree, 'group-head').map((head) => `${textOf(withClass(head, 'glabel')[0])} ${textOf(withClass(head, 'gcount')[0])}`),
+    ['Games you started 1', 'Games you helped 3', 'Games you can help 1', 'Other games 1'],
+  );
+});
+
+// A list of galleries says galleries, and folds apart from the games.
+test('galleries are grouped the same way, under their own noun', () => {
+  store.clear();
+  store.set('gs.group-mine', 'closed');
+  const projects = [
+    game('trip', { kind: 'gallery', mine: true, originator: true }),
+    game('pets', { kind: 'gallery', helped: true }),
+    game('old', { kind: 'gallery', archived: true }),
+  ];
+  open({ projects });
+  S.sideTab = 'galleries';
+  const tree = renderSidebar();
+  assert.deepEqual(headings(tree), ['Galleries you started', 'Galleries you helped', 'Archived galleries']);
+  assert.deepEqual(names(tree), ['trip', 'pets'], 'the games’ folding is not theirs');
+  S.sideTab = 'games';
+});
+
+// The four groups above Archived are about what you may do to a game. There
 // is nothing you may do to an archived one, so being yours does not keep it
 // up there — which is what the italic rows scattered through them were.
 test('an archived game is only ever in Archived', () => {
   store.clear();
-  assert.deepEqual(names(open()), ['tank', 'kart', 'maze']);
+  assert.deepEqual(names(open()), ['tank', 'pong', 'kart', 'maze']);
   store.set('gs.group-archived', 'open');
-  assert.deepEqual(names(open()), ['tank', 'kart', 'maze', 'old-tank', 'old-maze']);
+  assert.deepEqual(names(open()), ['tank', 'pong', 'kart', 'maze', 'old-tank', 'old-maze']);
 });
 
 test('Archived is shut to begin with and says how many are in it', () => {
   store.clear();
   const tree = open();
   const heads = withClass(tree, 'group-head');
-  assert.equal(heads.length, 4, 'every heading is the control that folds it');
+  assert.equal(heads.length, 5, 'every heading is the control that folds it');
   for (const head of heads) assert.ok(pressable(head), 'a heading can be pressed');
   const archived = heads.at(-1);
   assert.equal(archived.attrs['aria-expanded'], 'false');
@@ -87,9 +130,9 @@ test('a group folded away is remembered, and so is one opened', () => {
   store.clear();
   store.set('gs.group-mine', 'closed');
   const tree = open();
-  assert.deepEqual(names(tree), ['kart', 'maze'], 'Yours is folded away');
+  assert.deepEqual(names(tree), ['pong', 'kart', 'maze'], 'the ones you started are folded away');
   // The heading stays: it is how you get the group back, and it still counts.
-  assert.deepEqual(headings(tree).slice(0, 1), ['Yours']);
+  assert.deepEqual(headings(tree).slice(0, 1), ['Games you started']);
   assert.equal(withClass(withClass(tree, 'group-head')[0], 'gcount')[0].textContent, '1');
 });
 
@@ -100,7 +143,7 @@ test('a filter opens every group and takes the folding away', () => {
   store.set('gs.group-archived', 'closed');
   const tree = open({ find: 'tank' });
   assert.deepEqual(names(tree), ['tank', 'old-tank']);
-  assert.deepEqual(headings(tree), ['Yours', 'Archived']);
+  assert.deepEqual(headings(tree), ['Games you started', 'Archived games']);
   assert.equal(withClass(tree, 'group-head').length, 0, 'plain labels while filtering');
 });
 

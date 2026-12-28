@@ -78,6 +78,25 @@ function lastSaid(db, column, id) {
   };
 }
 
+// Whether somebody has had a hand in a project (Dann, 2026-12-28): asked a
+// game's builder for something — said anything in a chat of it that takes
+// helpers, since talking in Humans only is not changing a game — or put a
+// thing in a gallery. ⚠️ What the studio has a row for, and no more: a file
+// saved by hand in an open game, with nothing said, leaves only a commit,
+// and no list reads every game's history.
+function hasHelped(db, row, userId) {
+  if (row.kind === 'gallery') {
+    return Boolean(db.prepare('SELECT 1 FROM gallery_items WHERE project_id = ? AND added_by = ? LIMIT 1')
+      .get(row.id, userId));
+  }
+  return Boolean(db
+    .prepare(
+      `SELECT 1 FROM messages m JOIN chats c ON c.id = m.chat_id
+        WHERE m.user_id = ? AND m.project_id = ? AND c.bots = 1 LIMIT 1`,
+    )
+    .get(userId, row.id));
+}
+
 function projectPublic(ctx, row, user = null) {
   const db = ctx.db;
   const { at, ...last } = lastSaid(db, 'project_id', row.id);
@@ -105,6 +124,9 @@ function projectPublic(ctx, row, user = null) {
     // Whether you made it. The one thing that is the originator's alone is
     // archiving (§11), and the ··· needs to know before offering it.
     originator: user ? row.created_by === user.id : false,
+    // Whether you have had a hand in it without being one of its editors
+    // (`hasHelped`, below): the sidebar's *you helped* group.
+    helped: user ? hasHelped(db, row, user.id) : false,
     can_edit: user ? canEdit(db, row, user) : false,
     // The studio's announcements: pinned over the sidebar, written by an
     // admin, heard by everybody (server/announcements.js).

@@ -189,6 +189,36 @@ test('an open game is everybody’s to change', async (t) => {
   assert.equal(shut.status, 403);
 });
 
+// The sidebar's *you helped* (spec/ §6, 2026-12-28): a hand in a game
+// somebody else started. Being one of its editors is `mine`; `helped` is the
+// other way in — having asked its builder for something.
+test('asking a game’s builder for something is a hand in it; talking is not', async (t) => {
+  const { app, theirs } = await two(t);
+  const row = async (client) => (await client.json('GET', '/api/projects')).body.find((p) => p.slug === 'tank');
+
+  assert.deepEqual(
+    (({ originator, mine, helped }) => ({ originator, mine, helped }))(await row(theirs)),
+    { originator: false, mine: false, helped: false },
+  );
+  await theirs.json('POST', '/api/projects/tank/messages', { body: { body: 'this game is great' } });
+  assert.equal((await row(theirs)).helped, false, 'Humans only is talk');
+
+  await app.client.json('POST', '/api/projects/tank/open', { body: { open_edit: true } });
+  const work = await builderChat(app, 'tank');
+  const asked = await theirs.json('POST', '/api/projects/tank/messages', {
+    body: { body: 'make the tank faster', chat_id: work },
+  });
+  assert.equal(asked.status, 201);
+  assert.equal((await row(theirs)).helped, true);
+  assert.equal((await row(theirs)).originator, false);
+
+  // Closed again, what they did is still done.
+  await app.client.json('POST', '/api/projects/tank/open', { body: { open_edit: false } });
+  assert.equal((await row(theirs)).helped, true);
+  // The one who made it is its originator, which is what the sidebar reads first.
+  assert.equal((await row(app.client)).originator, true);
+});
+
 test('a game keeps at least one author', async (t) => {
   const { app, dann, robin } = await two(t);
   const alone = await app.client.request('DELETE', `/api/projects/tank/authors/${dann.id}`);

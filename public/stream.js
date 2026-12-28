@@ -271,6 +271,9 @@ export function applyMessage(data) {
   // And the open game's own row for that chat, which the Overview lists.
   const room = mine(data) ? S.chats.find((c) => c.id === data.chat_id) : null;
   if (room && row) Object.assign(room, { preview: row.preview, preview_from: row.preview_from });
+  // Something you said where a helper listens is a hand in that game: the
+  // sidebar's *you helped*, as the list will say it next time it is asked for.
+  if (room?.bots && row && data.user_id === S.me?.id) row.helped = true;
   // A piece's row lands behind its plan card (spec.md §8): the card's own
   // update carries what the thread shows of it, so this adds nothing to the
   // thread and marks nothing unread — the card did that when it arrived. It is

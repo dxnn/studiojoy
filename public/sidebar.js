@@ -184,21 +184,29 @@ function bell() {
 // everything has to say it was the filter.
 const nothing = (empty) => h('div', { class: 'pad muted', text: S.sideFind ? 'Nothing with that in its name.' : empty });
 
-// Four groups, in the order you care about them: the games you are an author
-// of, the ones anybody may work on, everyone else's — which you can read,
-// play and talk about, and not change — and, at the end, the ones somebody
-// has put away. A group with nothing in it says nothing: two headings over an
-// empty studio is furniture.
+// Five groups, in the order you care about them (Dann, 2026-12-28; four
+// until then, with the first two as one *Yours*): the games you made; the
+// ones somebody else made that you have had a hand in — one of their
+// editors, or somebody who has asked their builder for something (`helped`,
+// server routes/projects.js); the ones anybody may work on and you have not
+// yet; everyone else's — which you can read, play and talk about, and not
+// change — and, at the end, the ones somebody has put away. A group with
+// nothing in it says nothing: two headings over an empty studio is furniture.
 //
 // Archived is its own group rather than italic rows scattered through the
-// other three, because that is what archiving a game means: it is not
+// other four, because that is what archiving a game means: it is not
 // something you are looking for any more. It is `shut` — closed until you
-// open it — for the same reason. The other three open unless you shut them.
+// open it — for the same reason. The other four open unless you shut them.
+// Each says what it holds, a list of galleries its own noun.
+const hand = (p) => p.mine || p.helped;
 const GAME_GROUPS = [
-  { id: 'mine', label: 'Yours', of: (p) => p.mine },
-  { id: 'open', label: 'Open to everyone', of: (p) => !p.mine && p.open_edit },
-  { id: 'others', label: 'Everyone else’s', of: (p) => !p.mine && !p.open_edit },
-  { id: 'archived', label: 'Archived', of: () => true, archived: true, shut: true },
+  { id: 'mine', label: (things) => `${things} you started`, of: (p) => p.originator },
+  { id: 'helped', label: (things) => `${things} you helped`, of: (p) => !p.originator && hand(p) },
+  { id: 'open', label: (things) => `${things} you can help`, of: (p) => !p.originator && !hand(p) && p.open_edit },
+  { id: 'others', label: (things) => `Other ${things.toLowerCase()}`, of: (p) => !p.originator && !hand(p) && !p.open_edit },
+  {
+    id: 'archived', label: (things) => `Archived ${things.toLowerCase()}`, of: () => true, archived: true, shut: true,
+  },
 ];
 
 // Whether a group is showing its rows. Remembered per browser, like the tab
@@ -268,7 +276,10 @@ function gameRows(matches, kind = 'game') {
 
   const out = [];
   // Shut or open per list: shutting your games is not shutting your galleries.
-  const groups = kind === 'game' ? GAME_GROUPS : GAME_GROUPS.map((g) => ({ ...g, id: `${kind}-${g.id}` }));
+  const things = kind === 'gallery' ? 'Galleries' : 'Games';
+  const groups = GAME_GROUPS.map((g) => ({
+    ...g, id: kind === 'game' ? g.id : `${kind}-${g.id}`, label: g.label(things),
+  }));
   for (const group of groups) {
     const found = (group.archived ? games.archived : games.live).filter(group.of).sort(byUpdated);
     if (found.length === 0) continue;
