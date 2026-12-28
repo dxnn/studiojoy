@@ -22,15 +22,24 @@
 .ach-row .warn, .ach-row .ach-count, .ach-row .ach-joy { flex-shrink: 0; }
 /* The joy an achievement gives is a number worth looking at, so gold. */
 .ach-joy { color: var(--num); font-weight: 700; font-size: 12px; white-space: nowrap; }
-.ach-open .ach-chips-row { flex-wrap: wrap; }
+/* What can be done about the joy starts where the number over it does: the
+   names' column and the row's gap in from the edge. */
+.ach-open .ach-chips-row { flex-wrap: wrap; padding-left: calc(8.5em + 8px); }
 .ach-chips-row button { white-space: nowrap; }
 .ach-open { display: grid; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border); }
 .ach-open .row { flex-wrap: nowrap; }
 .ach-open .cfg-text { flex: 1; min-width: 4rem; }
 .ach-open .ach-icon-field { flex: 0 1 4rem; }
-.ach-when { flex-wrap: wrap; }
 .ach-when .cfg-text { flex: 0 1 9rem; }
 .ach-when select { max-width: 12rem; }
+/* On a phone the rule is three things beside its name, and the names'
+   column left the moment room for two letters: one under the other, each
+   in the values' column. */
+@media (max-width: 560px) {
+  .ach-open .ach-when { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 6px 8px; }
+  .ach-when > :not(.cfg-name) { grid-column: 2; }
+  .ach-when select { max-width: none; }
+}
 /* A field's name is as big as what is in the field (Dann, 2026-12-27): the
    config form's 12.5px read as smaller than the value beside it. On a
    touchscreen too, where base.css raises every field to 16px. */

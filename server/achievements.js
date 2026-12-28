@@ -51,6 +51,10 @@ export const definedAchievements = async (dir) => definedIn(await readFileAt(pat
 // library's. ⚠️ A name the code builds as it runs is not here: the preview
 // still hears those, and the editor adds them to these.
 const SAYS = /\bMoments\s*\.\s*say\(\s*(["'`])([a-z0-9-]{1,40})\1/g;
+// ⚠️ Not what a comment says: every game's config/achievements.js explains
+// itself with `Moments.say("name", value)`, and *name* was offered as a
+// moment. A `//` after a space or at the start of a line, so a URL stays.
+const COMMENTS = /\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm;
 const MAX_SAID_BYTES = 512 * 1024;
 const MAX_SAID_FILES = 80;
 export async function saidMoments(dir) {
@@ -60,7 +64,7 @@ export async function saidMoments(dir) {
   const names = new Set();
   for (const f of own) {
     const text = (await readFileAt(path.join(dir, f.path)))?.toString('utf8') ?? '';
-    for (const [, , name] of text.matchAll(SAYS)) names.add(name);
+    for (const [, , name] of text.replace(COMMENTS, '$1').matchAll(SAYS)) names.add(name);
   }
   return [...names].sort();
 }

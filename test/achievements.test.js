@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { setup, signIn, playerSignIn, startGames } from './helpers.js';
 import { UNLOCKS_PER_MINUTE, MAX_ACHIEVEMENTS_FILE_BYTES } from '../server/achievements.js';
 
@@ -179,13 +180,31 @@ test('the studio reads the moments a game’s code says by name', async (t) => {
     Moments.say(name, 1);                    // made as it runs: only a run says
     Moments.say(\`level-\${n}\`);
     Moments.say("Not A Name");
-    // NotMoments.say("nope") is somebody else's
+    // Moments.say("in-a-comment") is not the game saying it
+    /* nor Moments.say("in-a-block")
+       over two lines */
+    const page = "http://example.com"; Moments.say("after-a-url");
     notMoments.say("nor-this");
   `, 'js/game.js');
   await put(app, '<script>Moments.say("loaded")</script>', 'index.html');
   // Notes are not the game saying anything: its pages and scripts only.
   await put(app, 'Moments.say("from-a-note")', 'notes.txt');
-  assert.deepEqual(await moments(), ['level', 'loaded', 'pop', 'run-over']);
+  assert.deepEqual(await moments(), ['after-a-url', 'level', 'loaded', 'pop', 'run-over']);
+});
+
+// ⚠️ Every game's own achievements file explains itself with the call, in a
+// comment: seen in a browser offering *name* as a moment (2026-12-28).
+test('a new game’s own files say no moment by name', async (t) => {
+  const app = await setup({ publicDir: path.resolve(import.meta.dirname, '..', 'public') });
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Blank', slug: 'blank' } });
+  assert.deepEqual((await app.client.json('GET', '/api/projects/blank/achievements')).body.moments, []);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Roller', slug: 'roller', template: 'rollball' } });
+  assert.deepEqual(
+    (await app.client.json('GET', '/api/projects/roller/achievements')).body.moments,
+    ['coin', 'fall', 'goal', 'level', 'score'],
+  );
 });
 
 test('only a game has achievements', async (t) => {
