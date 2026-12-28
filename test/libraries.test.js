@@ -109,6 +109,41 @@ test('a person adds an extra, once, as one commit', async (t) => {
   }
 });
 
+// The real index's grid library (spec/ §4): it brings the level editor, so it
+// comes with a level to paint — a seed, which is the game's own file from
+// then on and never written over one the game already has.
+test('the grid library comes with a first level, and never over a level the game has', async (t) => {
+  const publicDir = path.resolve(import.meta.dirname, '..', 'public');
+  const app = await setup({ publicDir });
+  t.after(() => app.close());
+  await signIn(app);
+  const seed = fs.readFileSync(path.join(publicDir, 'templates', 'level.js'), 'utf8');
+
+  const blank = async (name) => {
+    const made = await app.client.json('POST', '/api/projects', { body: { name } });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+  };
+
+  await blank('Maze');
+  const maze = path.join(app.gamesDir, 'maze');
+  assert.equal(held(maze).grid, undefined, 'an extra: no game is born with it');
+  const res = await app.client.json('POST', '/api/projects/maze/libraries', { body: { name: 'grid' } });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.added, ['grid']);
+  assert.equal(held(maze).grid, 1);
+  assert.ok(fs.existsSync(path.join(maze, 'studio/grid.js')));
+  assert.equal(fs.readFileSync(path.join(maze, 'config/level.js'), 'utf8'), seed);
+
+  await blank('Arena');
+  const arena = path.join(app.gamesDir, 'arena');
+  const own = 'const LEVELS = [["#S#"]];\n';
+  await writeFileAt(path.join(arena, 'config/level.js'), own);
+  await commitPaths(arena, ['config/level.js'], 'a level of its own', STUDIO);
+  await app.client.json('POST', '/api/projects/arena/libraries', { body: { name: 'grid' } });
+  assert.equal(held(arena).grid, 1);
+  assert.equal(fs.readFileSync(path.join(arena, 'config/level.js'), 'utf8'), own);
+});
+
 // What makes a directory under studio-lib/ a library, for any library the
 // studio grows: its files are there, its note-bearing file carries its name
 // (buildLibraryNotes finds it by that convention), every script it asks a page
