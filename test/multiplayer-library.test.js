@@ -607,6 +607,34 @@ test('the lobby: who is here, Start for the host, and the drawn controls hidden 
   assert.ok(twice.body.classList.contains('screens-open'), 'taken off before the game is told, not after');
 });
 
+// Which map, which rules: a game's own choices belong beside Start, and the
+// lobby had nowhere for them (Tag's arena and power-ups, 2026-12-28).
+test('the lobby takes a node of the game\'s own, over Start, and the same one every time it is drawn', () => {
+  const p = joined({ max: 4 }, { host: 2 });
+  const extra = { nodeType: 1, textContent: 'Arena 2', children: [] };
+  p.M.lobby({ extra });
+  const veil = p.body.children.at(-1);
+  const words = () => within(veil).map((el) => el.textContent).filter(Boolean);
+  assert.deepEqual(words(), ['Tag', 'Ace', '★ Bo', 'Arena 2', 'Start', 'Copy the link to this room']);
+  // Somebody comes in: the card is drawn again, around the very same node.
+  p.sockets[0].say({ t: 'join', p: { id: 3, name: 'Cy', state: {} } });
+  assert.ok(words().includes('Cy'));
+  assert.ok(within(veil).includes(extra));
+  // Somebody who is not the host is shown it too: what they see is the game's to say.
+  const guest = joined({ max: 4 });
+  guest.M.lobby({ extra });
+  assert.ok(within(guest.body.children.at(-1)).includes(extra));
+  // Not while the room is still being found, and anything but a node is passed by.
+  const waiting = page();
+  waiting.M.join({ max: 4 });
+  waiting.M.lobby({ extra });
+  assert.equal(within(waiting.body.children.at(-1)).includes(extra), false);
+  const odd = joined({ max: 4 }, { host: 2 });
+  odd.M.lobby({ extra: 'words' });
+  assert.deepEqual(within(odd.body.children.at(-1)).map((el) => el.textContent).filter(Boolean),
+    ['Tag', 'Ace', '★ Bo', 'Start', 'Copy the link to this room']);
+});
+
 test('⚠️ voice: only where the studio has it, only on a press, and only to somebody the room says is talking', async () => {
   // A game may ask; whether there is a button is the studio's.
   const without = joined({ max: 4, voice: true });

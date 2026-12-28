@@ -1,14 +1,13 @@
 // Playing together over the network: up to 16 players in a room the studio
-// keeps. Everybody in one is signed in on the games site — nobody plays with
-// a stranger.
+// keeps. Everybody in one is signed in on the games site: no strangers.
 //
-//   Multiplayer.join({ max: 4 });      // once, at boot. max: seats in a room, 16 at most.
+//   Multiplayer.join({ max: 4 });      // once, at boot. max: seats in a room.
 //                                      // voice: true adds a 🎤 where the studio has voice
 //                                      // on: whoever presses it talks; p.talking says who
 //   Multiplayer.lobby({ min: 2, onStart: start, onEnd: stop });  // once too.
-//                                      // The waiting screen: who is here, a link to invite
-//                                      // with, Start for the host. Everybody's onStart runs
-//                                      // when it is pressed, or on joining a game already going
+//                                      // The waiting screen: who is here, an invite link, Start for the host.
+//                                      // Everybody's onStart runs when it is pressed, or on joining a game
+//                                      // already going. extra: a node of the game's own, over Start: its choices
 //   Multiplayer.set({ playing: false });  // the round is over: the lobby comes back
 //
 //   Multiplayer.players                // everybody here, you included, in the order they
@@ -51,8 +50,8 @@
 // late gets the state and never the sends. A key starting with _ is the
 // library's own.
 // p.level is how much that player has played together in the gear they wear.
-// In the studio's preview you are alone, in a room of one that works the
-// same: open the game in its own tab, signed in, to play with somebody.
+// The studio's preview is a room of one that works the same: open the game
+// in its own tab, signed in, to play with somebody.
 
 const Multiplayer = (function () {
   "use strict";
@@ -923,6 +922,10 @@ const Multiplayer = (function () {
           row.appendChild(who);
         }
         card.appendChild(row);
+        // The game's own choices — which map, which rules — over Start. The
+        // node is the game's: the same one goes into every card drawn, so
+        // what it holds is kept, and what it shows whom is the game's to say.
+        if (lobbyOf.extra && lobbyOf.extra.nodeType === 1) card.appendChild(lobbyOf.extra);
         const short = status === "in" ? min - players.length : 0;
         if (short > 0) {
           card.appendChild(el("p", "margin:0 0 1em;opacity:.8;", "Waiting for " + short + " more…"));
