@@ -258,7 +258,7 @@ export function dialogFor(d) {
           // and a game opens on its type's first editor, which is the cards.
           // Under one hold, or arriving would leave two entries behind and
           // Back would land in the empty half of it.
-          const editor = kind === 'gallery' ? 'gallery' : editorsFor(res.body.type)[0]?.id ?? null;
+          const editor = kind === 'gallery' ? 'gallery' : editorsFor(res.body.type, [])[0]?.id ?? null;
           await urlAs('hold', () => openProject(res.body.slug, {
             view: { chat: res.body.chat?.id, mode: editor },
           }));

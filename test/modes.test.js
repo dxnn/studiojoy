@@ -71,6 +71,35 @@ test('a game opens on its first editor only while the file under it is there', (
   assert.ok(idsOf(game('quiz')).includes('quiz'), 'and the pill stays: the type is a column');
 });
 
+// The one editor a library brings (spec/ §4, since 2026-12-28): Tag and Sky
+// Bridge were made on a blank page and keep their squares in config/level.js.
+// ⚠️ Asked of a file under studio/, which no helper can write — so still no
+// write_file changes which editors somebody sees (spec/ §12).
+test('a game that holds the grid library has the level editor, whatever it was made from', async () => {
+  const { S } = await import('../public/main.js');
+  const holding = [{ path: 'index.html' }, { path: 'studio/grid.js' }];
+  assert.deepEqual(editorsFor(null, holding).map((e) => e.id), ['level']);
+  assert.deepEqual(editorsFor('arcade', holding).map((e) => e.id), ['level']);
+  assert.deepEqual(editorsFor('quiz', holding).map((e) => e.id), ['quiz', 'level'], 'after its type\'s own');
+  assert.deepEqual(editorsFor('rollball', holding).map((e) => e.id), ['level'], 'once, where the type brings it');
+  assert.deepEqual(editorsFor('design', holding).map((e) => e.id), ['design'], 'not while it is still cards');
+  assert.equal(editorsFor(null, holding)[0].isPath('config/level.js'), true);
+  assert.doesNotMatch(editorsFor(null, holding)[0].what, /maze|ball|coin/, 'and says nothing of Roll a ball');
+
+  // A file of the game's own by that name is not the library.
+  for (const path of ['js/grid.js', 'config/grid.js', 'studio/grid.json', 'assets/studio/grid.js']) {
+    assert.equal(editorsFor(null, [{ path }]).length, 0, path);
+  }
+  // With no list handed in it is the open game's files that are asked.
+  S.files = holding;
+  assert.deepEqual(labelsOf(game()).slice(1, 3), ['Speak', 'Level']);
+  assert.deepEqual(idsOf(game()).slice(1, 3), ['chat', 'level']);
+  S.files = [];
+  assert.ok(!idsOf(game()).includes('level'));
+  // Where a game opens is its type's to say: a library's editor is a pill.
+  assert.equal(firstEditor(null, [...holding, { path: 'config/level.js' }]), undefined);
+});
+
 // A game born in Game Design opens on the cards, and has no Controls: how it
 // is held is one of them, and Make it writes the file.
 test('a game in Game Design has the cards and no Controls', () => {

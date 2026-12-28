@@ -114,7 +114,7 @@ async function makeIt() {
   }
   // Where a new game of this kind opens: its editor, else Building — with a
   // template's heart open under Code when it has no editor, as New game did.
-  const editor = editorsFor(res.body.type)[0]?.id ?? null;
+  const editor = editorsFor(res.body.type, [])[0]?.id ?? null;
   const heart = editor ? null : templates?.[res.body.type]?.heart;
   await urlAs('replace', async () => {
     await openProject(S.slug, { view: { chat: res.body.chat?.id, mode: editor } });

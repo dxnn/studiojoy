@@ -1037,10 +1037,12 @@ export async function openProject(slug, { view = null } = {}) {
   const mode = view?.mode ?? (view?.chat !== null && view?.chat !== undefined
     ? 'chat'
     : (remembered ?? first ?? 'chat'));
+  // ⚠️ The files before the mode: a library among them can bring an editor
+  // (game-types.js, editorsFor), and a mode this game has is asked of them.
+  S.files = res.body.files;
   S.mode = modeOf(mode) ?? 'chat';
   S.galleryOpen = null;
   S.photo = null;
-  S.files = res.body.files;
   S.errors = res.body.errors ?? [];
   S.pinned = new Set();
   S.open = null;

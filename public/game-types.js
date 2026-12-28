@@ -197,18 +197,39 @@ export const GAME_TYPES = {
 // game resets them all, whatever the game being left was.
 export const allEditors = () => Object.values(GAME_TYPES).flatMap((t) => t.editors);
 
-// The editors a project of this type brings, in row order. A free-form game —
-// null type, or one the studio has no entry for — brings none.
-export const editorsFor = (type) => GAME_TYPES[type]?.editors ?? [];
+// The level editor is the one editor a **library** brings as well as a type
+// (spec/ §4, since 2026-12-28): a game that holds the grid library keeps its
+// squares in the same file, whatever it was made from — Tag, Sky Bridge, the
+// next game built on a blank page. ⚠️ Asked of the file in studio/, which no
+// helper can write (server/files/paths.js), so still no write_file changes
+// which editors somebody sees (spec/ §12); a person adds it, as they add
+// multiplayer. A template that names the library has the editor from birth.
+export const GRID_LIBRARY = 'studio/grid.js';
+const [LEVEL_EDITOR] = GAME_TYPES.rollball.editors;
+const GRID_LEVEL_EDITOR = {
+  ...LEVEL_EDITOR, what: 'Every level from above — pick a kind of square and paint, no code needed',
+};
+
+// The editors a project brings, in row order: its type's, then the level
+// editor when it holds the grid library. A free-form game — null type, or one
+// the studio has no entry for — that holds none brings none. `files` is the
+// open game's unless another's is handed in; `[]` asks about the type alone.
+export const editorsFor = (type, files = S.files) => {
+  const own = GAME_TYPES[type]?.editors ?? [];
+  const grid = type !== 'design' && !own.includes(LEVEL_EDITOR)
+    && (files ?? []).some((f) => f.path === GRID_LIBRARY);
+  return grid ? [...own, GRID_LEVEL_EDITOR] : own;
+};
 
 // The mode a game opens on when neither the address nor the browser says:
 // its type's first editor, while the file under it is in the game. A quiz
 // somebody made into a racer is a quiz for good (its type is a column, spec/
 // §12) with no questions: it keeps the pill, which says so, and opens on the
 // chat rather than on a pane with nothing in it. Game Design writes its own
-// file, so it has none to lose.
+// file, so it has none to lose. Its *type's*: an editor a library brought is
+// a pill, never where the game opens.
 export const firstEditor = (type, files) => {
-  const [e] = editorsFor(type);
+  const [e] = editorsFor(type, []);
   const held = e?.isPath ?? e?.holds;
   return !held || type === 'design' || files.some((f) => held(f.path)) ? e?.id : undefined;
 };

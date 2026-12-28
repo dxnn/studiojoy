@@ -539,9 +539,15 @@ function onEvent(name, data) {
       if (data.paths.includes(CHAT_IMAGE) || data.paths.includes(HERO_IMAGE)) {
         tree.then(loadReservedImages).then(render);
       }
-      for (const e of editorsFor(S.project?.type)) {
-        if (e.isPath && data.paths.some(e.isPath)) tree.then(e.changed);
-      }
+      // Asked once the tree has landed: a library in it can bring an editor
+      // (game-types.js), and the file under that one came in the same write.
+      const slug = S.slug;
+      tree.then(() => {
+        if (S.slug !== slug) return;
+        for (const e of editorsFor(S.project?.type)) {
+          if (e.isPath && data.paths.some(e.isPath)) e.changed();
+        }
+      });
       if (S.achievements && data.paths.includes(ACHIEVEMENTS_FILE)) tree.then(achievementsChanged);
       // A tuning file changed under the tweaks: read again, tweaks laid over it.
       tweaksChanged(data.paths);
