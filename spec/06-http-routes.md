@@ -2046,7 +2046,12 @@ capture, handles measured in screen pixels, Delete for the selected thing.
 The canvas takes focus when pressed — the preview's game holds the keyboard
 otherwise, and Delete never reached the studio — and Delete is answered only
 while a plan canvas is on screen. On a phone the canvas keeps its own height
-and the column under it scrolls (`css/plan-editor.css`).
+and the column under it scrolls (`css/plan-editor.css`). Beside the canvas
+the column is three tenths of the pane, never under 250px nor over 440
+(2026-12-28; a fixed 250 before, where a kind of square's fields and the
+lines under them wrapped every third word): 306 of a 1280 screen's pane, 354
+of a 1440's, and the canvas gives up 56px of 751 at 1280 for it — the track's
+and the world's too, since the column is one rule.
 
 What the track, world and level editors are *around* that canvas is one
 module as well (`public/plan-editor.js`, since 2026-12-27; each carried its
@@ -2368,6 +2373,22 @@ time passing, so the moment shows without moving. The tweaks stay as they
 are, which is the point. A game with no State, or with something in it that
 is not plain, says so under the preview in words rather than pinning half of
 it.
+
+**The camera** (📷, Dann, 2026-12-28) is the third way to a *reserved image*,
+and the one with no upload in it: it asks the reporter for the frame on
+screen as the press lands — the **shot**'s own message with `png: true`, so
+flat colour comes back as it was drawn — and a dialog shows that picture
+over one question, which of the three the game wears it as, each said in the
+words its card under Pics wears, the one already there saying it is replaced.
+The answer is the same write the dressing dialog makes: a PNG scaled to that
+name's `fit`, one file, one commit. Nothing is stored until then, and never
+in `project_shots` — this is a file, the builder's shot is a row. Shown only
+to whoever may change the game. ⚠️ What comes back is a string from a page
+of the game's own code and becomes an `<img>`'s address, so anything that
+does not start `data:image/png;base64,` is no picture: a game drawn on no
+canvas and a game lying about its canvas both get the one sentence, and no
+dialog. Seen in the MCP browser at 1280 and 390 on a 2D and a 3D game, with
+both of those refusals; never on a finger.
 
 **Try** goes through the savepoint too — not a way in of its own (decided
 2026-10-04). *Try this scene* in the story and the adventure, *Try it* in

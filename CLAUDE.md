@@ -704,7 +704,9 @@ specified:
   keeps Save. Everything done to a thing is behind its one `···` (§6,
   ideas/calm-shell.md). A picture opens on one click, wherever it is pressed;
   the preview's `···` holds the shape to try the game in, and *Try* opens
-  Play. ⚠️ The pills are named for the senses — Speak, See, Hear, Touch,
+  Play; the camera beside Pin takes the frame on screen as one of the game's
+  three reserved images, no upload in it (seen at 1280 and 390, 2D and 3D,
+  ⚠️ never on a finger). ⚠️ The pills are named for the senses — Speak, See, Hear, Touch,
   Recall, with plain Files, Share and Play — and nothing under them is (spec/
   §6). On a phone the bar and the pills are the **phone header**: the game's
   name and `···` on one row, and the **view changer**, ‹ mode ›, holding still
