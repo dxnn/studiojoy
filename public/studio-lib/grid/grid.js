@@ -9,6 +9,9 @@
 //                            on the first, 0. False when there is no such level
 //   Grid.levels              how many levels there are
 //   Grid.level               which one is being asked about
+//   Grid.tagged("race")      the levels holding that tag, as numbers to use():
+//                            TAGS, a third list in the file, a list of words a
+//                            level — who or what it is for, the game's to say
 //   Grid.rows, Grid.cols     how big this level is
 //   Grid.at(r, c)            the character in a square; "" outside the level
 //   Grid.outside = " "       say once what is outside instead: a space, and the
@@ -48,6 +51,12 @@ const Grid = (function () {
   // script tags is nobody's problem.
   const list = () => (typeof LEVELS !== "undefined" && Array.isArray(LEVELS) ? LEVELS : []);
   const kinds = () => (typeof SQUARES !== "undefined" && SQUARES ? SQUARES : {});
+  // Every level holding a tag, in the order they are played. A file with no
+  // TAGS, or a level with no list of its own, holds none.
+  const tagged = (word) => {
+    const tags = typeof TAGS !== "undefined" && Array.isArray(TAGS) ? TAGS : [];
+    return list().map((_, n) => n).filter((n) => Array.isArray(tags[n]) && tags[n].includes(word));
+  };
 
   let level = 0;
   const NONE = [];
@@ -183,7 +192,7 @@ const Grid = (function () {
   }
 
   return {
-    use, at, solid, open, where, toWorld, toSquare, key, steps, next, keepOut,
+    use, at, solid, open, where, toWorld, toSquare, key, steps, next, keepOut, tagged,
     get levels() { return list().length; },
     get level() { return level; },
     get outside() { return outside; },

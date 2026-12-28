@@ -186,6 +186,20 @@ test('a game may say outside is a hole, and how much a body bounces back', () =>
   assert.deepEqual(hit(-1), [0, 1]);
 });
 
+// Version 3: who or what a level is for, a third list in the file. A file
+// from before has none, so every question about one answers nothing.
+test('tagged is the levels holding a tag, and none in a file with no TAGS', () => {
+  const Grid = boot(`${ARENA}const TAGS = [["2 players", "race"], ["race"]];\n`);
+  assert.deepEqual(Grid.tagged('race'), [0, 1]);
+  assert.deepEqual(Grid.tagged('2 players'), [0]);
+  assert.deepEqual(Grid.tagged('nobody'), []);
+  assert.deepEqual(boot(ARENA).tagged('race'), []);
+  // Fewer lists than levels, or something that is no list: that level has none.
+  assert.deepEqual(boot(`${ARENA}const TAGS = [["race"]];\n`).tagged('race'), [0]);
+  assert.deepEqual(boot(`${ARENA}const TAGS = ["race", null];\n`).tagged('race'), []);
+  assert.deepEqual(boot(null).tagged('race'), []);
+});
+
 test('a page with no level file has no levels, and nothing throws', () => {
   const Grid = boot(null);
   assert.equal(Grid.levels, 0);

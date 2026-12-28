@@ -7,6 +7,7 @@ import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, find, isLevelPath, addLevel, duplicateLevel,
   moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, legend, lentAll,
+  tagsOf, toggleTag, groupOf, placeInGroup, MAX_TAGS,
   MAX_SIDE, MIN_SIDE,
 } from '../public/level-editor.js';
 
@@ -235,4 +236,94 @@ test('a made-up kind takes the next free letter, and goes only when nothing is p
   while (addSquare(full)) added += 1;
   assert.equal(added, 49, 'every letter but o, S and G');
   assert.equal(levelModel(levelText(full)).ok, true, 'and every one of them reads back');
+});
+
+// Tags (2026-12-28): who or what a level is for, a third list beside the two,
+// because a level cannot stop being its rows (the compatibility law).
+test('a level\'s tags are a third list, written only when there is one', () => {
+  const m = model([['#S.G#'], ['#S.G#'], ['#S.G#']]);
+  const plain = levelText(m);
+  assert.doesNotMatch(plain, /TAGS/, 'a file with no tag is the file it always was');
+  assert.deepEqual(m.levels.map((lv) => lv.tags), [[], [], []]);
+
+  assert.equal(toggleTag(m.levels[0], '  2   players '), true);
+  assert.deepEqual(m.levels[0].tags, ['2 players'], 'kept trimmed, its spaces single');
+  assert.equal(toggleTag(m.levels[2], 'race'), true);
+  const src = levelText(m);
+  assert.match(src, /\nconst TAGS = \[\n {2}\["2 players"\],\n {2}\[\],\n {2}\["race"\],\n\];\n$/);
+  const back = levelModel(src);
+  assert.equal(back.ok, true, back.reason);
+  assert.deepEqual(back.levels.map((lv) => lv.tags), [['2 players'], [], ['race']]);
+  assert.equal(levelText(back), src, 'and reads and writes back byte for byte');
+
+  // The same word again takes it off; with the last one gone, so is the list.
+  assert.equal(toggleTag(back.levels[0], '2 players'), true);
+  assert.equal(toggleTag(back.levels[2], 'race'), true);
+  assert.equal(levelText(back), plain);
+});
+
+test('a tag is a few words, a level has a few, and anything else declines', () => {
+  const m = model([['#S.G#']]);
+  const [lv] = m.levels;
+  assert.equal(toggleTag(lv, '   '), false, 'never an empty one');
+  assert.equal(toggleTag(lv, 'x'.repeat(21)), false, 'never one too long');
+  for (let i = 0; i < MAX_TAGS; i += 1) assert.equal(toggleTag(lv, `tag ${i}`), true);
+  assert.equal(toggleTag(lv, 'one more'), false, 'never a fifth');
+  assert.equal(lv.tags.length, MAX_TAGS);
+
+  const base = text([['#S.G#'], ['#S.G#']]);
+  const withTags = (list) => `${base}const TAGS = ${list};\n`;
+  assert.equal(levelModel(withTags('[["a"]]')).ok, true, 'fewer lists than levels: the rest have none');
+  assert.deepEqual(levelModel(withTags('[["a"]]')).levels[1].tags, []);
+  for (const bad of [
+    '[["a"], ["b"], ["c"]]', // more lists than levels
+    '["a", "b"]', // a word where a list goes
+    '[["a", "a"]]', // the same tag twice
+    '[[" a"]]', // not as it would be kept
+    '[[""]]',
+    '[[1]]',
+    `[["${'x'.repeat(21)}"]]`,
+    '{}',
+  ]) assert.equal(levelModel(withTags(bad)).ok, false, bad);
+  // TAGS is the third and nothing else is: no fourth, and not before SQUARES.
+  assert.equal(levelModel(`${base}const TAGS = [];\nconst MORE = 1;\n`).ok, false);
+  assert.equal(levelModel('const LEVELS = [["#S.G#"]];\nconst TAGS = [];\n').ok, false);
+});
+
+test('a file keeps its own words over its tags', () => {
+  const src = [
+    'const LEVELS = [', '  [', '    "#S.G#",', '  ],', '];', '',
+    'const SQUARES = {};', '',
+    '// One, two, four or eight: how many a level is for.',
+    'const TAGS = [', '  ["1 player"],', '];', '',
+  ].join('\n');
+  const m = levelModel(src);
+  assert.equal(m.ok, true, m.reason);
+  assert.deepEqual(m.notes.tags, ['// One, two, four or eight: how many a level is for.']);
+  assert.match(levelText(m), /\/\/ One, two, four or eight: how many a level is for\.\nconst TAGS = \[/);
+});
+
+test('levels with the same tags are a group, each counted from its own first', () => {
+  const m = model([['#S.G#'], ['#S.G#'], ['#S.G#'], ['#S.G#'], ['#S.G#']]);
+  ['1 player', '1 player', '2 players', '1 player'].forEach((tag, i) => toggleTag(m.levels[i], tag));
+  assert.deepEqual(tagsOf(m), ['1 player', '2 players']);
+  assert.deepEqual(m.levels.map(groupOf), ['1 player', '1 player', '2 players', '1 player', '']);
+  assert.deepEqual(m.levels.map((_, i) => placeInGroup(m, i)), [1, 2, 1, 3, 1]);
+  // The same tags in another order are the same group.
+  toggleTag(m.levels[0], 'race');
+  toggleTag(m.levels[1], 'race');
+  toggleTag(m.levels[1], '1 player');
+  toggleTag(m.levels[1], '1 player');
+  assert.deepEqual(m.levels[1].tags, ['race', '1 player']);
+  assert.equal(groupOf(m.levels[0]), groupOf(m.levels[1]));
+
+  // A new level is for whoever the one it follows is for, and so is a copy;
+  // a move carries a level's tags with it.
+  assert.equal(addLevel(m, 2), 3);
+  assert.deepEqual(m.levels[3].tags, ['2 players']);
+  assert.equal(duplicateLevel(m, 3), 4);
+  m.levels[4].tags.push('x');
+  assert.deepEqual(m.levels[3].tags, ['2 players'], 'a copy of the list, not the same one');
+  assert.equal(moveLevel(m, 2, -1), 1);
+  assert.deepEqual(m.levels[1].tags, ['2 players']);
 });

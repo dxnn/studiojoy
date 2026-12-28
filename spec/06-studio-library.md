@@ -543,6 +543,16 @@ says neither has version 1's answers exactly, which is the law's whole
 demand of it: Tag and Sky Bridge are raised by the sweep and notice
 nothing.
 
+**Version 3** (2026-12-28) is one call: `Grid.tagged(word)`, the levels
+holding a tag, as the numbers `use` takes, in the order they are played.
+`TAGS` is a third list in `config/level.js` (§6) — one list of words a
+level — read when asked, like the other two; a file without it, a level
+with no list of its own, and a page with no level file all answer `[]`.
+Nothing else changed, so every game on version 2 is raised and notices
+nothing. The shape lines now say `TAGS` is part of the file's shape, and
+⚠️ to leave one the file has alone: before, they said *LEVELS and SQUARES
+and nothing else*, which a builder would have read as licence to delete it.
+
 ⚠️ **It is the one library that brings an editor**: a game holding it has
 the **level editor** (§6), whatever its type, because the file asked for is
 under `studio/` — a person's to add, never a helper's. It is added from

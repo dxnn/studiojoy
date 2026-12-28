@@ -272,6 +272,7 @@ test('a kind of square says how many of it a level has, under its row', async (t
   const st = S.level;
   const field = (ch) => {
     st.tool = ch;
+    st.open = ch;
     return byId(e.render(), 'level-square-only');
   };
   const typed = (node, value) => node.handlers.get('input')({ currentTarget: { value } });
@@ -298,6 +299,115 @@ test('a kind of square says how many of it a level has, under its row', async (t
   await e.save();
   assert.match(files[e.file].text, /"1": \{ name: "Door", colour: "#ff7ab8", solid: false, only: 4 \},/);
   assert.match(files[e.file].text, / S: \{ name: "Start", colour: "#5ad1ff", solid: false \},/);
+});
+
+// Two things a kid's dad walked into (2026-12-28): the open kind's row did
+// not close it, and the words beside Solid said "bumps into it, like a wall"
+// whatever the box held — so the floor read as a wall.
+test('a kind\'s row opens and closes it, and Solid says what the box is set to', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const e = EDITORS[0];
+  const text = [
+    'const LEVELS = [', '  [', '    "#####",', '    "#..S#",', '    "#####",', '  ],', '];', '',
+    'const SQUARES = {',
+    '  "#": { name: "Wall", colour: "#98c1d9", solid: true },',
+    '  ".": { name: "Floor", colour: "#3d5a80", solid: false },',
+    '  S: { name: "Start", colour: "#5ad1ff", solid: false },',
+    '};', '',
+  ].join('\n');
+  const files = { [e.file]: { text, etag: '"one"' } };
+  studio(files);
+  inGame(e, files);
+  await e.load();
+  const st = S.level;
+  const row = (name) => all(e.render()).find((n) => /canvas-row/.test(n.className) && textOf(n).startsWith(name));
+  // The words in the label around the Solid box, when a kind is open.
+  const solid = () => {
+    const label = all(e.render()).find((n) => n.tag === 'label' && byId(n, 'level-square-solid'));
+    return label && textOf(label);
+  };
+
+  // Nothing is open on the way in, whatever is being painted with.
+  assert.equal(st.open, null);
+  assert.equal(solid(), undefined);
+
+  press(row('Floor'));
+  assert.equal(st.tool, '.');
+  assert.equal(st.open, '.');
+  assert.match(solid(), /A player goes over it/);
+  assert.doesNotMatch(solid(), /like a wall/);
+
+  // The same row again: closed, and still what is painted with.
+  press(row('Floor'));
+  assert.equal(st.open, null);
+  assert.equal(st.tool, '.');
+  assert.match(row('Floor').className, /\bon\b/);
+  assert.equal(solid(), undefined);
+
+  // Another kind's row opens that one instead: one open at a time.
+  press(row('Floor'));
+  press(row('Wall'));
+  assert.equal(st.open, '#');
+  assert.match(solid(), /A player bumps into it, like a wall/);
+});
+
+// Sky Bridge's twenty levels were one list, numbered through, though each is
+// for one, two, four or eight players (Dann, 2026-12-28). A level's tags put
+// it in a group: a heading over each run, counted from its own first.
+test('levels with tags are in groups, and a level\'s ··· is where its tags are', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const e = EDITORS[0];
+  const text = [
+    'const LEVELS = [', '  [', '    "#S.G#",', '  ],', '  [', '    "#S.G#",', '  ],', '  [', '    "#SSG#",', '  ],', '];', '',
+    'const SQUARES = {};', '',
+    'const TAGS = [', '  ["1 player"],', '  ["1 player"],', '  ["2 players"],', '];', '',
+  ].join('\n');
+  const files = { [e.file]: { text, etag: '"one"' } };
+  studio(files);
+  inGame(e, files);
+  await e.load();
+  const st = S.level;
+  const side = () => all(e.render()).filter((n) => /level-group|canvas-row/.test(n.className ?? ''))
+    .map((n) => (/level-group/.test(n.className)
+      ? `[${textOf(n)}]`
+      : all(n).map((c) => (c.className === 'label' ? textOf(c) : '')).find((name) => /^Level \d+$/.test(name))))
+    .filter(Boolean);
+  assert.deepEqual(side(), ['[1 player]', 'Level 1', 'Level 2', '[2 players]', 'Level 1']);
+
+  // The third level's ···: Tags, ahead of the four every level has.
+  S.menu = 'level:2';
+  let items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
+  assert.deepEqual(items.map((n) => n.textContent), ['Tags', 'Duplicate', 'Move earlier', 'Delete']);
+  press(items[0]);
+  assert.equal(st.tagging, 2);
+  assert.equal(st.at, 2, 'and it is the level on the canvas');
+
+  // Open under its row: every tag the file has, its own pressed, and a field.
+  const tags = () => all(e.render()).filter((n) => n.tag === 'button' && n.attrs?.['aria-pressed'] && /players?$/.test(n.textContent));
+  assert.deepEqual(tags().map((n) => [n.textContent, n.attrs['aria-pressed']]), [['1 player', 'false'], ['2 players', 'true']]);
+  assert.ok(byId(e.render(), 'level-tag-new'));
+  press(tags()[1]);
+  assert.deepEqual(st.model.levels[2].tags, []);
+  assert.equal(st.dirty, true);
+  assert.deepEqual(side(), ['[1 player]', 'Level 1', 'Level 2', '[No tag]', 'Level 1']);
+
+  // A new word, typed: on this level, and offered to every other from now on.
+  const field = byId(e.render(), 'level-tag-new');
+  field.handlers.get('keydown')({ key: 'Enter', currentTarget: { value: ' race ' } });
+  assert.deepEqual(st.model.levels[2].tags, ['race']);
+
+  // The same item closes it, its words flipped.
+  S.menu = 'level:2';
+  items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
+  assert.equal(items[0].textContent, 'Hide tags');
+  press(items[0]);
+  assert.equal(st.tagging, null);
+  assert.equal(byId(e.render(), 'level-tag-new'), undefined);
+
+  await e.save();
+  assert.match(files[e.file].text, /const TAGS = \[\n {2}\["1 player"\],\n {2}\["1 player"\],\n {2}\["race"\],\n\];/);
 });
 
 // "Take the crate out" named a variable that was not there: the crate went,

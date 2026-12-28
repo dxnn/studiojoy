@@ -235,8 +235,14 @@ already used offered. The grid library's version 3 answers `Grid.tagged(
 "race")` with the levels that hold it — which is all Tag's picker needs to
 show only arenas, the day Tag has something else as well.
 
-Not worth building until a game has two ways of playing. Today Tag has one,
-Sky Bridge has one, and how many is already answered.
+**Built 2026-12-28**, the same day: Dann's answer was that Sky Bridge needs
+it now — its twenty levels were one list numbered through, though each is
+for one, two, four or eight players. So "how many" is a tag after all: the
+count of starts says how many a level *fits*, and the tag says who it is
+*for*, where the maker can see it and change it. What was built is the third
+list, the tags under a level's row from its `···`, levels shown in groups
+each counted from its own first, and `Grid.tagged`. Sky Bridge's file is in
+order by size and tagged, and reads the number a tag starts with.
 
 ## What I would not start with
 
@@ -257,5 +263,5 @@ locked to, and three good tools traded for one general one.
 5. Does the adventure's stage join the plan canvas? It is the one editor
    whose boxes have never been dragged in a browser, and the one that broke
    the studio on 2026-12-27.
-6. Tags on a level: a third list in the file, as above? And is there a game
-   with two ways of playing yet, or does this wait for one?
+6. Tags on a level: answered 2026-12-28 — a third list, built, Sky Bridge
+   first.

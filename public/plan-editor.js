@@ -217,33 +217,47 @@ export const levelParam = (st) => (st?.model && st.at > 0 ? String(st.at + 1) : 
 // (`about`), and what a new one, a copy, a move and a delete are (`ops`,
 // each answering where the level now is, or null). `only` is said in place
 // of the ··· and the button, for a game that cannot have a second.
+// A game whose levels are in groups (the level editor's tags) says so with
+// three more: `group`, the heading a level is under — said once, over the
+// first of a run — `place`, which of its group it is, and `extra`, what its
+// ··· has before the four; `under` is what is open beneath its row.
 export function levelRows(st, {
   menu, problems, about, go, changed, ops, addTitle, only = null,
+  group = () => '', place = (lv, i) => i + 1, extra = () => [], under = () => null,
 }) {
   const { model } = st;
   const ro = frozen();
   const count = model.levels.length;
+  const grouped = model.levels.some((lv) => group(lv));
   const row = (lv, i) => {
     const bad = problems(lv);
-    return h('div', {
-      class: `canvas-row${st.at === i ? ' on' : ''}`,
-      onclick: (e) => {
-        if (e.target.closest('button')) return;
-        go(i);
+    const name = `Level ${place(lv, i)}`;
+    const head = group(lv);
+    const first = grouped && (i === 0 || group(model.levels[i - 1]) !== head);
+    return [
+      first ? h('div', { class: 'level-group', text: head || 'No tag' }) : null,
+      h('div', {
+        class: `canvas-row${st.at === i ? ' on' : ''}`,
+        onclick: (e) => {
+          if (e.target.closest('button')) return;
+          go(i);
+        },
       },
-    },
-    h('span', { class: 'label', text: `Level ${i + 1}` }),
-    bad ? h('span', { class: 'hint warn', text: `⚠ ${bad}` }) : null,
-    about(lv),
-    ro || only ? null : more(`${menu}:${i}`, [
-      { text: 'Duplicate', title: 'A copy of this level right after it', onPick: () => changed(ops.duplicate(model, i)) },
-      i > 0 && { text: 'Move earlier', onPick: () => changed(ops.move(model, i, -1)) },
-      i < count - 1 && { text: 'Move later', onPick: () => changed(ops.move(model, i, 1)) },
-      count > 1 && { text: 'Delete', danger: true, onPick: () => changed(ops.remove(model, i)) },
-    ], { label: `More about level ${i + 1}` }));
+      h('span', { class: 'label', text: name }),
+      bad ? h('span', { class: 'hint warn', text: `⚠ ${bad}` }) : null,
+      about(lv),
+      ro || only ? null : more(`${menu}:${i}`, [
+        ...extra(lv, i),
+        { text: 'Duplicate', title: 'A copy of this level right after it', onPick: () => changed(ops.duplicate(model, i)) },
+        i > 0 && { text: 'Move earlier', onPick: () => changed(ops.move(model, i, -1)) },
+        i < count - 1 && { text: 'Move later', onPick: () => changed(ops.move(model, i, 1)) },
+        count > 1 && { text: 'Delete', danger: true, onPick: () => changed(ops.remove(model, i)) },
+      ], { label: `More about ${name.toLowerCase()}${head ? `, ${head}` : ''}` })),
+      under(lv, i),
+    ];
   };
   return [
-    ...model.levels.map(row),
+    ...model.levels.flatMap(row),
     only ? h('p', { class: 'hint muted', text: only }) : null,
     ro || only ? null : h('button', {
       class: 'quiet tiny', text: '+ Add a level', title: addTitle,

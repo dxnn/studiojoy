@@ -15,6 +15,12 @@
 // a whole level can say is levelChecks: no start, no goal, a goal the ball
 // cannot roll to, a coin nobody can reach, a level too big for a phone.
 //
+// A level may carry **tags** (2026-12-28): words the game makes up for who or
+// what a level is for — "2 players", "race". ⚠️ They are a third list, TAGS,
+// one entry a level and written only when some level has one: a level is
+// rows and nothing else to every game that reads LEVELS[n][row], so the
+// words cannot live in the level itself (the compatibility law, spec/ §4).
+//
 // ⚠️ Two kinds of file, told apart by SQUARES alone (`lentAll`). One that
 // names none of the six is **lent** all of them, with Roll a ball's meanings
 // and its checks: that template, and every game made from it. One that names
@@ -70,6 +76,12 @@ export const MAX_NAME = 30;
 export const MAX_ONLY = 99;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 const SQUARE_KEYS = ['colour,name,solid', 'colour,name,only,solid'];
+// A tag is a few words, and a level has a few of them.
+export const MAX_TAG = 20;
+export const MAX_TAGS = 4;
+// What a tag is kept as: its ends trimmed, the spaces inside it single.
+export const tagOf = (word) => String(word).trim().replace(/\s+/g, ' ');
+const isTag = (word) => word === tagOf(word) && word.length > 0 && word.length <= MAX_TAG;
 
 /* Reading ------------------------------------------------------------------ */
 
@@ -106,7 +118,7 @@ export function levelModel(text) {
     ok: false, reason: 'the file has grown past what the level editor understands',
   };
   const names = parsed.decls.map((d) => d.name).join(',');
-  if (names !== 'LEVELS' && names !== 'LEVELS,SQUARES') return grown;
+  if (!['LEVELS', 'LEVELS,SQUARES', 'LEVELS,SQUARES,TAGS'].includes(names)) return grown;
 
   const squares = {};
   const named = parsed.decls[1]?.node;
@@ -139,10 +151,26 @@ export function levelModel(text) {
     if (!(' ' in kinds) && lines.some((line) => line.length !== width)) {
       return { ok: false, reason: 'a level has a row shorter than the others' };
     }
-    levels.push({ rows: lines.map((line) => [...line.padEnd(width, ' ')]) });
+    levels.push({ rows: lines.map((line) => [...line.padEnd(width, ' ')]), tags: [] });
   }
+
+  // The tags, a list a level: fewer lists than levels is the later ones
+  // having none, and never more.
+  const tagged = parsed.decls[2]?.node;
+  if (tagged) {
+    if (tagged.kind !== 'array' || tagged.items.length > levels.length) return grown;
+    for (const [i, node] of tagged.items.entries()) {
+      if (node.kind !== 'array' || node.items.length > MAX_TAGS) return grown;
+      const words = node.items.map((item) => (item.kind === 'string' ? item.value : null));
+      if (words.some((w) => w === null || !isTag(w)) || new Set(words).size !== words.length) return grown;
+      levels[i].tags = words;
+    }
+  }
+
   const over = (decl, from) => (decl ? noteOver(text, from, decl.start) : null);
-  const afterLevels = text.indexOf('\n', list.end);
+  const after = (node) => (node ? text.indexOf('\n', node.end) : -1);
+  const afterLevels = after(list);
+  const afterSquares = after(named);
   return {
     ok: true,
     levels,
@@ -150,6 +178,7 @@ export function levelModel(text) {
     notes: {
       levels: over(parsed.decls[0], 0),
       squares: afterLevels < 0 ? null : over(parsed.decls[1], afterLevels),
+      tags: afterSquares < 0 ? null : over(parsed.decls[2], afterSquares),
     },
   };
 }
@@ -188,6 +217,11 @@ const OWN_SQUARES_NOTE = [
   '// start, a pair of doors. What a kind does is the game\'s own code.',
 ];
 
+const TAGS_NOTE = [
+  '// Who or what each level is for, in the levels\' own order: words this game',
+  '// makes up — "2 players", "race" — and reads its own way. [] is none.',
+];
+
 // A letter is its own key; anything else is written as a string.
 const keyOf = (ch) => (/^[A-Za-z]$/.test(ch) ? ch : JSON.stringify(ch));
 const entryOf = (s) => `{ name: ${JSON.stringify(s.name)}, colour: ${JSON.stringify(s.colour)}, solid: ${s.solid}${
@@ -213,6 +247,15 @@ export function levelText({ levels, squares, notes }) {
     ...kinds.map(([ch, s]) => `  ${keyOf(ch)}: ${entryOf(s)},`),
     ...(kinds.length ? ['};'] : []),
     '',
+    // Only a file with a tag in it has the list: one from before reads, and
+    // is written, as it always was.
+    ...(levels.some((lv) => lv.tags?.length) ? [
+      ...(notes?.tags ?? TAGS_NOTE),
+      'const TAGS = [',
+      ...levels.map((lv) => `  ${JSON.stringify(lv.tags ?? [])},`),
+      '];',
+      '',
+    ] : []),
   ].join('\n');
 }
 
@@ -310,14 +353,16 @@ const FRESH = ['########', '#.....G#', '#......#', '#......#', '#S.....#', '####
 
 // Each answers where the level it made or moved now is, or null when it
 // could not: the list is never empty.
+// A new level is for whoever the one it follows is for: it takes its tags.
 export function addLevel(model, after) {
   const kinds = legend(model.squares);
   const rows = FRESH.map((line) => [...line].map((ch) => (ch in kinds ? ch : '.')));
-  model.levels.splice(after + 1, 0, { rows });
+  model.levels.splice(after + 1, 0, { rows, tags: [...(model.levels[after]?.tags ?? [])] });
   return after + 1;
 }
 export function duplicateLevel(model, at) {
-  model.levels.splice(at + 1, 0, { rows: model.levels[at].rows.map((row) => [...row]) });
+  const { rows, tags = [] } = model.levels[at];
+  model.levels.splice(at + 1, 0, { rows: rows.map((row) => [...row]), tags: [...tags] });
   return at + 1;
 }
 export function moveLevel(model, at, by) {
@@ -331,6 +376,36 @@ export function deleteLevel(model, at) {
   if (model.levels.length <= 1) return null;
   model.levels.splice(at, 1);
   return Math.min(at, model.levels.length - 1);
+}
+
+/* Tags ---------------------------------------------------------------------- */
+
+// Every tag any level has, in the order they first appear.
+export const tagsOf = (model) => [...new Set(model.levels.flatMap((lv) => lv.tags ?? []))];
+
+// A level's tag put on or taken off; a new word is kept as tagOf keeps it.
+// Answers whether anything changed: never an empty word, one too long, or a
+// fifth.
+export function toggleTag(level, word) {
+  const tag = tagOf(word);
+  const tags = level.tags ?? [];
+  if (tags.includes(tag)) {
+    level.tags = tags.filter((t) => t !== tag);
+    return true;
+  }
+  if (!isTag(tag) || tags.length >= MAX_TAGS) return false;
+  level.tags = [...tags, tag];
+  return true;
+}
+
+// Which group a level is in — every level with the very same tags — and
+// which of that group it is, counted in the file's order from 1. A game with
+// levels for two players and for four counts each from its own first, and
+// so does this. '' is the group of a level with no tag.
+export const groupOf = (level) => [...(level.tags ?? [])].sort().join(' · ');
+export function placeInGroup(model, at) {
+  const group = groupOf(model.levels[at]);
+  return model.levels.slice(0, at + 1).filter((lv) => groupOf(lv) === group).length;
 }
 
 /* Changing the kinds of square -------------------------------------------------- */

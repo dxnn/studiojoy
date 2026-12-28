@@ -22,7 +22,8 @@ import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, rollable, addLevel, duplicateLevel,
   moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, CHARS, legend, lentAll,
-  MAX_SIDE, MIN_SIDE, MAX_NAME, MAX_ONLY, LEVEL_FILE,
+  tagsOf, toggleTag, groupOf, placeInGroup,
+  MAX_SIDE, MIN_SIDE, MAX_NAME, MAX_ONLY, MAX_TAG, MAX_TAGS, LEVEL_FILE,
 } from './level-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
 import { S, render, frozen, more } from './main.js';
@@ -53,15 +54,19 @@ const PALETTE = ['#', '.', ' ', 'o', 'S', 'G'];
 // Who is on the grid, in this column's words: the ball where the squares are
 // Roll a ball's, and in a game that names its own, whoever plays it.
 const who = (squares) => (lentAll(squares) ? 'The ball' : 'A player');
-const bumps = (squares) => `${who(squares)} bumps into it, like a wall`;
+// What being solid, or not, means for a kind: the words beside its Solid box,
+// which say what the box is set to — a floor that read "bumps into it, like a
+// wall" beside an empty box read as a wall (Dann, 2026-12-28).
+const does = (sq, squares) => (sq.solid
+  ? `${who(squares)} bumps into it, like a wall`
+  : `${who(squares)} ${lentAll(squares) ? 'rolls' : 'goes'} over it`);
 
 const labelOf = (ch, squares) => legend(squares)[ch]?.name ?? ch;
 function whatOf(ch, squares) {
   const sq = squares[ch];
   const lent = lentAll(squares);
   if (!sq) return lent ? WHAT[ch] : 'Plain floor.';
-  const does = sq.solid ? bumps(squares) : `${who(squares)} ${lent ? 'rolls' : 'goes'} over it`;
-  return `${lent ? 'Made up for this game. ' : ''}${does}.${sq.only ? ` A level has ${sq.only}, or none.` : ''}`;
+  return `${lent ? 'Made up for this game. ' : ''}${does(sq, squares)}.${sq.only ? ` A level has ${sq.only}, or none.` : ''}`;
 }
 
 /* State --------------------------------------------------------------------- */
@@ -76,13 +81,18 @@ const plan = planEditor({
   verb: 'paint',
   parse: levelModel,
   write: levelText,
-  keep: ['tool', 'at'],
-  fresh: (read, { tool = '#', at }) => {
+  keep: ['tool', 'open', 'at'],
+  fresh: (read, { tool = '#', open, at }) => {
     const model = { levels: read.levels, squares: read.squares, notes: read.notes };
     const kinds = legend(model.squares);
     return {
       model,
       tool: tool in kinds ? tool : '#' in kinds ? '#' : '.',
+      // The kind whose fields are open under its row, apart from the one
+      // being painted with: a second press on the row closes them.
+      open: open in model.squares ? open : null,
+      // The level whose tags are open under its row, or null.
+      tagging: null,
       at: clampAt(at, model),
     };
   },
@@ -214,8 +224,32 @@ export function renderLevelEditor() {
     remove: () => false,
   });
 
+  // A level's tags, open under its row: every tag the file has, each a
+  // button that puts it on this level or takes it off, and a field for a
+  // word nobody has used yet. Nearly wordless: the column is narrow.
+  const tagFields = (lv) => {
+    const mine = lv.tags ?? [];
+    const pick = (word) => { if (toggleTag(lv, word)) changed(null); };
+    return inspector('Tags', mine.join(' · ') || 'None',
+      h('div', { class: 'row wrap level-tools' }, ...tagsOf(model).map((tag) => h('button', {
+        class: `quiet tiny${mine.includes(tag) ? ' on' : ''}`,
+        text: tag,
+        'aria-pressed': mine.includes(tag) ? 'true' : 'false',
+        onclick: () => pick(tag),
+      }))),
+      mine.length < MAX_TAGS ? h('input', {
+        type: 'text', class: 'cfg-text', id: 'level-tag-new', maxlength: String(MAX_TAG),
+        placeholder: 'A new tag', 'aria-label': 'A new tag for this level',
+        onkeydown: (e) => { if (e.key === 'Enter') pick(e.currentTarget.value); },
+        onchange: (e) => pick(e.currentTarget.value),
+      }) : null,
+      h('p', { class: 'hint muted', text: 'Who or what this level is for. The game says what a tag means.' }));
+  };
+
   // The levels, in the order they are played (plan-editor.js): what a row
-  // says of one here is how big it is.
+  // says of one here is how big it is. Levels with tags are in groups — a
+  // heading over each run of the same tags, counted from its own first — so
+  // the levels for two players and the ones for four are not one long list.
   const levels = levelRows(st, {
     menu: 'level',
     problems: (lv) => levelChecks(lv, squares).length,
@@ -223,20 +257,32 @@ export function renderLevelEditor() {
       const { rows, cols } = levelShape(lv);
       return h('span', { class: 'hint muted mono', text: `${cols} × ${rows}` });
     },
+    group: groupOf,
+    place: (lv, i) => placeInGroup(model, i),
+    extra: (lv, i) => [{
+      text: st.tagging === i ? 'Hide tags' : 'Tags',
+      title: 'Who or what this level is for',
+      onPick: () => { st.tagging = st.tagging === i ? null : i; go(i); },
+    }],
+    under: (lv, i) => (st.tagging === i && !ro ? tagFields(lv) : null),
     go,
     changed,
-    ops: {
+    // A level made, moved or gone moves the rows under the open tags.
+    ops: Object.fromEntries(Object.entries({
       add: addLevel, duplicate: duplicateLevel, move: moveLevel, remove: deleteLevel,
-    },
+    }).map(([name, fn]) => [name, (...args) => { st.tagging = null; return fn(...args); }])),
     addTitle: lent ? 'A new level after this one, walled, with a start and a goal' : 'A new level after this one',
   });
 
   // A kind of square the game made up, as a row: picking it paints with it,
-  // and opens under the row where it is named and coloured.
+  // and opens under the row where it is named and coloured. The same press
+  // on the open one closes it again, and it is still what is painted with.
   const squareRow = ([ch, sq]) => h('div', {
     class: `canvas-row${st.tool === ch ? ' on' : ''}`,
+    'aria-expanded': st.open === ch ? 'true' : 'false',
     onclick: (e) => {
       if (e.target.closest('button')) return;
+      st.open = st.open === ch ? null : ch;
       st.tool = ch;
       render();
     },
@@ -251,6 +297,7 @@ export function renderLevelEditor() {
       onPick: () => {
         deleteSquare(model, ch);
         if (st.tool === ch) st.tool = '.';
+        if (st.open === ch) st.open = null;
         changed(null);
       },
     },
@@ -277,7 +324,7 @@ export function renderLevelEditor() {
     ro ? null : h('div', { class: 'row wrap level-tools' },
       ...PALETTE.filter((ch) => ch in kinds && !(ch in squares)).map(tool)),
     made.length && lent ? h('div', { class: 'section-label', text: 'Made up for this game' }) : null,
-    ...made.map(([ch, sq]) => [squareRow([ch, sq]), st.tool === ch ? squareFields(st) : null]),
+    ...made.map(([ch, sq]) => [squareRow([ch, sq]), st.open === ch ? squareFields(st) : null]),
     ro ? null : h('button', {
       class: 'quiet tiny', text: '+ A new kind of square',
       title: 'A square of your own — a bomb, a power-up, anything — to name, colour and paint with',
@@ -285,6 +332,7 @@ export function renderLevelEditor() {
         const ch = addSquare(model);
         if (!ch) return;
         st.tool = ch;
+        st.open = ch;
         markUnsaved();
         render();
         const name = document.getElementById('level-square-name');
@@ -330,9 +378,9 @@ function squareFields(st) {
   const { squares } = model;
   const ro = frozen();
 
-  const sq = squares[st.tool];
+  const sq = squares[st.open];
   if (sq) {
-    const ch = st.tool;
+    const ch = st.open;
     const uses = usesOf(model, ch);
     const name = h('input', {
       type: 'text', class: 'cfg-text', id: 'level-square-name', maxlength: String(MAX_NAME), disabled: ro,
@@ -376,7 +424,7 @@ function squareFields(st) {
     return inspector('Kind of square', sq.name,
       fieldRow('Name', name),
       fieldRow('Colour', colour),
-      fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: bumps(squares) }))),
+      fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: does(sq, squares) }))),
       fieldRow('How many', h('label', { class: 'row' }, only, h('span', {
         class: 'hint muted', text: sq.only ? 'in a level, or none' : 'as many as you like',
       }))),

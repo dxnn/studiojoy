@@ -2258,6 +2258,41 @@ a real drag painting crates, a third teleporter moving the first, Save
 changing two lines of the file and nothing else; *How many* typed into,
 and the level over it warned about at once. Never on a finger.
 
+**Two things a kind's row got wrong** (2026-12-28). The fields under a row
+were open whenever that kind was the one being painted with, so nothing
+closed them: they are their own state now (`open`, apart from `tool`), a
+press on the open row closes it and it is still what is painted with, and
+nothing is open on the way in. And the words beside **Solid** said *bumps
+into it, like a wall* whatever the box held, so the floor read as a wall:
+they say what the box is set to — *A player goes over it* when it is empty.
+
+**Tags** (2026-12-28, ideas/level-editors.md): who or what a level is for —
+`"2 players"`, `"race"` — words the game makes up and reads its own way.
+⚠️ A third list in the file, `TAGS`, one list of words a level in the
+levels' own order, and never a key on the level: a level is its rows to the
+grid library and to every game reading `LEVELS[n][row]`, and the
+compatibility law (§4) keeps it so. The file check takes `LEVELS`,
+`LEVELS, SQUARES` and `LEVELS, SQUARES, TAGS`, in that order and nothing
+else; fewer lists than levels is the later ones having none, more is
+declined, and so is a tag that is empty, over 20 characters, not trimmed,
+said twice, or a fifth on one level. `TAGS` is written only when some level
+has one, so a file from before is read and written as it always was, and
+the `//` lines over it are kept like the other two's. In the model the
+tags ride the level (`{ rows, tags }`), so a move carries them, a copy
+copies them, and a new level takes those of the one it follows. A level's
+`···` has **Tags** ahead of the four — *Hide tags* while they are open —
+and under its row is every tag the file has, each a button that puts it on
+or takes it off, and a field for a new word. ⚠️ Levels with tags are shown
+in **groups**: a heading over each run of levels with the very same tags
+(*No tag* for a run with none), and each level counted from its own
+group's first — so Sky Bridge's reads *1 player*: Level 1–6, *2 players*:
+Level 1–6, where it read Level 1–20. `?level=` is still the place in the
+file. A file with no tag has no headings and counts as it did.
+`Grid.tagged(word)` (the grid library's version 3, §4) is the levels
+holding one. Sky Bridge is the first game on it: its twenty levels put in
+order by size, each tagged, and `World.sets` reading the number a tag
+starts with before it counts starts.
+
 ⚠️ What a game does with more than one level is the game's: the editor
 lists them and the grid library answers about one at a time (`Grid.use`).
 Roll a ball plays them in order. Tag (2026-12-28) lets the host pick — every

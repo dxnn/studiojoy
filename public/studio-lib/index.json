@@ -173,7 +173,7 @@
       "scripts": ["studio/multiplayer.js"]
     },
     "grid": {
-      "version": 2,
+      "version": 3,
       "core": false,
       "what": "Levels made of squares — a maze, an arena, a board — painted in the studio's level editor and asked about in one call: what is in a square, where a kind is, how far one square is from another, and keeping a body out of the walls.",
       "shape": [
@@ -182,11 +182,15 @@
         "  and SQUARES, every kind of square the game has — its character the key, { name, colour, solid }",
         "  its value, and only: 2 as well when a level has exactly that many of it or none. The person",
         "  paints it in the \"level editor\" — Level, in the row of modes over this chat — and adds levels",
-        "  and kinds there. ⚠️ That file keeps its exact shape or the editor cannot open it: LEVELS and",
-        "  SQUARES and nothing else, every row of a level the same length, no character in a row that",
-        "  SQUARES does not name, and no other key on a kind. One exception: while SQUARES names none of",
-        "  # . S G o or the space, those six are the studio's own — wall, floor, start, goal, coin, hole —",
-        "  and are used without being named. Never name one of them in such a file.",
+        "  and kinds there. ⚠️ That file keeps its exact shape or the editor cannot open it: LEVELS,",
+        "  SQUARES, then TAGS if it has one, and nothing else; every row of a level the same length, no",
+        "  character in a row that SQUARES does not name, and no other key on a kind. One exception: while",
+        "  SQUARES names none of # . S G o or the space, those six are the studio's own — wall, floor,",
+        "  start, goal, coin, hole — and are used without being named. Never name one of them in such a file.",
+        "- Levels for different players or ways of playing — two players, four, a race — say so in TAGS,",
+        "  a third list in that file: one list of words a level, in the levels' order, [] for none, the",
+        "  words yours to make up. Grid.tagged(\"race\") is the levels holding one. Never a second file of",
+        "  levels, and never a level that is anything but its rows. Leave a TAGS the file has alone.",
         "- A new kind of square — a bomb, ice, a door — is one entry in SQUARES; what it does is your",
         "  code, by its character, and it is drawn in its SQUARES colour so the game looks like the plan.",
         "  Paint it into a level only if they asked for that; otherwise say it is ready to paint in Level."
