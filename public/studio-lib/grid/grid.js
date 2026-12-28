@@ -11,6 +11,8 @@
 //   Grid.level               which one is being asked about
 //   Grid.rows, Grid.cols     how big this level is
 //   Grid.at(r, c)            the character in a square; "" outside the level
+//   Grid.outside = " "       say once what is outside instead: a space, and the
+//                            edge is a hole to fall off rather than a wall
 //   Grid.solid(ch)           does that kind stop things? What SQUARES says of
 //                            it; "#" does unless SQUARES says not, and so does ""
 //   Grid.open(r, c)          can something move into that square?
@@ -30,7 +32,8 @@
 //   Grid.keepOut(body, size) push a round body out of every solid square near
 //                            it, and stop it going further in, so it slides
 //                            along a wall: { x, y, vx, vy }, or on a 3D floor
-//                            { x, z, vx, vz }
+//                            { x, z, vx, vz }. A third argument, 0 to 1, is how
+//                            much of the speed it hit with it bounces back with
 //
 // A row is counted from the top, the far end; a column from the left. A row
 // shorter than the rest ends in spaces. On a page with no config/level.js
@@ -75,9 +78,12 @@ const Grid = (function () {
   }
 
   const inside = (r, c) => r >= 0 && c >= 0 && r < rowCount() && c < colCount();
+  // What every square outside the level is: "", which is solid, until the
+  // game says a character of its own — a space, for an edge to fall off.
+  let outside = "";
   // Past the end of a short row is a space, as the level editor reads it.
   function at(r, c) {
-    if (!inside(r, c)) return "";
+    if (!inside(r, c)) return outside;
     const row = String(lines()[r]);
     return c < row.length ? row[c] : " ";
   }
@@ -88,6 +94,8 @@ const Grid = (function () {
     return kind && typeof kind.solid === "boolean" ? kind.solid : ch === "#";
   }
   const open = (r, c) => !solid(at(r, c));
+  // Somewhere a walk can go: open, and in the level — outside has no end.
+  const walkable = (r, c) => inside(r, c) && open(r, c);
   const key = (r, c) => r * colCount() + c;
   const toWorld = (r, c) => [c - (colCount() - 1) / 2, r - (rowCount() - 1) / 2];
   const toSquare = (x, y) => [Math.round(y + (rowCount() - 1) / 2), Math.round(x + (colCount() - 1) / 2)];
@@ -103,13 +111,13 @@ const Grid = (function () {
   // Outward from one square, a square at a time, over squares that are open.
   function steps(r0, c0) {
     const out = new Array(rowCount() * colCount()).fill(-1);
-    if (!open(r0, c0)) return out;
+    if (!walkable(r0, c0)) return out;
     out[key(r0, c0)] = 0;
     const queue = [[r0, c0]];
     for (let i = 0; i < queue.length; i += 1) {
       const [r, c] = queue[i];
       for (const [dr, dc] of BESIDE) {
-        if (!open(r + dr, c + dc) || out[key(r + dr, c + dc)] >= 0) continue;
+        if (!walkable(r + dr, c + dc) || out[key(r + dr, c + dc)] >= 0) continue;
         out[key(r + dr, c + dc)] = out[key(r, c)] + 1;
         queue.push([r + dr, c + dc]);
       }
@@ -123,7 +131,7 @@ const Grid = (function () {
     let best = nearer ? null : [r, c];
     let score = nearer ? Infinity : field[key(r, c)];
     for (const [dr, dc] of BESIDE) {
-      if (!open(r + dr, c + dc)) continue;
+      if (!walkable(r + dr, c + dc)) continue;
       const d = field[key(r + dr, c + dc)];
       if (!(d >= 0)) continue;
       const mine = d + (typeof pick === "function" ? pick() * 0.6 : 0);
@@ -137,8 +145,10 @@ const Grid = (function () {
 
   // A solid square is a square; a body is a circle on the floor. For each
   // solid square around it, the nearest point of that square: closer than the
-  // body's size, and the body is pushed back out and stops going that way.
-  function keepOut(body, size) {
+  // body's size, and the body is pushed back out and stops going that way —
+  // or comes back off it with `bounce` of the speed it went in with.
+  function keepOut(body, size, bounce) {
+    const back = 1 + (bounce > 0 ? Math.min(1, bounce) : 0);
     // The floor is x and y, or in 3D x and z: whichever the body has.
     const deep = "z" in body ? "z" : "y";
     const speed = "v" + deep;
@@ -165,8 +175,8 @@ const Grid = (function () {
         body[deep] = ny + uy * size;
         const into = (body.vx || 0) * ux + (body[speed] || 0) * uy;
         if (into < 0) {
-          body.vx = (body.vx || 0) - into * ux;
-          body[speed] = (body[speed] || 0) - into * uy;
+          body.vx = (body.vx || 0) - back * into * ux;
+          body[speed] = (body[speed] || 0) - back * into * uy;
         }
       }
     }
@@ -176,6 +186,9 @@ const Grid = (function () {
     use, at, solid, open, where, toWorld, toSquare, key, steps, next, keepOut,
     get levels() { return list().length; },
     get level() { return level; },
+    get outside() { return outside; },
+    // One character, or "" to have the wall back; anything else is ignored.
+    set outside(ch) { if (typeof ch === "string" && ch.length <= 1) outside = ch; },
     get rows() { return rowCount(); },
     get cols() { return colCount(); },
   };

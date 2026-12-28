@@ -170,7 +170,7 @@
       "scripts": ["studio/multiplayer.js"]
     },
     "grid": {
-      "version": 1,
+      "version": 2,
       "core": false,
       "what": "Levels made of squares — a maze, an arena, a board — painted in the studio's level editor and asked about in one call: what is in a square, where a kind is, how far one square is from another, and keeping a body out of the walls.",
       "shape": [
@@ -181,7 +181,9 @@
         "  paints it in the \"level editor\" — Level, in the row of modes over this chat — and adds levels",
         "  and kinds there. ⚠️ That file keeps its exact shape or the editor cannot open it: LEVELS and",
         "  SQUARES and nothing else, every row of a level the same length, no character in a row that",
-        "  SQUARES does not name, and no other key on a kind.",
+        "  SQUARES does not name, and no other key on a kind. One exception: while SQUARES names none of",
+        "  # . S G o or the space, those six are the studio's own — wall, floor, start, goal, coin, hole —",
+        "  and are used without being named. Never name one of them in such a file.",
         "- A new kind of square — a bomb, ice, a door — is one entry in SQUARES; what it does is your",
         "  code, by its character, and it is drawn in its SQUARES colour so the game looks like the plan.",
         "  Paint it into a level only if they asked for that; otherwise say it is ready to paint in Level."

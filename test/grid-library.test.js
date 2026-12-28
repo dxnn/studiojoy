@@ -143,6 +143,49 @@ test('keepOut pushes a round body out of what is solid and stops it going in', (
   assert.equal(Grid.open(...Grid.toSquare(stuck.x, stuck.y)), true);
 });
 
+// Version 2, for a game whose levels have an edge to fall off and a ball that
+// bounces (Roll a ball): both are said by the game, and a game that says
+// neither has version 1's wall and version 1's stop.
+test('a game may say outside is a hole, and how much a body bounces back', () => {
+  const Grid = boot(ARENA);
+  assert.equal(Grid.outside, '', 'a wall, until a game says otherwise');
+  Grid.use(1);
+  // The short row's end is a space; past it, outside.
+  assert.equal(Grid.open(1, 3), false);
+  const before = Grid.steps(1, 1);
+  Grid.outside = ' ';
+  assert.equal(Grid.outside, ' ');
+  assert.equal(Grid.at(1, 3), ' ');
+  assert.equal(Grid.at(-1, 0), ' ');
+  assert.equal(Grid.open(1, 3), true, 'somewhere to roll off to');
+  // ⚠️ A walk still ends at the level's edge: outside has no end to count to.
+  assert.deepEqual(Grid.steps(1, 1), before);
+  assert.deepEqual(Grid.next(before, 1, 2, false), [1, 2], 'nowhere further than here, in the level');
+  const off = { x: Grid.toWorld(1, 2)[0] + 0.45, y: Grid.toWorld(1, 2)[1], vx: 3, vy: 0 };
+  Grid.keepOut(off, 0.3);
+  assert.equal(off.vx, 3, 'nothing keeps it in');
+  // Anything but one character is not an answer; "" has the wall back.
+  Grid.outside = 'no';
+  Grid.outside = 7;
+  assert.equal(Grid.outside, ' ');
+  Grid.outside = '';
+  assert.equal(Grid.open(1, 3), false);
+
+  Grid.use(0);
+  const [x, y] = Grid.toWorld(2, 1);
+  const hit = (bounce) => {
+    const body = { x: x - 0.4, y, vx: -3, vy: 1 };
+    Grid.keepOut(body, 0.3, bounce);
+    return [body.vx, body.vy];
+  };
+  assert.deepEqual(hit(), [0, 1], 'stopped, as in version 1');
+  assert.deepEqual(hit(0), [0, 1]);
+  assert.deepEqual(hit(0.5), [1.5, 1], 'half of what it hit with, the other way');
+  assert.deepEqual(hit(1), [3, 1]);
+  assert.deepEqual(hit(5), [3, 1], 'never more than it came with');
+  assert.deepEqual(hit(-1), [0, 1]);
+});
+
 test('a page with no level file has no levels, and nothing throws', () => {
   const Grid = boot(null);
   assert.equal(Grid.levels, 0);
