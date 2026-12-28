@@ -203,6 +203,41 @@ Left:
 - Sky Bridge still reads the file with its own code (`js/world.js`): it has
   heights, which the grid library knows nothing of.
 
+## Who a level is for
+
+Dann, 2026-12-28: *need to think about how to handle multiplayer levels:
+it's almost like we need "tags" or something on the levels themselves, to
+distinguish who they're for.*
+
+Two different questions hide in "who":
+
+- **How many.** A level already says. It has as many start squares as it has
+  room for players — Tag's arenas have six `S` — so "fits four" is
+  `Grid.where("S").length`, and a picker can leave out an arena too small for
+  the room with nothing added to the file.
+- **Which way of playing.** A race, a round of tag, a maze alone. Nothing in
+  the squares says, and this is what a tag is for.
+
+A tag would be a word the game makes up, as a kind of square is: the studio
+keeps it and draws it, the game says what it means.
+
+Where it lives is the only hard part. ⚠️ `LEVELS` is a list of levels and a
+level is a list of rows; the grid library and every game on it read
+`LEVELS[n][row]`. Turning a level into `{ tags, rows }` breaks all of them,
+which the compatibility law forbids. So: a third list beside the two,
+
+    const TAGS = [["tag"], ["tag", "race"], []];
+
+one entry a level, missing meaning none. The editor's file check takes
+`LEVELS`, `LEVELS, SQUARES` and now a third; a file from before reads as it
+did. The level's row in the editor shows its tags as chips, with the ones
+already used offered. The grid library's version 3 answers `Grid.tagged(
+"race")` with the levels that hold it — which is all Tag's picker needs to
+show only arenas, the day Tag has something else as well.
+
+Not worth building until a game has two ways of playing. Today Tag has one,
+Sky Bridge has one, and how many is already answered.
+
 ## What I would not start with
 
 One file shape for every level — a grid, things placed on it, a path, a
@@ -222,3 +257,5 @@ locked to, and three good tools traded for one general one.
 5. Does the adventure's stage join the plan canvas? It is the one editor
    whose boxes have never been dragged in a browser, and the one that broke
    the studio on 2026-12-27.
+6. Tags on a level: a third list in the file, as above? And is there a game
+   with two ways of playing yet, or does this wait for one?

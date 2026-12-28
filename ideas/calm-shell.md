@@ -309,6 +309,47 @@ in the same commit.
    Undo and one primary button was not built: each mode's maker sits at the
    top of its body, where Code's already was, and Versions is the undo.
 
+## Crowded again (2026-12-28)
+
+Dann: *think about how to modify the menus… maybe more icons? Maybe
+submenus? It's crowded and hard to find anything. We can do a design pass
+later, but give it a thought for now.*
+
+Counted on a game with an editor of its own, as its originator:
+
+- **The pills**: ten. Overview, Speak, the editor, See, Hear, Touch, Files,
+  Recall, Share, Play. The mock this note began with had six.
+- **Under Play**: up to eleven in one row — pause, a frame on, the speed,
+  the robot, pin, back, the camera, BEST, the tweaks, `···`, Open.
+- **The game's `···`**: six. **The Overview's foot**: five, two of them new
+  this month.
+- **The sidebar**: New game, the tree, Search, four tabs, five groups.
+
+What I would try, cheapest first:
+
+1. **Icons on the pills, the words kept.** Ten words in a row are read one at
+   a time; ten pictures are found. It is also half an answer to whether
+   Touch and Recall are learned: a hand and a clock say what the word alone
+   does not. ⚠️ Drawn, not emoji — an emoji is a different picture on every
+   device, which is why the frame-on button is an SVG.
+2. **Gaps, not menus, in the pill row.** Three clumps with a little air
+   between: *the game* (Overview, Play), *making it* (Speak, the editor, See,
+   Hear, Touch, Files), *out in the world* (Recall, Share). Nothing hidden,
+   nothing moved a press further away.
+3. **Search that finds things to do.** The sidebar's box finds games. Typing
+   *dress* could offer *Add dressing*, *publish* the Publish dialog —
+   and take you there. It is the one change that answers "hard to find
+   anything" without moving a single control.
+4. **Under Play, two clumps.** The clock's controls on the left, what is done
+   *with* the game — pin, back, camera — after a gap.
+
+What I would not: **submenus**. A `···` is already the one place a thing's
+choices hide, and the rule is one of them a thing. A menu inside it is two
+presses to everything and a second place to look. Headings inside a long
+`···` do the grouping for nothing.
+
+Which menus feel worst is the question that orders this.
+
 ## Open questions
 
 - **The inspector's name.** Used here for want of one; not in the glossary
