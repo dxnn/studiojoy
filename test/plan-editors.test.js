@@ -395,8 +395,14 @@ test('levels with tags are in groups, and a level\'s ··· is where its tags ar
 
   // A new word, typed: on this level, and offered to every other from now on.
   const field = byId(e.render(), 'level-tag-new');
-  field.handlers.get('keydown')({ key: 'Enter', currentTarget: { value: ' race ' } });
+  const typed = { value: ' race ' };
+  field.handlers.get('keydown')({ key: 'Enter', currentTarget: typed });
   assert.deepEqual(st.model.levels[2].tags, ['race']);
+  // ⚠️ Enter redraws the panel, the field goes, and Chromium then says the
+  // field changed: the same word a second time took the tag straight back
+  // off. The field is emptied as its word is taken, so that says nothing.
+  field.handlers.get('change')({ currentTarget: typed });
+  assert.deepEqual(st.model.levels[2].tags, ['race'], 'still on');
 
   // The same item closes it, its words flipped.
   S.menu = 'level:2';

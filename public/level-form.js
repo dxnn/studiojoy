@@ -81,8 +81,8 @@ const plan = planEditor({
   verb: 'paint',
   parse: levelModel,
   write: levelText,
-  keep: ['tool', 'open', 'at'],
-  fresh: (read, { tool = '#', open, at }) => {
+  keep: ['tool', 'open', 'at', 'tagging'],
+  fresh: (read, { tool = '#', open, at, tagging }) => {
     const model = { levels: read.levels, squares: read.squares, notes: read.notes };
     const kinds = legend(model.squares);
     return {
@@ -91,8 +91,10 @@ const plan = planEditor({
       // The kind whose fields are open under its row, apart from the one
       // being painted with: a second press on the row closes them.
       open: open in model.squares ? open : null,
-      // The level whose tags are open under its row, or null.
-      tagging: null,
+      // The level whose tags are open under its row, or null. Kept across a
+      // save, as the level on the canvas is: a tag added and saved left the
+      // panel shut on the next one.
+      tagging: tagging != null && tagging < model.levels.length ? tagging : null,
       at: clampAt(at, model),
     };
   },
@@ -230,6 +232,14 @@ export function renderLevelEditor() {
   const tagFields = (lv) => {
     const mine = lv.tags ?? [];
     const pick = (word) => { if (toggleTag(lv, word)) changed(null); };
+    // ⚠️ The field is emptied before its word is taken: Enter redraws the
+    // panel, the field it was typed in goes, and a browser then says it
+    // changed — which took the tag straight back off (seen in Chromium).
+    const add = (e) => {
+      const word = e.currentTarget.value;
+      e.currentTarget.value = '';
+      pick(word);
+    };
     return inspector('Tags', mine.join(' · ') || 'None',
       h('div', { class: 'row wrap level-tools' }, ...tagsOf(model).map((tag) => h('button', {
         class: `quiet tiny${mine.includes(tag) ? ' on' : ''}`,
@@ -240,8 +250,8 @@ export function renderLevelEditor() {
       mine.length < MAX_TAGS ? h('input', {
         type: 'text', class: 'cfg-text', id: 'level-tag-new', maxlength: String(MAX_TAG),
         placeholder: 'A new tag', 'aria-label': 'A new tag for this level',
-        onkeydown: (e) => { if (e.key === 'Enter') pick(e.currentTarget.value); },
-        onchange: (e) => pick(e.currentTarget.value),
+        onkeydown: (e) => { if (e.key === 'Enter') add(e); },
+        onchange: add,
       }) : null,
       h('p', { class: 'hint muted', text: 'Who or what this level is for. The game says what a tag means.' }));
   };
