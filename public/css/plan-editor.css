@@ -34,8 +34,12 @@
 /* It takes focus only so Delete reaches the studio; the chosen thing's white
    outline already says where the keyboard is. */
 .plan-canvas:focus { outline: none; }
+/* The column takes three tenths of the pane, between a width its fields just
+   fit and one its sentences still read well at: at a fixed 250 a kind of
+   square's fields and the lines under them wrapped every third word while the
+   canvas sat in room it could not use. */
 .plan-side {
-  flex: 0 0 250px;
+  flex: 0 0 clamp(250px, 30%, 440px);
   border-left: 1px solid var(--border);
   padding: 8px 12px 14px;
   display: flex;
