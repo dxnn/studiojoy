@@ -62,18 +62,6 @@ deliberately deferred.
 - merge several pictures into one sprite sheet on the way into the studio
   collection — a thing's moods, angles or frames as one strip rather than a
   row each; today `Duplicate…` puts in one picture at a time (spec/ §3)
-- the svgsilh half of `npm run pullart` is still written and never run: the
-  1,775 pictures in `public/big-set/` are Kenney and PhyloPic, and neither
-  `index.json` nor `licences.txt` has an svgsilh entry. No longer urgent —
-  there is enough art (said 2026-09-11) — so this is only worth a laptop's
-  ten minutes if somebody wants the ~1,100 silhouettes. Everything around the
-  fetching *is* checked: the parser against the site's real markup
-  (`test/svgsilh.test.js`), and the pick path in a browser against a stand-in
-  silhouette (600×300 in, 255×128 PNG out, the strip shave firing). It
-  refuses in three seconds from this sandbox, which is the Cloudflare 403
-- live **summon**: an Openverse-backed search past the repo, server-proxied,
-  restricted to subject-bounded CC0 sources. Designed and measured, unbuilt —
-  the big set may turn out to be enough, which is why it waits (ideas/summon.md)
 - the standard set is short of **moods**: 30 animal faces, one expression
   each, so a cast member cannot look happy and then worried. More CC0 faces
   with several moods, or the same animals redrawn — `npm test` checks the
@@ -106,17 +94,10 @@ deliberately deferred.
   playtime set, left to ring and set again is two notifications to
   everybody each time, and calling one off deletes the row a count would
   need (spec/ §3)
-- the point-and-click control scheme: `Input.point()`, an answer about
-  coordinate space, and a drawn controller cursor (ideas/control-schemes.md,
-  "Deferred, and why")
 - let a controller drive a null-controller game's own buttons — pad and arrow
   focus-cycling with a loud focus ring. ⚠️ It cannot live in `input.js` as it
   is: a page of buttons has no frame loop to call `Input.update()`, so it
   wants a heartbeat of its own (ideas/control-schemes.md, "The sixth")
-- add, rename and remove a *verb* in Controls. ⚠️ Left out on purpose: `left`,
-  `thrust` and `boost` are the game's own words and `Input.held("thrust")` is
-  in its code, so a rename in a form is a silent code break. It wants either
-  the builder doing both halves or a search of the tree first
 - when the shape changes, the notes at the top of `config/controls.js` still
   describe the shape the game was seeded with. Either the panel swaps that
   block for the new shape's, or the presets are made shape-neutral and the
@@ -124,9 +105,6 @@ deliberately deferred.
   vocabulary a hand-editor wants (ideas/control-schemes.md, "Picking one")
 - the pixel editor's next steps (ideas/pixel-editor.md): pinch to zoom (1);
   and selection and move, then mirror, flip, rotate and nudge (5–7)
-- a fourth screens snippet: the choices list, from asteriskoids' upgrade
-  cards — deferred from the snippets build as much bigger than board/rows,
-  and it wants a real second game asking for it first
 - finish the achievements helper (ideas/achievements.md): run it live against
   a real game once, the last step of the build, and the rest is built and
   green; then make it a *microhelper*, now that the story's fill and drawn
