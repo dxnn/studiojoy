@@ -607,8 +607,9 @@ specified:
   browser at 1280 and 390; never on a finger, never in Safari. A game is
   told its own player's trophies — game, name, icon, `rank`, `tags`, `got` —
   by `Achievements.trophies()` (achievements library v5, `GET /_trophies`),
-  and an achievement takes up to four **tags** under Share. ⚠️ Those two are
-  held by tests alone: no browser has shown the Tags row or made the call.
+  and an achievement takes up to four **tags** under Share. Both seen in the
+  MCP browser: a tag typed, saved and taken off; the call made from a game's
+  page signed in, signed out and inside the preview. ⚠️ No game uses it yet.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
   mode inside its shape — a mask no tool paints outside — five a person a
