@@ -468,8 +468,9 @@ specified:
 - **The Overview** (`public/overview.js`, spec/ §6, built 2026-12-21): a
   game's first pill, the map of the rest, everything that can be done with
   a game one press away. ⚠️ Short on purpose: Play; one list, a line a thing
-  with the one button that changes it — published, who may change it, the
-  arc's step, the plan in progress, playtimes; every chat's last line;
+  with the one button that changes it — published, who may change it, its
+  type by name, the arc's step, the plan in progress, playtimes; every
+  chat's last line;
   eight thumbnails; Rename, Fork, Add multiplayer and Archive at the foot.
   A line says a state and explains nothing, and the arc's steps stay closed
   until their line is pressed (Budgets, below). Its choices are

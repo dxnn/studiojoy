@@ -1,8 +1,9 @@
 // The Overview (spec/ §6): everything that can be done with a game, a click
 // away, and nothing more on the page than that takes. At the top, Play. Then
-// a short list, a line a thing — is it published, who may change it, the
-// step of its arc it is on, the plan the builder is in the middle of, when
-// it is next played together — each with the one button that changes it.
+// a short list, a line a thing — is it published, who may change it, what
+// type of game it is, the step of its arc it is on, the plan the builder is
+// in the middle of, when it is next played together — each with the one
+// button that changes it.
 // Then each chat with the last thing said in it, what the game is made of,
 // and the rarer choices at the foot. A game's first pill. Everything here is
 // somewhere else too — this is the map.
@@ -30,6 +31,7 @@ import { pictureInto } from './story-form.js';
 import { chooseFile, refreshFiles } from './files.js';
 import { plural } from './history.js';
 import { avatarHead, avatarOf } from './avatar.js';
+import { typeTitle } from './game-design-form.js';
 
 const THUMBS = 8;
 // server/playtimes.js's, which decides what a fresh look is sent.
@@ -90,6 +92,18 @@ const editors = (p, choices) => line(p.open_edit ? 'Open to the studio' : 'Edito
   }),
   [choice(choices, 'authors')]);
 
+// What type of game it is, by the type's own name: the template it grew
+// from, or a blank page. Beside a label the title drops its article — "A
+// racing game" is *Racing game* — which is also a word this page has not got
+// (the budget, below). No line while it is still in Game Design, which has
+// not said yet, and no way to the type's editor: its pill is in the row above.
+function type(p) {
+  const title = p.type === 'design' ? undefined : typeTitle(p.type);
+  if (title === undefined) return null;
+  const bare = title.replace(/^An? /, '');
+  return line('Type', bare.charAt(0).toUpperCase() + bare.slice(1));
+}
+
 // The step of its arc the game is on. Pressed, every step opens under it —
 // the one it is on with its checks, its asks and the button that earns it —
 // and pressed again they close.
@@ -119,7 +133,7 @@ function plan(p) {
   return lineButton({
     title: 'Go to the plan, in its chat',
     onclick: () => { S.narrowPane = 'chat'; return openChat(p.plan.chat_id); },
-  }, 'The plan', `${done} of ${plural(p.plan.pieces.length, 'piece')} done — ${PLAN_WORDS[p.plan.status] ?? p.plan.status}`);
+  }, 'Plan', `${done} of ${plural(p.plan.pieces.length, 'piece')} done — ${PLAN_WORDS[p.plan.status] ?? p.plan.status}`);
 }
 
 const MULTIPLAYER = 'studio/multiplayer.js';
@@ -244,12 +258,12 @@ export function renderOverview() {
     top(p),
 
     h('div', { class: 'overview-list' },
-      published(p, choices), editors(p, choices), arc(p), plan(p), playtimes(p)),
+      published(p, choices), editors(p, choices), type(p), arc(p), plan(p), playtimes(p)),
 
     section('Chats', choice(choices, 'new-chat')),
     S.chats.map(chatRow),
 
-    section('What’s inside'),
+    section('Inside'),
     pictures.length
       ? h('div', { class: 'overview-thumbs' }, pictures.slice(0, THUMBS).map(thumb))
       : null,
@@ -257,7 +271,7 @@ export function renderOverview() {
       lookAt(plural(pictures.length, 'picture'), 'pics'),
       lookAt(plural(sounds.length, 'sound'), 'hear'),
       lookAt(plural(files.length, 'file'), 'code'),
-      lookAt('Every version', 'versions')),
+      lookAt('Versions', 'versions')),
 
     // The choices made once in a while, last.
     h('div', { class: 'row wrap overview-foot' },

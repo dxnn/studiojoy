@@ -18,14 +18,35 @@ import {
 let templates = null;
 let schemes = null;
 const ENGINES = { physics: 'things that fall and bounce', render3d: '3D' };
+// What a game made from no template started as.
+const BLANK = 'A blank page';
 
-async function loadIndexes() {
-  if (templates && schemes) return;
-  const [t, s] = await Promise.all([
-    send('/game-templates/index.json'), send('/templates/index.json'),
-  ]);
-  templates = t.ok ? (await t.json()).templates ?? {} : {};
-  schemes = s.ok ? (await s.json()).schemes ?? {} : {};
+let reading = null;
+const loadIndexes = () => {
+  reading ??= (async () => {
+    const [t, s] = await Promise.all([
+      send('/game-templates/index.json'), send('/templates/index.json'),
+    ]);
+    templates = t.ok ? (await t.json()).templates ?? {} : {};
+    schemes = s.ok ? (await s.json()).schemes ?? {} : {};
+  })();
+  return reading;
+};
+
+// What a game's type is called (the Overview's line): its template's own
+// title, the words *Start from* offered it by, and a game no template made
+// is the blank page's. Undefined until the index has been read — asked for
+// here, once, with a render when it lands.
+let asked = false;
+export function typeTitle(type) {
+  if (!templates) {
+    if (!asked) {
+      asked = true;
+      loadIndexes().then(render);
+    }
+    return undefined;
+  }
+  return type ? templates[type]?.title ?? type : BLANK;
 }
 
 async function readSpec() {
@@ -168,12 +189,12 @@ function howItsMade(answers) {
   },
   h('option', { value: '', text: 'What the answers say' }),
   ...Object.entries(templates ?? {}).map(([key, x]) => h('option', { value: key, text: x.title })),
-  h('option', { value: 'blank', text: 'A blank page' }));
+  h('option', { value: 'blank', text: BLANK }));
   start.value = S.design.start;
   return h('div', { class: 'guide design-make' },
     h('div', { class: 'guide-ask', text: 'How it’s made' }),
     h('div', { class: 'design-pick' },
-      h('strong', { text: t ? t.title : 'A blank page' }),
+      h('strong', { text: t ? t.title : BLANK }),
       h('span', {
         text: t ? ` — ${t.what}` : ' — a page and the studio’s libraries, and the builder writes the rest with you.',
       })),

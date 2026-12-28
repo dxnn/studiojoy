@@ -7,16 +7,21 @@
 // as one line that opens it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   install, all, withClass, hasClass, textOf, pressable, press, conventionBreaks,
 } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
-// A thumbnail asks for its picture; nothing here needs it answered.
-globalThis.fetch = async () => ({
-  ok: false, status: 404, headers: new Headers(), json: async () => ({}), text: async () => '', blob: async () => new Blob(),
-});
+// A thumbnail asks for its picture; nothing here needs it answered. The one
+// thing that is: the templates' index, where a type's own name is.
+const TEMPLATES = readFileSync(new URL('../public/game-templates/index.json', import.meta.url), 'utf8');
+globalThis.fetch = async (url) => (String(url).endsWith('/game-templates/index.json')
+  ? new Response(TEMPLATES, { headers: { 'content-type': 'application/json' } })
+  : {
+    ok: false, status: 404, headers: new Headers(), json: async () => ({}), text: async () => '', blob: async () => new Blob(),
+  });
 
 const { S, renderModeBody } = await import('../public/main.js');
 const { renderArcCard, arcShown, showArc } = await import('../public/arc-card.js');
@@ -60,6 +65,30 @@ function game(extra = {}) {
 
 const buttons = (tree) => all(tree).filter((n) => n.tag === 'button').map((n) => n.textContent);
 
+const lineNamed = (tree, name) => withClass(tree, 'overview-line')
+  .find((n) => withClass(n, 'overview-line-name')[0]?.textContent === name);
+
+// A type's name is read from the templates' index, once: the first page has
+// no line for it, and asks. Done here so every page below has the line —
+// the short page's count most of all.
+test('the type is on the page by its own name: its template\'s, or a blank page', async () => {
+  assert.equal(lineNamed(game({ type: 'rollball' }), 'Type'), undefined, 'not before its name is known');
+  await new Promise((done) => { setTimeout(done, 20); });
+
+  // The template's own title, less its article beside the label. A game no
+  // template made is a blank page's, and a type the index has lost is its key.
+  for (const [type, title] of [
+    ['rollball', 'Roll a ball'], ['racing', 'Racing game'], ['arcade', 'Arcade game'],
+    [null, 'Blank page'], ['long-gone', 'Long-gone'],
+  ]) {
+    const line = lineNamed(game({ type }), 'Type');
+    assert.equal(textOf(withClass(line, 'overview-line-about')[0]), title);
+    assert.equal(all(line).filter((n) => n.tag === 'button').length, 0, 'a state, with nothing to press');
+  }
+  // Still in Game Design: it has not said what it is yet.
+  assert.equal(lineNamed(game({ type: 'design' }), 'Type'), undefined);
+});
+
 // What a person reads on the page that is the studio's and not theirs: every
 // word outside a chat's row, an editor's name and a file's path.
 const words = (tree) => {
@@ -95,12 +124,18 @@ test('⚠️ the Overview stays short: under 50 of the studio\'s own words until
   const plain = words(game());
   assert.ok(plain.length <= 50, `${plain.length} words: ${plain.join(' ')}`);
   const full = () => { S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' }); return words(renderModeBody()); };
-  game({
-    playtimes: [],
-    plan: { chat_id: 2, status: 'paused', pieces: [{ status: 'done' }, { status: 'todo' }] },
-  });
-  const busy = full();
-  assert.ok(busy.length <= 50, `${busy.length} words: ${busy.join(' ')}`);
+  // With everything going on at once — and the type with the longest name,
+  // since the line that says it was the last one added (2026-12-27).
+  for (const type of [null, 'visual-novel']) {
+    game({
+      type,
+      playtimes: [],
+      plan: { chat_id: 2, status: 'paused', pieces: [{ status: 'done' }, { status: 'todo' }] },
+    });
+    const busy = full();
+    assert.match(busy.join(' '), /Type (Blank page|Story with choices)/, 'the type\'s line is counted');
+    assert.ok(busy.length <= 50, `${busy.length} words: ${busy.join(' ')}`);
+  }
 });
 
 test('a choice somebody may not make is left out, never greyed', () => {
@@ -166,14 +201,14 @@ test('the arc is one line until it is pressed; then every step: the earned ticke
 });
 
 test('the plan the builder is in the middle of, and the way to it', () => {
-  assert.equal(all(game()).filter((n) => /The plan/.test(n.textContent)).length, 0, 'none, so no row');
+  assert.equal(lineNamed(game(), 'Plan'), undefined, 'none, so no row');
   const tree = game({
     plan: {
       chat_id: 2, message_id: 40, status: 'paused', summary: 'A tank game',
       pieces: [{ title: 'The tank', status: 'done' }, { title: 'The shells', status: 'todo' }, { title: 'The score', status: 'todo' }],
     },
   });
-  const row = withClass(tree, 'overview-line').find((n) => /The plan/.test(textOf(n)));
+  const row = lineNamed(tree, 'Plan');
   assert.match(textOf(row), /1 of 3 pieces done — paused/);
   assert.ok(pressable(row));
 });
@@ -267,7 +302,7 @@ test('its pictures are thumbnails, and the counts are links into the rest', () =
   const thumbs = withClass(tree, 'overview-thumb');
   assert.deepEqual(thumbs.map((n) => n.attrs.title), ['assets/sprites/tank.png', 'assets/sprites/shell.png']);
   const links = withClass(tree, 'link').map((n) => n.textContent);
-  assert.deepEqual(links, ['2 pictures', '1 sound', '4 files', 'Every version']);
+  assert.deepEqual(links, ['2 pictures', '1 sound', '4 files', 'Versions']);
 });
 
 test('at the top of Building the arc is one line, and it opens the Overview with the steps open', async () => {

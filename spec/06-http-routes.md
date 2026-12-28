@@ -888,17 +888,26 @@ its last line, an editor's name — are not counted). In order:
 - One list, a line a thing, each with the one button that changes it:
   *Published* / *Not published* / *Archived* (cyan when published) with
   Publish, Unpublish or Unarchive; *Open to the studio* / *Editors only*,
-  the editors as heads and names, with Editors; *Step 3 of 6* and the step's
+  the editors as heads and names, with Editors; *Type* and the **game
+  type** by its own name (2026-12-27) — its template's title less the
+  article, *Racing game*, and *Blank page* for a game no template made; a
+  state with nothing to press, absent while the game is still in Game
+  Design, read once from `/game-templates/index.json` (`typeTitle`,
+  game-design-form.js) and so not on the first page drawn; *Step 3 of 6*
+  and the step's
   name, a line pressed anywhere to open every step under it and pressed
-  again to close them (*All 6 steps done* once they are); *The plan*, only
+  again to close them (*All 6 steps done* once they are); *Plan*, only
   while the builder is in the middle of one (*2 of 5 pieces done — paused*),
   pressed to open its chat; and, in a game that holds the multiplayer
   library, *Playtime* with *Set a playtime*, over a line a **playtime**.
 - **Chats**, a row a chat — its name, who said the last thing and what, the
   mark if it is waiting for you — with Add chat.
-- **What's inside**: the first eight pictures as thumbnails, each opening in
-  See, over links with their counts to See, Hear and Files, and *Every
-  version*.
+- **Inside**: the first eight pictures as thumbnails, each opening in
+  See, over links with their counts to See, Hear and Files, and *Versions*.
+  ⚠️ Three labels here are a word shorter than they were — *Plan* was *The
+  plan*, *Inside* was *What's inside*, *Versions* was *Every version* —
+  which is what the type's line cost: the busy page is 49 words for a blank
+  page and 50 for the type with the longest name, and the test counts both.
 - The choices made once in a while, last: Rename, Fork, *Add multiplayer*,
   Archive.
 
