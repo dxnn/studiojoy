@@ -262,7 +262,10 @@ walk into, each paid for once already.
   key on an answer, a scene or a rule costs somebody their editor. The
   preamble says so, and the shape modules are shared rather than restated.
 - ⚠️ A game's type is `projects.type`, a column rather than a file, so no
-  `write_file` can change which editors somebody sees. `'design'` is a game
+  `write_file` can change which editors somebody sees. The one editor a
+  library brings — the level editor, with the grid library — is asked of
+  `studio/grid.js`, which a helper cannot write either: an editor keyed on
+  any file a helper *can* write breaks this. `'design'` is a game
   still in **Game Design**: the one type that changes, once, by Make it — and
   it has no `Building` until then, which the boot migration (`intoChats`)
   must keep passing by.
@@ -522,8 +525,15 @@ specified:
   was moved by hand and is live (2026-10-04, ideas/state-migration.md) —
   ⚠️ except eight archived ones, whose library commit is still to push. A
   game without State says it cannot be pinned. An **extra** goes only where a template
-  names it or a person adds it, and the sweep never adds one. Three exist:
-  **physics**, a façade over vendored planck.js, **render3d**, one over
+  names it or a person adds it, and the sweep never adds one. Four exist:
+  **grid** (2026-12-28), `config/level.js` asked about — what is in a
+  square, the walk between two, a body kept out of what is solid — ⚠️ and
+  the one library that brings an editor: a game holding it has the level
+  editor, whatever its type, from *Add levels* on the Overview. Tag is
+  played on it; Sky Bridge holds it for the editor alone. Seen in the MCP
+  browser at 1280 and 390, Tag's arena painted with a real pointer; ⚠️ never
+  on a finger, and Tag never with a second player since. **Physics** is a
+  façade over vendored planck.js, **render3d** one over
   vendored three.js — ⚠️ a module, so a game using it has its own code as a
   module too, and calls `Screens.fit` once, before `Render3D.start`, since
   the WebGL buffer is the canvas's width and height (§4); its version 2 adds

@@ -102,7 +102,7 @@ test('the big choices are on the page, each a button that asks in its dialog', (
   const text = textOf(tree);
   assert.match(text, /Not published/);
   assert.match(text, /Open to the studio/);
-  for (const word of ['▶ Play', 'Publish', 'Editors', 'Rename', 'Fork', 'Archive', 'Add chat', 'Add multiplayer']) {
+  for (const word of ['▶ Play', 'Publish', 'Editors', 'Rename', 'Fork', 'Archive', 'Add chat', 'Add multiplayer', 'Add levels']) {
     assert.ok(buttons(tree).includes(word), `${word} is a button here`);
   }
   press(all(tree).find((n) => n.tag === 'button' && n.textContent === 'Publish'));
@@ -209,7 +209,7 @@ test('the plan the builder is in the middle of, and the way to it', () => {
     },
   });
   const row = lineNamed(tree, 'Plan');
-  assert.match(textOf(row), /1 of 3 pieces done — paused/);
+  assert.match(textOf(row), /1 of 3 done — paused/);
   assert.ok(pressable(row));
 });
 
@@ -271,7 +271,31 @@ test('playtime: the way to make it a game for more than one, then its playtimes'
 // Enter and then a click, or two taps on a slow phone: two playtimes, and two
 // of every reminder. And the list is taken from the answer — a stream that
 // has dropped says nothing, and *None yet* gets the playtime set again.
-test('⚠️ Set it pressed twice is one playtime, shown from the answer itself', async (t) => {
+// The level editor comes with the grid library (game-types.js): offered at
+// the foot to a game with no editor of its own, by whoever may change it.
+test('levels: the way to make it a game on squares, once, and never over another editor', () => {
+  S.files = [];
+  const plain = game();
+  const add = all(plain).find((n) => n.tag === 'button' && n.textContent === 'Add levels');
+  assert.match(add.attrs.title, /level editor/);
+  assert.ok(hasClass(all(plain).find((n) => n.children.includes(add)), 'overview-foot'));
+  assert.ok(buttons(game({ type: 'arcade' })).includes('Add levels'), 'a type with no editor is offered it too');
+
+  for (const type of ['rollball', 'racing', 'quiz', 'design']) {
+    assert.ok(!buttons(game({ type })).includes('Add levels'), `${type} has its own`);
+  }
+  const theirs = game({ can_edit: false, mine: false, originator: false, open_edit: false });
+  assert.ok(!buttons(theirs).includes('Add levels'), 'nothing to offer somebody who cannot add it');
+  assert.ok(!buttons(game({ archived: true })).includes('Add levels'));
+
+  // Holding the library: the editor is there, so the offer is gone.
+  game();
+  S.files.push({ path: 'studio/grid.js', mime: 'text/javascript' });
+  assert.ok(!buttons(renderModeBody()).includes('Add levels'));
+  S.files = [];
+});
+
+test('⚠️ Set it pressed twice is one playtime, shown from the answer itself',async (t) => {
   const { dialogFor } = await import('../public/dialogs.js');
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });

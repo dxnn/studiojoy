@@ -1,8 +1,8 @@
 # Level editors: what one standard could look like
 
-A sketch, 2026-12-27, asked for by Dann. Step 1 is built (2026-12-27); 2 and
-3 are not. Dann's steer on 3 is under it, with what it takes and the
-questions left.
+A sketch, 2026-12-27, asked for by Dann. Steps 1 (2026-12-27) and 3
+(2026-12-28) are built; 2 is not. What 3 came to is under *Built*, below
+Dann's steer on it; spec/ §4 and §6 are the record.
 
 ## What is there
 
@@ -155,6 +155,41 @@ each, with a level that can point at a kind the other file has lost.
 Either way `editorsFor(type)` grows a second argument — it is asked in 12
 places — or the library's editor is added in `modesFor` beside it.
 
+#### Built (2026-12-28)
+
+Dann: *the library*, *grid is fine*, *same file*.
+
+- **The legend.** `SQUARES` names any one character, with an optional
+  `only: n` — a level has n or none, which is Roll a ball's one start
+  (`only: 1`) and Tag's teleporter pair (`only: 2`) as one rule, so
+  `pairs` was never needed. A file that names none of the six is lent all
+  of them and is a Roll a ball as before; a file that names any is lent
+  only the floor and hears nothing about a ball.
+- **The grid library**, version 1: Tag's `js/grid.js` made general, over
+  `LEVELS` and `SQUARES`. ⚠️ Without step 2's "which level, the next one" —
+  it has `use(n)` and nothing about a run.
+- **The pill**: `editorsFor(type, files)` asks for `studio/grid.js`.
+- **Add levels**, on the Overview of a game with no editor.
+- **The hand tweaks.** Tag: `config/arena.js` → `config/level.js`, its
+  `js/grid.js` gone, and its squares' colours moved out of `config/look.js`
+  into `SQUARES`, so recolouring one in the editor recolours the game. Sky
+  Bridge: the library for the editor's sake, the six named in `SQUARES`,
+  and the notes that sat inside `LEVELS` moved over it, where a save keeps
+  them. Its game still reads the file with its own code and draws in
+  `look.js`'s colours.
+
+What it came to: 879 lines in and 111 out across code and tests, against a
+guess of 650 for the two halves — the editor's own `//` notes surviving a
+save, which Tag's file needed, was not in the guess.
+
+Left, each its own choice:
+
+- Tag plays the first level only; a second arena painted there waits.
+- Nothing in the editor sets `only`: the builder writes it.
+- Roll a ball still has its own grid code in `js/roll.js`.
+- Sky Bridge draws from `look.js`, so its `SQUARES` colours are the plan's.
+- Game Design has no card that leads to a game on squares.
+
 ## What I would not start with
 
 One file shape for every level — a grid, things placed on it, a path, a
@@ -165,14 +200,12 @@ locked to, and three good tools traded for one general one.
 
 ## Questions
 
-1. For 3: the way in — by type alone, or by a library the type brings
-   (above)? Asked 2026-12-27.
-2. For 3: answered 2026-12-27 — the legend lives in the game's config file.
-   Left: `config/level.js` beside `LEVELS` (recommended), or a file of its
-   own.
-3. For 2: do existing games move onto the library, or only new ones?
-4. Names: the library needs one, and *level* already means two things here
-   (an entry of `LEVELS`, and what a piece of gear has).
+1. For 3: answered 2026-12-28 — by a library the type brings.
+2. For 3: answered 2026-12-28 — `config/level.js`, beside `LEVELS`.
+3. For 2: do existing games move onto the library, or only new ones? And is
+   it the grid library's version 2, or a library of its own — Knock it down
+   has levels and no squares.
+4. Names: answered 2026-12-28 for 3 — *grid*. Step 2's is still open.
 5. Does the adventure's stage join the plan canvas? It is the one editor
    whose boxes have never been dragged in a browser, and the one that broke
    the studio on 2026-12-27.

@@ -159,12 +159,9 @@ deliberately deferred.
   no rate limit outside login, and sessions that never expire or rotate
 - give Knock it down levels and kinds of body it makes up, the way Roll a ball
   has them — ideas/knockdown-levels.md, three questions waiting
-- let any game hold the level editor, its squares a legend in the game's own
-  config file — Tag and Sky Bridge already keep such a grid —
-  ideas/level-editors.md step 3; the way in (by type, or by a library the
-  type brings) is waiting on Dann
 - give games one meaning of a level, as a library — ideas/level-editors.md
-  step 2
+  step 2; Tag plays only its first arena until it has one
+- move Roll a ball's own grid code onto the grid library, template first
 - decide how a free-form game reaches three.js and a 3D physics engine —
   ideas/open-engines.md, three questions waiting
 - read a Game Design *Something else…* answer with Jev: the answers as

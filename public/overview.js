@@ -32,6 +32,8 @@ import { chooseFile, refreshFiles } from './files.js';
 import { plural } from './history.js';
 import { avatarHead, avatarOf } from './avatar.js';
 import { typeTitle } from './game-design-form.js';
+import { editorsFor } from './game-types.js';
+import { loadLevel } from './level-form.js';
 
 const THUMBS = 8;
 // server/playtimes.js's, which decides what a fresh look is sent.
@@ -133,7 +135,7 @@ function plan(p) {
   return lineButton({
     title: 'Go to the plan, in its chat',
     onclick: () => { S.narrowPane = 'chat'; return openChat(p.plan.chat_id); },
-  }, 'Plan', `${done} of ${plural(p.plan.pieces.length, 'piece')} done — ${PLAN_WORDS[p.plan.status] ?? p.plan.status}`);
+  }, 'Plan', `${done} of ${p.plan.pieces.length} done — ${PLAN_WORDS[p.plan.status] ?? p.plan.status}`);
 }
 
 const MULTIPLAYER = 'studio/multiplayer.js';
@@ -160,6 +162,29 @@ async function addMultiplayer() {
 }
 
 const multiplayer = () => S.files.some((f) => f.path === MULTIPLAYER);
+
+// The same for a game on squares: the grid library, which brings the level
+// editor with it (game-types.js) and a first level to paint, and then the
+// ask. The pill is there the moment the files land; the game uses the
+// squares once the builder has been asked to.
+const LEVELS_ASK = 'Make this a game played on a grid of squares, with the Grid library: '
+  + 'its levels in config/level.js, each kind of square drawn in its own colour, '
+  + 'so I can paint them in the level editor.';
+
+async function addLevels() {
+  const slug = S.slug;
+  const res = await api('POST', `/api/projects/${slug}/libraries`, { name: 'grid' });
+  if (!res.ok) { say(problem(res, 'Could not add levels.'), true); return; }
+  if (S.slug !== slug) return;
+  await refreshFiles();
+  if (S.slug !== slug) return;
+  // Read here as well as when the stream says so: it may be down.
+  await loadLevel();
+  if (S.slug !== slug) return;
+  S.narrowPane = 'chat';
+  await openChat(S.chats.find((c) => c.builder)?.id);
+  askBuilder(LEVELS_ASK);
+}
 
 // A time, as this person's own clock and calendar say it.
 export const timeOf = (at) => new Date(at).toLocaleString(undefined, {
@@ -254,6 +279,8 @@ export function renderOverview() {
   const sounds = files.filter((f) => f.mime?.startsWith('audio/'));
   // Making it a game for more than one: whoever may change it, once.
   const together = p.type !== 'design' && p.play_url && p.can_edit && !p.archived && !multiplayer();
+  // And a game on squares: one with no editor of its own yet, the same once.
+  const squares = p.type !== 'design' && p.can_edit && !p.archived && editorsFor(p.type).length === 0;
   return h('div', { class: 'overview scroll', 'data-scroll': 'overview' },
     top(p),
 
@@ -280,6 +307,11 @@ export function renderOverview() {
         text: 'Add multiplayer',
         title: 'Up to 16 players over the network, each as their avatar — the builder is asked to use it',
         onclick: addMultiplayer,
+      }) : null,
+      squares ? h('button', {
+        text: 'Add levels',
+        title: 'A grid of squares to paint in a level editor — the builder is asked to use it',
+        onclick: addLevels,
       }) : null,
       choice(choices, 'archive')));
 }

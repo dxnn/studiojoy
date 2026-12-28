@@ -497,6 +497,40 @@ event under one of the library's own names — `ready`, `join`, `leave`,
 player. The library's logic is run against a scripted room in
 `test/multiplayer-library.test.js`; ⚠️ no sound has been heard through it.
 
+The **grid library** (`studio/grid.js`, the fourth extra, 2026-12-28, global
+`Grid`) is `config/level.js` asked about: the code Tag wrote for itself,
+made every game's. A classic script, all the studio's own, drawing nothing
+and keeping nothing but which level is being asked about. `use(n)` picks a
+level (from 0; false when there is none), `levels`, `level`, `rows` and
+`cols` say where that is, `at(r, c)` is the character in a square (`""`
+outside the level, a space past the end of a short row), `solid(ch)` is
+what `SQUARES` says of a kind — `#` solid unless it says not, and outside
+always — `open(r, c)` whether something can move in, `where(ch)` every
+square of a kind, `toWorld`/`toSquare` between a square and the world (a
+square one unit across, the level's middle at 0, 0; `y` is `z` on a 3D
+floor), `key` one number a square, `steps(r, c)` the walk from a square to
+every other, `next(steps, r, c, nearer, pick)` the square beside one to
+walk to, and `keepOut(body, size)` a round body pushed out of what is solid
+and stopped going in — `{x, y, vx, vy}`, or `{x, z, vx, vz}` when the body
+has a `z`. It reads `LEVELS` and `SQUARES` when asked, never when loaded,
+so the order of script tags is nobody's problem, and with neither on the
+page it has no levels and throws nothing.
+
+⚠️ **It is the one library that brings an editor**: a game holding it has
+the **level editor** (§6), whatever its type, because the file asked for is
+under `studio/` — a person's to add, never a helper's. It is added from
+*Add levels* on the Overview or from *Add a file*, and it comes with a seed
+(`public/templates/level.js` → `config/level.js`, never over one the game
+has): one walled room whose `SQUARES` names a wall, the floor and a start,
+which is what makes the file the game's own to say (§6, *lent*). A template
+that names it has the editor from birth; none does yet. Its shape lines
+tell the builder the file's shape, since no type's paragraph does for a
+game on a blank page. ⚠️ Its calls are the compatibility law's from version
+1: Tag holds all of them. Sky Bridge holds the library for the editor and
+reads the file with code of its own. `test/grid-library.test.js` runs it in
+a vm the way a page loads it; Tag was played on it in Chromium, alone
+against robots, and never with a second player.
+
 Two rules make it a library rather than a folder, both load-bearing:
 
 - ⚠️ **A helper may read it and may not write it.** `isLibraryPath` in

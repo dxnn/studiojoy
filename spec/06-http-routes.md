@@ -897,7 +897,7 @@ its last line, an editor's name — are not counted). In order:
   and the step's
   name, a line pressed anywhere to open every step under it and pressed
   again to close them (*All 6 steps done* once they are); *Plan*, only
-  while the builder is in the middle of one (*2 of 5 pieces done — paused*),
+  while the builder is in the middle of one (*2 of 5 done — paused*),
   pressed to open its chat; and, in a game that holds the multiplayer
   library, *Playtime* with *Set a playtime*, over a line a **playtime**.
 - **Chats**, a row a chat — its name, who said the last thing and what, the
@@ -906,10 +906,11 @@ its last line, an editor's name — are not counted). In order:
   See, over links with their counts to See, Hear and Files, and *Versions*.
   ⚠️ Three labels here are a word shorter than they were — *Plan* was *The
   plan*, *Inside* was *What's inside*, *Versions* was *Every version* —
-  which is what the type's line cost: the busy page is 49 words for a blank
-  page and 50 for the type with the longest name, and the test counts both.
+  which is what the type's line cost: the busy page is 50 words for a blank
+  page and for the type with the longest name, and the test counts both.
+  The plan's line lost *pieces* (2026-12-28) to pay for *Add levels*.
 - The choices made once in a while, last: Rename, Fork, *Add multiplayer*,
-  Archive.
+  *Add levels*, Archive.
 
 ⚠️ Every choice is an item of `gameChoices` (`public/chat.js`), the list the
 game's `···` is made from, so what somebody may not press is decided once
@@ -920,6 +921,16 @@ newest plan that is a draft, queued, running or paused (`planGlance`,
 open on it: the address, then what this browser remembers, then the type's
 first editor, then the chat, as before. Driven in the MCP browser at 1280
 and 390; never on a finger.
+
+**A game on squares, on the Overview.** *Add levels* is at the foot of a
+game that has no editor (`editorsFor` answers none: a blank page's, an
+arcade game's, never one still in Game Design), for whoever may change it.
+The **grid library** goes in (`POST …/libraries`, §4) with a first level for
+`config/level.js` unless the game has one; the **Level** pill is there as
+soon as the files land — `editorsFor` asks them (below) — and the builder's
+chat opens with the ask to use it in the box, sent only when the person
+sends it. Until the builder has, the game does not read the squares that
+are painted. Driven in the MCP browser on a blank-page game (2026-12-28).
 
 **Playing together, on the Overview.** *Add multiplayer* is at the foot of a
 game without the multiplayer library (§4), for whoever may change it: the
@@ -2163,8 +2174,9 @@ Goal moves the first. `+ A new kind of square` takes the next free letter,
 a name to change and a colour, and under its row is where it is named,
 coloured and made solid; its `···` has Delete only while no level uses it, since a
 letter SQUARES no longer names would shut the editor out of the file. `+ Row`, `− Row`, `+ Column`, `− Column`
-grow and shrink the grid at the near end and the right, between 3 and 24 a
-side; squares the ball can never reach are dimmed. The plan canvas takes its
+grow and shrink the grid at the near end and the right, between 3 and 32 a
+side (24 until 2026-12-28: Tag's arena is 25 across); squares the ball can
+never reach are dimmed. The plan canvas takes its
 shape from the grid and is never much taller than a track's. Explicit Save,
 like the track's; *Try it* saves, then puts the preview on the chosen level
 through the preview player's savepoint, as *Try this scene* does (the
@@ -2172,8 +2184,49 @@ editor's `viewParam` is the studio's address alone now). Its checks, per level, 
 level's count on its row: no start or more than one, no goal or more than
 one, the goal the ball **cannot roll to** (a search from the start, four ways,
 never through a wall, a solid kind of square or over a hole), coins it cannot
-reach, and a level past 24 a side. ⚠️ No studio surface draws 3D: the plan is flat, and *Try it*
+reach, and a level past 32 a side. ⚠️ No studio surface draws 3D: the plan is flat, and *Try it*
 is where the level is seen as the game draws it.
+
+**The level editor on any game** (2026-12-28, ideas/level-editors.md). A game
+that holds the **grid library** (§4) has the Level pill whatever its type —
+after its type's own editors, and never where it opens (`firstEditor` is the
+type's alone). `editorsFor(type, files)` (`public/game-types.js`) asks the
+open game's file list for `studio/grid.js`. ⚠️ That keeps §12: nothing a
+helper writes lands under `studio/`, so still no `write_file` changes which
+editors somebody sees; a person adds the library, or a template names it.
+⚠️ So the files are set before the mode when a game opens, and a
+`files.changed` asks the editors once the tree has landed — the library and
+the level under it arrive in one write.
+
+`SQUARES` is where such a game says what its squares are, and the editor
+reads two kinds of file by it alone (`lentAll`, level-editor.js):
+
+- **Names none of the six** — it is *lent* all of them, with Roll a ball's
+  meanings, words and checks, exactly as above. That template, every game
+  made from it, and any file from before.
+- **Names any of the six** — it has said which it has. It is lent only the
+  floor (`.`), which every grid has: no hole, goal or coin it never named,
+  a row shorter than the rest is declined unless it names the space, the
+  side column says *A player* where it said *The ball*, and the checks are
+  only what the studio can know — a level with no `S` when it names one,
+  none of its `G`, and `only`.
+
+A key is any one character — a letter bare, anything else quoted, ⚠️ and a
+digit written back before every other, the order a JS object keeps. A value
+is `{ name, colour, solid }` and, new, an optional `only: n` (1–99): a level
+has that many or none (a pair of doors), painting one more moves the first,
+and the lent start and goal are `only: 1`. A named one of the six keeps its
+shape on the plan — wall, floor, coin, the start's and goal's circles — in
+the game's colour; it is a row like any kind, never deleted (the last one
+gone, the file would read as a Roll a ball). A new level is the walled room
+with whichever of `#`, `S`, `G` the game has. *Try it* in such a game plays
+from its start: its State is its own. ⚠️ The `//` lines a file has over
+`LEVELS` and over `SQUARES` are kept by a save (since 2026-12-28, for every
+level file); a comment inside either is still lost, and without any the
+studio writes its own note — Roll a ball's, or one with no ball in it.
+Seen in the MCP browser at 1280 and 390 on Tag's arena: ten kinds as rows,
+a real drag painting crates, a third teleporter moving the first, Save
+changing two lines of the file and nothing else. Never on a finger.
 
 ### Games origin (`GAMES_PORT`)
 

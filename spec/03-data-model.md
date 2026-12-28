@@ -237,7 +237,9 @@ no file block in their context (§8). The column is added by
 `type` is set at creation from the template and copied by a fork; a blank page
 is null and stays so. A column rather than a file in the tree on purpose: a
 helper must not be able to change which editors somebody sees with a
-`write_file`. ⚠️ One value is not a template's: `'design'`, a game born in
+`write_file`. ⚠️ One editor comes another way and keeps that rule: the level
+editor with the **grid library** (§4, since 2026-12-28), asked of
+`studio/grid.js` — a path no helper's tool will write. ⚠️ One value is not a template's: `'design'`, a game born in
 **Game Design** (§6, `server/design.js`) — what New game makes — whose one
 editor is the cards. It is the one type that ever changes, once, when a person
 presses Make it: to the template chosen, or to null. ⚠️ A game from before the column is marked `''` by the
