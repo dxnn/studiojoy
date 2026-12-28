@@ -40,14 +40,14 @@ const button = (tree, text) => all(tree).find((n) => n.tag === 'button' && textO
 let held = [];
 // …and the moments its code says by name.
 let said = [];
+// …and the reader's chips, and whether they may put them on this game.
+let chips = { stash: 0, can_put: false };
 const asked = [];
 globalThis.fetch = async (url, opts = {}) => {
   const method = opts.method ?? 'GET';
   asked.push(`${method} ${url}`);
   if (String(url).endsWith('/achievements')) {
-    return new Response(JSON.stringify({
-      achievements: held, moments: said, stash: 0, can_put: false,
-    }), { headers: JSON_TYPE });
+    return new Response(JSON.stringify({ achievements: held, moments: said, ...chips }), { headers: JSON_TYPE });
   }
   if (String(url).endsWith(`/files/${FILE}`) && method === 'GET') {
     return new Response(TEXT, { headers: { etag: '"1"' } });
@@ -187,6 +187,64 @@ test('an open achievement says its joy as a number, and who holds it', async () 
   assert.doesNotMatch(textOf(open), /Gives no joy yet/);
   assert.deepEqual(withClass(open, 'ach-players')[0].children.map(textOf), ['nobody yet']);
   assert.equal(button(open, 'Show real names'), undefined);
+});
+
+// Fifty joy is the most there is, and makes a trophy (server/joy.js): from
+// there chips raise the trophy, a few at a time or the rest of the way.
+test('a trophy says which it is, and takes chips toward the next one', async () => {
+  held = [
+    {
+      id: 'first-run', players: 0, joy: 50, chips: 60, trophy: 'bronze', holders: [],
+    },
+    {
+      id: 'halfway', players: 0, joy: 20, chips: 20, trophy: null, holders: [],
+    },
+  ];
+  chips = { stash: 45, can_put: true };
+  share({ published: true });
+  await settled();
+  const row = (i) => {
+    const before = renderModeBody();
+    if (!withClass(before, 'ach-open').length || !textOf(withClass(before, 'ach-card')[i]).includes('Name')) {
+      press(withClass(before, 'ach-row')[i]);
+    }
+    return withClass(renderModeBody(), 'ach-open')[0];
+  };
+  const puts = (open) => all(withClass(open, 'ach-chips-row')[0]).filter((n) => n.tag === 'button');
+
+  let open = row(0);
+  assert.deepEqual(withClass(open, 'ach-joy-row')[0].children.map(textOf), ['Joy', '50', '🥉 Bronze trophy']);
+  assert.match(textOf(withClass(open, 'ach-chips-row')[0]), /40 chips to silver/);
+  assert.deepEqual(puts(open).map(textOf), ['+5', '+10', '+20', 'Make it silver'], 'no more joy to make, only the next trophy');
+  assert.match(puts(open).at(-1).attrs.title, /Puts 40 chips on it/);
+
+  // Under fifty, the last step is the one that makes a trophy of it.
+  open = row(1);
+  assert.deepEqual(puts(open).map(textOf), ['50 joy']);
+  assert.match(puts(open)[0].attrs.title, /Puts 30 chips on it from your stash, and makes it a bronze trophy/);
+
+  // ⚠️ Publishing opens the row at once: it used to wait for the counts to
+  // be read again, half a minute of a page that offered nothing.
+  S.project.published = false;
+  assert.match(textOf(withClass(row(1), 'ach-chips-row')[0]), /Publish to add joy/);
+  S.project.published = true;
+  assert.deepEqual(puts(row(1)).map(textOf), ['50 joy']);
+  // The stash is your own row's, which a quest paying out moves.
+  S.me = { id: 1, stash: 10 };
+  assert.match(textOf(withClass(row(1), 'ach-chips-row')[0]), /10 in your stash — not enough for 50 joy yet/);
+  S.me = undefined;
+
+  // Gold is the last: nothing to press, and it says so.
+  held = [{
+    id: 'first-run', players: 0, joy: 50, chips: 200, trophy: 'gold', holders: [],
+  }];
+  share({ published: true });
+  await settled();
+  open = row(0);
+  assert.deepEqual(withClass(open, 'ach-joy-row')[0].children.map(textOf), ['Joy', '50', '🥇 Gold trophy']);
+  assert.equal(puts(open).length, 0);
+  assert.match(textOf(withClass(open, 'ach-chips-row')[0]), /It takes no more chips/);
+  chips = { stash: 0, can_put: false };
 });
 
 // ⚠️ A name is as big as its value: the config form's 12.5px was smaller than

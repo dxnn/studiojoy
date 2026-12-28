@@ -11,6 +11,7 @@ import { dropStageImages } from './story-form.js';
 import { editorsFor } from './game-types.js';
 import { ACHIEVEMENTS_FILE } from './achievements-editor.js';
 import { tweaksChanged } from './tweaks.js';
+import { loadQuests } from './quests.js';
 import { achievementsChanged } from './achievements-form.js';
 import { stickToBottom, readChat } from './chats.js';
 import {
@@ -533,6 +534,12 @@ function onEvent(name, data) {
       // list sorts on (sidebar.js). This tab's clock, and now is newest.
       const row = S.projects.find((p) => p.slug === data.project_slug);
       if (row) row.updated_at = new Date().toISOString();
+      // A game you started was dressed, or undressed: its dot follows the
+      // list's flags (quests.js), and dressing one is a quest, so both are
+      // asked for again. files.changed does not say which way a file went.
+      if (row?.originator && (data.paths.includes(ICON_IMAGE) || data.paths.includes(HERO_IMAGE))) {
+        loadProjects().then(() => { render(); loadQuests(); });
+      }
       if (!mine(data)) { render(); return; }
       // A new wallpaper or hero redresses the studio, and the loader reads
       // S.files for what exists — so the tree has to land first. The story

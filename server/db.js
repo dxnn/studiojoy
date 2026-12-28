@@ -464,6 +464,31 @@ const MIGRATIONS = [
   `CREATE INDEX IF NOT EXISTS idx_ledger_user ON ledger (user_id, currency)`,
   `CREATE INDEX IF NOT EXISTS idx_ledger_achievement ON ledger (project_id, achievement)`,
 
+  // A step of a quest somebody has done (server/quests.js): which quest, the
+  // number it asked for, and what it paid — kept as paid, so retuning a quest
+  // later rewrites nobody's past. The chips are a `ledger` row of their own,
+  // written in the same transaction; a person's experience is this table's
+  // sum, and nothing spends it. Never deleted: done is done.
+  `CREATE TABLE IF NOT EXISTS quests (
+    user_id INTEGER NOT NULL REFERENCES users,
+    quest TEXT NOT NULL,
+    step INTEGER NOT NULL,
+    chips INTEGER NOT NULL,
+    experience INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, quest, step)
+  )`,
+  // Something a person did with one of the studio's own tools, for the quests
+  // that count it and nothing else: the first time in each game, once. What a
+  // row or a file already proves is never written here.
+  `CREATE TABLE IF NOT EXISTS doings (
+    user_id INTEGER NOT NULL REFERENCES users,
+    what TEXT NOT NULL,
+    project_id INTEGER NOT NULL REFERENCES projects,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, what, project_id)
+  )`,
+
   GEAR_TABLE,
   `CREATE INDEX IF NOT EXISTS idx_gear_maker ON gear (made_by, created_at)`,
   // Who owns which: the maker from the moment it is made, a buyer from the

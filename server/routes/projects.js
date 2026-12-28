@@ -114,6 +114,10 @@ function projectPublic(ctx, row, user = null) {
     // come out of its own file list.
     has_icon: row.kind === 'game'
       && fs.existsSync(path.join(projectDirFor(ctx, row), 'icon.png')),
+    // …and whether it wears its hero as well, so the sidebar can mark a game
+    // you started that is not dressed yet (server/quests.js, `isDressed`).
+    has_hero: row.kind === 'game'
+      && fs.existsSync(path.join(projectDirFor(ctx, row), 'hero.png')),
     // Who may change it, and whether you are one of them. `authors` is on
     // every project in the list, not only the open one: the sidebar sorts
     // games into yours, open and everyone else's, and needs to know which is

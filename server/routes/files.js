@@ -14,6 +14,7 @@ import {
   requireProject, projectDirFor, authorFor, hasTree,
 } from './helpers.js';
 import { joyRefusal } from '../achievements.js';
+import { noteDoing } from '../quests.js';
 
 // An achievement with joy on it stays (achievements.js, joyRefusal): a write
 // that would take one out is refused. 422 rather than 409, which every editor
@@ -258,6 +259,11 @@ export function fileRoutes(r) {
         action: existing === null ? 'create' : 'update',
         author,
       });
+
+      // A save made with one of the studio's own tools says which, for the
+      // quests that count it (server/quests.js): only a write that changed
+      // something, and only a word that module knows.
+      noteDoing(ctx.db, user.id, ctx.req.headers['x-studio-doing'], project.id);
 
       ctx.broker.broadcast('files.changed', {
         project_slug: project.slug, paths: [rel],

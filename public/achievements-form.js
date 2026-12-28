@@ -32,6 +32,7 @@ import { momentsFor } from './telemetry.js';
 import { chooseFile, refreshFiles } from './files.js';
 import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
 import { askForAchievements } from './chats.js';
+import { loadQuests, trophyWords } from './quests.js';
 
 // The way to a game's first achievements, beside the form and in the empty
 // rail: a builder room about them with the ask waiting (chats.js). A button,
@@ -62,9 +63,14 @@ const parked = new Map(); // slug -> { model, etag }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // What an achievement's joy can be set to here (Dann, 2026-10-04). The
-// interface's limit only — the studio takes any whole number of chips — so
-// changing it is this line.
-const JOY_LEVELS = [1, 5, 10, 20];
+// interface's steps only — the studio takes any whole number of chips — so
+// changing them is this line. ⚠️ The last is the studio's own: fifty is the
+// most joy an achievement gives, and what makes it a trophy (server/joy.js).
+const JOY_LEVELS = [1, 5, 10, 20, 50];
+// Past fifty, chips raise the trophy and make no more joy: the chips on it
+// that make it each, and what can be put on toward the next at one press.
+const TROPHY_AT = [['silver', 100], ['gold', 200]];
+const TROPHY_STEPS = [5, 10, 20];
 
 /* Loading and saving --------------------------------------------------------- */
 
@@ -206,7 +212,7 @@ function paintCounts(slug) {
   const have = counts.get(slug);
   if (!have) return;
   for (const [id, node] of countNodes) node.textContent = countText(have.players.get(id) ?? 0);
-  for (const [id, node] of joyNodes) paintJoy(node, have.joy.get(id));
+  for (const [id, node] of joyNodes) paintJoy(node, have.joy.get(id), have.trophy?.get(id));
   if (openNodes) {
     paintGives(openNodes.joy, have.joy.get(openNodes.id));
     paintHolders(openNodes.holders, have.holders.get(openNodes.id));
@@ -214,9 +220,9 @@ function paintCounts(slug) {
 }
 
 // Gold only while there is a number in it: an achievement with no chips on
-// it shows nothing there at all.
-function paintJoy(node, n) {
-  node.textContent = joyText(n);
+// it shows nothing there at all. A trophy wears its medal after the number.
+function paintJoy(node, n, trophy = null) {
+  node.textContent = joyText(n) + (trophy ? ` ${trophyWords(trophy).split(' ')[0]}` : '');
   node.className = n ? 'ach-joy' : '';
 }
 
@@ -244,6 +250,7 @@ export async function loadCounts(slug) {
   if (have && Date.now() - have.at < COUNTS_FRESH_MS) return;
   counts.set(slug, {
     players: have?.players ?? new Map(), holders: have?.holders ?? new Map(), joy: have?.joy ?? new Map(),
+    chips: have?.chips ?? new Map(), trophy: have?.trophy ?? new Map(),
     stash: have?.stash ?? null, canPut: have?.canPut ?? false, said: have?.said ?? [], at: Date.now(),
   });
   const res = await api('GET', `/api/projects/${slug}/achievements`);
@@ -255,6 +262,10 @@ export async function loadCounts(slug) {
     players: new Map(res.body.achievements.map((a) => [a.id, a.players])),
     holders: new Map(res.body.achievements.map((a) => [a.id, a.holders ?? []])),
     joy: new Map(res.body.achievements.map((a) => [a.id, a.joy ?? 0])),
+    // The chips on it — its joy until fifty, and past that what raises the
+    // trophy it has become.
+    chips: new Map(res.body.achievements.map((a) => [a.id, a.chips ?? a.joy ?? 0])),
+    trophy: new Map(res.body.achievements.map((a) => [a.id, a.trophy ?? null])),
     stash: res.body.stash ?? null,
     canPut: res.body.can_put === true,
     at: Date.now(),
@@ -273,12 +284,25 @@ async function putChips(slug, a, chips) {
   const res = await api('POST', `/api/projects/${slug}/achievements/${encodePath(a.id)}/chips`, { chips });
   if (!res.ok) { say(problem(res, 'Could not put chips on that achievement.'), true); return; }
   const have = counts.get(slug);
+  const was = have?.trophy.get(a.id) ?? null;
   if (have) {
     have.joy.set(a.id, res.body.joy);
+    have.chips.set(a.id, res.body.chips ?? res.body.joy);
+    have.trophy.set(a.id, res.body.trophy ?? null);
     have.stash = res.body.stash;
   }
-  say(`“${a.name}” gives ${res.body.joy} joy now, to everybody who earns it.`);
+  if (S.me) S.me.stash = res.body.stash;
+  // A new trophy is the news; chips toward the next one are only chips.
+  const said = res.body.trophy && res.body.trophy !== was
+    ? `“${a.name}” is a ${res.body.trophy} trophy now, in the case of everybody who earns it.`
+    : res.body.trophy
+      ? `${chips} more ${chips === 1 ? 'chip is' : 'chips are'} on “${a.name}”.`
+      : `“${a.name}” gives ${res.body.joy} joy now, to everybody who earns it.`;
+  say(said);
   render();
+  // Putting chips on, and making a trophy, are quests (quests.js): what one
+  // pays is said after this, not over it.
+  loadQuests(said);
 }
 
 // The tab's body: the form, or the reason there is not one.
@@ -398,33 +422,59 @@ function renderAchievementsForm(st) {
   const joyRow = (a) => {
     const have = counts.get(slug);
     const gives = have?.joy.get(a.id) ?? 0;
+    const on = have?.chips.get(a.id) ?? gives;
+    const trophy = have?.trophy.get(a.id) ?? null;
     const note = (text) => h('span', { class: 'hint muted', text });
+    const chipsWord = (n) => `${n} ${n === 1 ? 'chip' : 'chips'}`;
+    const put = (n, text, and = '') => h('button', {
+      class: 'quiet tiny', text,
+      title: `Puts ${chipsWord(n)} on it from your stash${and}`,
+      onclick: () => putChips(slug, a, n),
+    });
+    // Who may put chips here is the server's rule — an editor of a published
+    // game — asked of the game as it is now, so pressing Publish opens this
+    // row at once and not when the counts are next read. The stash is your
+    // own row's, which a quest paying out moves while this page is open.
+    const mayPut = have?.stash != null && S.project.published && S.project.mine;
+    const stash = S.me?.stash ?? have?.stash ?? 0;
     let more = [];
     if (!a.id) {
       more = [note('Save it first, and then chips can go on it.')];
     } else if (!S.project.published) {
       more = [note('Publish to add joy')];
-    } else if (have?.canPut) {
+    } else if (mayPut && trophy) {
+      // A trophy gives its fifty and no more: chips now go toward the next
+      // one, a few at a time or all that is left of the way.
+      const next = TROPHY_AT.find(([, at]) => at > on);
+      if (!next) more = [note('It takes no more chips.')];
+      else {
+        const [name, at] = next;
+        const left = at - on;
+        more = [
+          note(`${chipsWord(left)} to ${name}`),
+          ...TROPHY_STEPS.filter((n) => n < left && n <= stash).map((n) => put(n, `+${n}`)),
+          left <= stash ? put(left, `Make it ${name}`) : null,
+          note(`${stash} in your stash`),
+        ];
+      }
+    } else if (mayPut) {
       // The levels above where it is now that the stash can reach, each
-      // putting on exactly the chips it takes to get there.
+      // putting on exactly the chips it takes to get there. The last is the
+      // most joy there is, and the one that makes a trophy of it.
+      const top = JOY_LEVELS.at(-1);
       const higher = JOY_LEVELS.filter((level) => level > gives);
-      const reachable = higher.filter((level) => level - gives <= have.stash);
+      const reachable = higher.filter((level) => level - gives <= stash);
       more = reachable.length
         ? [
           note('Make it'),
-          ...reachable.map((level) => h('button', {
-            class: 'quiet tiny', text: `${level} joy`,
-            title: `Puts ${level - gives} ${level - gives === 1 ? 'chip' : 'chips'} on it from your stash`,
-            onclick: () => putChips(slug, a, level - gives),
-          })),
-          note(`${have.stash} in your stash · they stay on it for good`),
+          ...reachable.map((level) => put(level - gives, `${level} joy`,
+            level === top ? ', and makes it a bronze trophy' : '')),
+          note(`${stash} in your stash · they stay on it for good`),
         ]
-        : [note(!higher.length
-          ? `${gives} joy is the most an achievement gives.`
-          : `${have.stash} in your stash — not enough for ${higher[0]} joy yet. Ten more chips come every Monday.`)];
+        : [note(`${stash} in your stash — not enough for ${higher[0]} joy yet.`)];
     }
     // The number alone (Dann, 2026-12-27): what it means is in the words
-    // under it, for whoever can change it.
+    // under it, for whoever can change it. A trophy says which, beside it.
     const value = h('span');
     paintGives(value, gives);
     // Who holds it, once it has an id to be held by.
@@ -434,7 +484,8 @@ function renderAchievementsForm(st) {
     return [
       h('div', { class: 'row ach-joy-row' },
         h('span', { class: 'cfg-name mono', text: 'Joy' }),
-        value),
+        value,
+        trophy ? h('span', { class: 'ach-trophy', text: trophyWords(trophy) }) : null),
       more.length ? h('div', { class: 'row wrap ach-chips-row' }, ...more) : null,
       a.id ? h('div', { class: 'row ach-players-row' },
         h('span', { class: 'cfg-name mono', text: 'Players' }),
@@ -454,7 +505,7 @@ function renderAchievementsForm(st) {
     if (a.id) countNodes.set(a.id, count);
     // What it gives whoever earns it, in gold: a number worth looking at.
     const joy = h('span');
-    paintJoy(joy, counts.get(slug)?.joy.get(a.id));
+    paintJoy(joy, counts.get(slug)?.joy.get(a.id), counts.get(slug)?.trophy.get(a.id));
     if (a.id) joyNodes.set(a.id, joy);
     const head = h('div', {
       class: 'ach-row',

@@ -776,7 +776,7 @@ produced — and accepts it for the same reason it accepts a score.
 | `user_id` | INTEGER NOT NULL → users | whose chips or joy |
 | `currency` | TEXT NOT NULL | `chips` or `joy` (CHECK) |
 | `delta` | INTEGER NOT NULL | how many, in or out |
-| `why` | TEXT NOT NULL | `week` (an author's weekly chips), `put` (chips onto an achievement), `earned` (joy for earning one), `bought` (joy spent on gear), `decoration` (joy for making one) and `award` (an admin's, for one) |
+| `why` | TEXT NOT NULL | `week` (an author's weekly chips), `quest` (chips for a step of a quest), `put` (chips onto an achievement), `earned` (joy for earning one), `bought` (joy spent on gear), `decoration` (joy for making one) and `award` (an admin's, for one) |
 | `project_id` | INTEGER → projects | the game, for `put` and `earned` |
 | `achievement` | TEXT | the achievement's id, the same |
 | `created_at` | TEXT NOT NULL | |
@@ -788,7 +788,8 @@ put on it) — so a change is a row and an undo would be one more. Everybody
 with studio access is given 10 chips a week into a stash that holds 50, added
 lazily, like the budget's rollover: `users.chips_week` is the Monday (UTC) of
 the last week given, and the weeks since are added the next time anything
-reads the stash, only as far as fifty. Chips are put on an achievement of a
+reads the stash, only as far as fifty. A **quest** makes chips too, past
+that fifty (below). Chips are put on an achievement of a
 published game the person authors and stay there, whatever happens to the
 game or the achievement. An achievement gives as much joy as it has chips to
 everybody who holds it — a bounty, inflationary on purpose (Dann) — its
@@ -801,9 +802,87 @@ was earned while it was not (Dann, 2026-10-05; until then joy was the first
 earn's alone, never an editor's). Every published game is settled once more
 as the studio starts (`settleAllJoy`), which is how what the old rules left
 owing was paid, and which finds nothing after that. The
-achievements editor offers only 1, 5, 10 or 20 joy — each button the chips it
-takes to get there from where it is — which is the interface's limit alone:
-the route takes any whole number (Dann, "we'll change this later").
+achievements editor offers 1, 5, 10, 20 or 50 joy — each button the chips it
+takes to get there from where it is — which are the interface's steps alone:
+the route takes any whole number.
+
+**Fifty is the most joy an achievement gives, and what makes it a trophy**
+(Dann, 2026-12-28; `JOY_MOST`, `TROPHIES`). What an achievement gives is
+`min(chips on it, 50)`, so nothing paid before the cap is taken back and
+nothing past it is paid. From fifty the chips raise the trophy and make no
+more joy: **bronze** at 50 chips, **silver** at 100, **gold** at 200 — the
+user's own steps, fifty more and then a hundred more — and a put that would
+pass 200 is refused (409) with what it still takes. `achievementCounts` says
+`joy`, `chips` and `trophy` (null, or which) for each; a put answers the same
+three with the stash. A person's **case** is every trophy they hold:
+`trophiesOf` — an achievement they have *earned*, in a published game, with
+fifty chips or more on it — each `{slug, game, id, name, icon, trophy, at}`,
+`at` being when they earned it. Whoever put the chips on makes the trophy;
+whoever earns it has it. ⚠️ In the interface a trophy is a medal and a word
+(🥉 🥈 🥇), never the studio's gold, which is a number and nothing else.
+
+### `quests`
+
+| column | type | notes |
+|---|---|---|
+| `user_id` | INTEGER NOT NULL → users | whose |
+| `quest` | TEXT NOT NULL | the quest's id in `QUESTS` (`server/quests.js`); kept for good, so an id is never renamed |
+| `step` | INTEGER NOT NULL | the number that step asked for — 1, 5, 10, 20 |
+| `chips` | INTEGER NOT NULL | what it paid, kept as paid |
+| `experience` | INTEGER NOT NULL | the same |
+| `created_at` | TEXT NOT NULL | |
+
+PK `(user_id, quest, step)`: a step is paid once.
+
+### `doings`
+
+| column | type | notes |
+|---|---|---|
+| `user_id` | INTEGER NOT NULL → users | who |
+| `what` | TEXT NOT NULL | a word in `DOINGS`; today only `tweak` |
+| `project_id` | INTEGER NOT NULL → projects | in which game |
+| `created_at` | TEXT NOT NULL | |
+
+PK `(user_id, what, project_id)`: once a person a game.
+
+**Quests** (`server/quests.js`, ideas/quests.md; Dann, 2026-12-28). A quest
+is a ladder — dress 1 game, then 5, 10, 20 — and the step somebody is on is
+the first number they have not reached. Eighteen exist and all are open at
+once: they are a list of the right things to do, not a path. Eleven are about
+the games a person **started** (dressed, published, kinds of game, three
+achievements, a quiz's questions, levels, a story's scenes, a tweak saved
+under Play, other people playing, chips put on, trophies made), two about
+**helping** (somebody else's game, a thing in a gallery) and five about the
+person (gear drawn, a whole figure worn, minutes played together, achievements
+earned in other people's games, joy earned).
+
+A step pays **chips** — 2, 5, 10, 20 for a ladder's first to fourth — as a
+`ledger` row with `why = 'quest'`, and **experience** — 10, 25, 50, 100 —
+which nothing spends. A person's **rank** is where their experience has got
+to: rank *n* starts at `25·n·(n−1)`, so 0, 50, 150, 300, 500. ⚠️ So the
+weekly grant is no longer the only thing that makes chips, and a quest's
+chips land in a stash that is already full: fifty is where the *week* stops,
+not the stash.
+
+⚠️ A quest is proved by what the studio already holds — a row, a file in a
+game's tree — counted when asked (`tallyFor`), never by a press that says
+"done". The lists are counted by the studio's own config reader, from the
+files the editors write (`config/achievements.js`, `questions.js`,
+`level.js`, `bodies.js`, `scenes.js`, `story.js`); dressed is `hero.png` and
+`icon.png` both, which no helper's `write_file` can make. The one thing
+written for a quest's sake is a `doings` row, for a tool whose use leaves
+nothing else behind: the tweaks' Save sends `X-Studio-Doing: tweak` on its
+PUT, and the file route notes it when the write changed something. ⚠️ That
+is the client's word, as a score is the browser's: forgeable, and worth two
+chips a game.
+
+⚠️ Settled when asked for (`questsFor`, behind `GET /api/quests`), like the
+week's chips: nothing watches for a quest being done, so nothing can miss
+one. Every reached, unpaid step gets its row and its chips in one
+transaction, and the answer's `fresh` is what that very read paid. ⚠️ The
+first time anybody asks, everything they had already done is paid at once —
+at most 571 chips and 2,855 experience in a lifetime, were every ladder
+finished.
 
 ⚠️ The unlock that pays it is the browser's word (above), so a forged one
 makes joy: accountable, every earn a row with a name on it. ⚠️ Undoing one is

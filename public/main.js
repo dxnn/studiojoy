@@ -52,6 +52,7 @@ import { renderDecorations, openDecorations, closeDecorations } from './decorati
 import { renderOverview } from './overview.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
+import { loadQuests } from './quests.js';
 import { connectStream, liveMapFor, pendingMapFor } from './stream.js';
 import { listenForNotifications, renewPush } from './notify.js';
 
@@ -218,6 +219,10 @@ export const S = {
   // The wardrobe (wardrobe.js), while it is the centre pane — no game open —
   // or null: {drawing, data}.
   wardrobe: null,
+  // Your quests and rank as the studio last said them (quests.js), and your
+  // own trophy case; null until asked.
+  quests: null,
+  trophies: null,
   // Somebody's page (person.js), while it is the centre pane, or null:
   // {id, data, gone}.
   person: null,
@@ -901,6 +906,9 @@ export async function start() {
     listenForNotifications();
     renewPush();
     await followUrl();
+    // Asked on the way in and never waited for: asking is what settles a
+    // quest, so this is also when one done since last time is paid.
+    loadQuests();
   }
   // In replace mode: nothing was written while S.loading held syncUrl off, so
   // this is the render that first writes the address — and an address arrived

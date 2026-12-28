@@ -102,14 +102,38 @@ keep showing what was picked. ⚠️ Nothing of this without `own-look` on the
 shell (`public/main.js`), which it wears while `S.look` has anything in it:
 unpicked, the Bright colour is the studio's gold, and gold is a number
 (`test/style.test.js`). A colour shows as it is picked, the boxes still open
-(§17). Then wear and take off what you own, your published games, and gear
+(§17). Then your **quests** (`public/quests.js`, §3; 2026-12-28): *Rank n*
+and a bar of the way to the next, then the five ladders nearest done — each
+its words, `have / need`, what it pays, and **Go** where the studio can take
+you to it (the game that needs dressing, on See; a game to tweak, on Play) —
+with the rest and the finished ones behind *All 18 quests*, the same button
+closing them as *Only the nearest*. This is the **guide**'s other half: not
+one next step but the list of right things to do. The studio asks for them
+on the way in, when this page opens, and after anything that could finish
+one (Publish, the tweaks' Save, a hero or an icon landing, chips put on),
+and says what a read paid in the banner, after the words about the thing
+done: *This game is published now. Quest done — Publish a game. 2 chips for
+your stash.* Then wear and take off what you own, your **trophy case** —
+each trophy its medal, its own icon, its name and its game, the best first,
+and no heading at all while it is empty — your published games, and gear
 in the order it is yours: made, bought, to buy. Reached from your face and
 name in the sidebar's foot — which turns the list to the Crew too, your own
 card lit — and from your own crew card. Everybody else's crew
 card opens their **person page** at `/people/<id>` (`public/person.js`),
-*‹name›’s page*: their words, in their colours, their avatar, joy and chips,
-the games they have published as links out to the games site, and the gear
-they made and bought (since 2026-10-29; it was a dialog). Every person's message in
+*‹name›’s page*: their words, in their colours, their avatar, rank, joy and
+chips, their trophy case, the games they have published as links out to the
+games site, and the gear they made and bought (since 2026-10-29; it was a
+dialog). `GET /api/users/:id` carries `rank`, `experience`, `from`, `next`
+and `trophies` for it; nobody's quests but your own are ever sent.
+
+**The dot** (`needsDressing`, `questDot`): the one mark a quest leaves
+outside your page. Cyan — the studio's own voice, ⚠️ never crimson — and
+8px, with words only in its title: on the sidebar row of a game **you
+started** that has no `hero.png` or no `icon.png`, and on that game's See
+pill while you are on another. Never on somebody else's game, an archived
+one, or one still in Game Design. The list's rows carry `has_hero` beside
+`has_icon` for it; the open game is read from its own files, which a save
+changes at once. Every person's message in
 a chat has their head beside the name; your own head replaces your initial
 once you wear a head or hair. A head shown alone is the square at the top of
 the figure, 48×48, its hair around it, in a box half as big again as the face
@@ -143,8 +167,10 @@ the bell's 518 pixels sticking; never on a finger.
 | PATCH | `/api/projects/:slug` | `{name?, scores_on?}` | rename (display name only), and the scoreboard switch; a rename needs the project open, the switch is moderation and works archived |
 | GET | `/api/projects/:slug/scores` | — | every kept score with id and time, best first, plus the switch: `{scores, scores_on}`. Each row is its alias as `name` and the account's name as `real`, for Share's *Show real names* — this origin only |
 | DELETE | `/api/projects/:slug/scores` | — | delete them all; there is no undo — scores are not files. ⚠️ The board's only deletion: one row has no route, deliberately |
-| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, holders: [{name, real}]}], moments, stash, can_put}` — `moments` the names the game's own pages and scripts say as a literal, `Moments.say("pop", …)`, read off its files (`saidMoments`: no studio library's, none built as the game runs), sorted; `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
-| POST | `/api/projects/:slug/achievements/:id/chips` | `{chips}` | chips from the reader's stash onto one achievement, for good (server/joy.js), and everybody who already holds it paid the difference: 201 `{joy, stash}` — the joy it gives now and what is left; 400 for anything but a whole number from 1; 403 for somebody not one of its editors; 404 for an id the file does not define; 409 when the game is not published or the stash is short |
+| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, chips, trophy, holders: [{name, real}]}], moments, stash, can_put}` — `joy` never past 50, `chips` what is on it, `trophy` null or `bronze`, `silver`, `gold` (§3); `moments` the names the game's own pages and scripts say as a literal, `Moments.say("pop", …)`, read off its files (`saidMoments`: no studio library's, none built as the game runs), sorted; `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
+| POST | `/api/projects/:slug/achievements/:id/chips` | `{chips}` | chips from the reader's stash onto one achievement, for good (server/joy.js), and everybody who already holds it paid the difference: 201 `{joy, chips, trophy, stash}` — the joy it gives now (50 at most), the chips on it, the trophy that makes it and what is left; 400 for anything but a whole number from 1; 403 for somebody not one of its editors; 404 for an id the file does not define; 409 when the game is not published, the stash is short, or the chips would pass a gold trophy's 200 |
+| GET | `/api/quests` | — | the reader's own quests, **settled first** (§3): `{rank, experience, from, next, quests: [{id, about, name, have, need, chips, experience, steps, of, done}], fresh, stash}` — each ladder as the step they are on, `fresh` the steps this very read paid, `from` and `next` the experience the rank starts at and the next one does. ⚠️ A GET that writes, as reading the stash does: asking is how a quest is paid |
+| GET | `/api/trophies` | — | the reader's own trophy **case**: `{trophies: [{slug, game, id, name, icon, trophy, at}]}`, oldest first (§3). Anybody else's comes with their page, below |
 | GET | `/api/collection` | — | the *studio collection*: `{art: [{id, file, kind, name, who?, mood?, by, made_here, mine, created_at}]}`. ⚠️ No `licence` on any of them — see §3 |
 | POST | `/api/collection?kind=&name=&who=&mood=` | raw PNG bytes | add a picture, ≤ 2 MB. Refuses anything but a PNG, a background that is not landscape, and ⚠️ a portrait whose width is a whole multiple of its height; a sprite may be any shape, a strip included. Broadcasts `collection.changed` |
 | GET | `/api/collection/:id` | — | the bytes. The one studio read that may be cached hard (`immutable`): a row's bytes never change |

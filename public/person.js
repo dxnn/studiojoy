@@ -11,6 +11,7 @@ import {
 } from './main.js';
 import { avatarFigure, gearSrc } from './avatar.js';
 import { pageLook } from './look.js';
+import { trophyCase } from './quests.js';
 
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
@@ -73,6 +74,7 @@ export function renderPerson() {
   const name = d?.display_name ?? S.people.find((p) => p.id === st.id)?.display_name ?? 'Somebody';
   const pane = (...kids) => h('div', { class: `pane chat wardrobe person-page${S.narrowPane === 'chat' ? ' show' : ''}` },
     pageBar(h('div', { class: 'title', text: `${name}’s page` }),
+      d?.rank ? h('span', { class: 'rank', text: `Rank ${d.rank}` }) : null,
       d ? h('span', { class: 'wardrobe-joy', text: `${d.joy} joy · ${d.stash} chips` }) : null),
     ...kids);
   if (st.gone) return pane(h('p', { class: 'pad hint muted', text: 'They are not in the studio now.' }));
@@ -81,6 +83,8 @@ export function renderPerson() {
   return pane(h('div', { class: 'scroll wardrobe-body', 'data-scroll': 'person' },
     d.about ? h('p', { class: 'person-about', text: d.about }) : null,
     h('section', { class: 'wardrobe-you' }, avatarFigure(d.avatar, { size: 'big' })),
+    // Their trophy case (quests.js): nothing at all while it is empty.
+    trophyCase(d.trophies, 'Their trophies'),
     h('section', {},
       h('h3', { text: 'Games they have published' }),
       games.length ? gameLinks(games) : h('p', { class: 'hint muted', text: 'None yet.' })),

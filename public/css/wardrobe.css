@@ -159,6 +159,49 @@ button.gear-piece:hover { border-color: var(--accent); }
 .own-look .wardrobe button.gear-piece:hover { border-color: var(--accent); }
 .own-look .wardrobe .person-game:hover { background: var(--hover); }
 
+/* Quests (quests.js). The dot is the studio's own voice — cyan — on a game
+   you started that is not dressed yet: in the sidebar, and on See. ⚠️ Never
+   crimson, which is danger and nothing else. */
+.quest-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.mode .quest-dot { margin-left: 6px; }
+.quests { display: flex; flex-direction: column; gap: 2px; }
+/* The button that opens the rest is a button's width, not the page's. */
+.quests > button { align-self: flex-start; margin-top: 4px; }
+.quests-head { display: flex; align-items: center; gap: 10px; }
+.wardrobe .quests-head h3 { margin: 0; flex: 0 0 auto; }
+.rank { font-weight: 700; white-space: nowrap; }
+.rank-bar {
+  flex: 1;
+  max-width: 220px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.rank-bar > span { display: block; height: 100%; background: var(--accent); }
+.quest { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.quest-name { flex: 1; min-width: 0; }
+.quest.done .quest-name { color: var(--muted); }
+.quest-pays { white-space: nowrap; }
+/* A trophy case: each trophy its medal, its own icon, its name and its game. */
+.trophies { display: flex; flex-wrap: wrap; gap: 8px; }
+.trophy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.trophy-name { font-weight: 600; }
+
 .wardrobe-title { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 /* The ✎ beside the name, not at the far end of the bar. */
 .wardrobe .bar .wardrobe-title .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

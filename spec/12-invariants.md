@@ -26,9 +26,15 @@ Tests enforce each of these.
   in the transaction that writes the `achievements` row or tops one up. And,
   since 2026-12-21, by a **decoration**: 10 in the transaction that makes
   it, five a person a season, and what an admin awards one that is not their
-  own (`server/decorations.js`). Chips are made in one place: the weekly
-  grant, into a stash that never passes 50. All are `ledger` rows and
-  nothing else — no file holds any of them (§3). ⚠️
+  own (`server/decorations.js`). Chips are made in two (since 2026-12-28):
+  the weekly grant, which stops at a stash of 50, and a step of a **quest**,
+  paid once in the transaction that writes its `quests` row and landing past
+  the 50. An achievement gives 50 joy at most, whatever is on it. All are
+  `ledger` rows and nothing else — no file holds any of them (§3). ⚠️
+- A quest is counted from what the studio holds — rows, and files the
+  editors write — when its owner asks, never from a press that says it was
+  done. The one row written for a quest's sake (`doings`) is the client's
+  word and is once a person a game (§3).
 - The robot plays only in the preview: a game's `js/robot.js` is put on the
   page by the preview's wrapper alone, never by a game's own `index.html`
   served to a player, and its rolling savepoints never replace the person's

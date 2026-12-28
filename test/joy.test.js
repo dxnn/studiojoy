@@ -76,8 +76,14 @@ test('an author puts chips on a published game\'s achievement, from their stash,
   await publish(app, true);
   const first = await put(app, 'first-run', 3);
   assert.equal(first.status, 201);
-  assert.deepEqual(first.body, { joy: 3, stash: 7 });
-  assert.deepEqual((await put(app, 'first-run', 2)).body, { joy: 5, stash: 5 }, 'more chips, more joy');
+  // The chips on it and the trophy they make ride along (the fifty and the
+  // trophies are test/quests.test.js's).
+  assert.deepEqual(first.body, {
+    joy: 3, chips: 3, trophy: null, stash: 7,
+  });
+  assert.deepEqual((await put(app, 'first-run', 2)).body, {
+    joy: 5, chips: 5, trophy: null, stash: 5,
+  }, 'more chips, more joy');
 
   const after = await app.client.json('GET', '/api/projects/tank/achievements');
   assert.equal(after.body.can_put, true);

@@ -167,3 +167,8 @@ deliberately deferred.
   (ideas/galleries.md, 5)
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
+- thin out the crowded menus — icons on the pills, gaps between groups, a
+  search for things to do — as a design pass (ideas/calm-shell.md; held by
+  Dann, 2026-12-28)
+- build the meta game in the studio: an adventure that uses everyone's
+  trophies, once a game can ask for them (ideas/quests.md §7)

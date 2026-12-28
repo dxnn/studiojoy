@@ -17,6 +17,7 @@ import { isQuizPath, QUIZ_FILE } from './quiz-editor.js';
 import { isControlsPath, CONTROLS_FILE } from './controls-editor.js';
 import { revealPath } from './files-tab.js';
 import { dropArtIndex } from './story-guide.js';
+import { loadQuests } from './quests.js';
 
 /* Files ---------------------------------------------------------------------- */
 
@@ -535,6 +536,8 @@ export async function setPublished(published) {
   say(published
     ? 'This game is published now.'
     : 'Unpublished this game.');
+  // Publishing a game is a quest (quests.js), and asking is what pays it.
+  if (published) loadQuests('This game is published now.');
 }
 
 // A file into another game: the bytes and nothing else. The route reads the

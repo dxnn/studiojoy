@@ -21,6 +21,16 @@
 // (server/decorations.js), which writes its own rows — ten for a decoration,
 // five a person a season, and whatever an admin gives one on top.
 //
+// ⚠️ And one other thing makes chips, since 2026-12-28: a quest
+// (server/quests.js), paid once when it is done. So the week is no longer
+// the only tap (Dann's decision), and a quest's chips land whatever the stash
+// holds — the week alone stops at STASH_MOST.
+//
+// An achievement gives at most JOY_MOST joy (Dann, 2026-12-28). With that
+// many chips on it, it is a **trophy** — bronze — and chips past there make
+// nobody any more joy: fifty more make it silver, a hundred more gold, and a
+// gold one takes no more.
+//
 // ⚠️ An unlock is the browser's word, as a score is, so a forged one now makes
 // joy. Accountable rather than prevented: every earn is a ledger row with a
 // name on it. Undoing one takes two steps, the hold first: while the
@@ -33,6 +43,13 @@ import { isAuthor } from './authors.js';
 
 export const CHIPS_A_WEEK = 10;
 export const STASH_MOST = 50;
+// The most joy one achievement gives, and the chips on it that make it each
+// trophy, best first.
+export const JOY_MOST = 50;
+export const TROPHIES = [['gold', 200], ['silver', 100], ['bronze', JOY_MOST]];
+export const CHIPS_MOST = TROPHIES[0][1];
+// Which trophy an achievement with that many chips on it is, or null.
+export const trophyOf = (chips) => TROPHIES.find(([, need]) => chips >= need)?.[0] ?? null;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -78,17 +95,30 @@ export const stashOf = (db, userId, now = new Date()) => tx(db, () => grant(db, 
 
 export const joyOf = (db, userId) => balance(db, userId, 'joy');
 
-// How much joy each achievement of a game gives — the chips put on it — by id.
-// Ids with none are not in the map.
-export function joyOn(db, projectId) {
+// The chips put on each achievement of a game, by id. Ids with none are not
+// in the map.
+export function chipsOn(db, projectId) {
   const rows = db
     .prepare(
-      `SELECT achievement, -SUM(delta) AS joy FROM ledger
+      `SELECT achievement, -SUM(delta) AS chips FROM ledger
         WHERE project_id = ? AND currency = 'chips' AND why = 'put'
         GROUP BY achievement`,
     )
     .all(projectId);
-  return new Map(rows.map((r) => [r.achievement, Number(r.joy)]));
+  return new Map(rows.map((r) => [r.achievement, Number(r.chips)]));
+}
+
+// How much joy each achievement of a game gives, by id: the chips on it, and
+// never more than JOY_MOST.
+export function joyOn(db, projectId) {
+  return new Map([...chipsOn(db, projectId)].map(([id, chips]) => [id, Math.min(chips, JOY_MOST)]));
+}
+
+// A person's chips from a quest (server/quests.js), inside a transaction the
+// caller holds. ⚠️ Past STASH_MOST if that is where it lands: a quest done
+// with a full stash is still paid.
+export function payQuest(db, userId, chips, now) {
+  if (chips > 0) write(db, { userId, currency: 'chips', delta: chips, why: 'quest', now });
 }
 
 // Chips from somebody's stash onto one achievement of a game they author, for
@@ -108,12 +138,23 @@ export function putChips(db, project, user, achievement, chips, now = new Date()
     if (chips > have) {
       throw new HttpError(409, `there ${have === 1 ? 'is 1 chip' : `are ${have} chips`} in your stash`);
     }
+    // A gold trophy is as far as chips go: one more would be a chip spent
+    // on nothing.
+    const room = CHIPS_MOST - (chipsOn(db, project.id).get(achievement) ?? 0);
+    if (chips > room) {
+      throw new HttpError(409, room <= 0
+        ? 'it is a gold trophy already, and takes no more chips'
+        : `it takes ${room} more ${room === 1 ? 'chip' : 'chips'} at most: that makes it a gold trophy`);
+    }
     write(db, {
       userId: user.id, currency: 'chips', delta: -chips, why: 'put',
       projectId: project.id, achievement, now,
     });
     settleJoy(db, project, now, achievement);
-    return { joy: joyOn(db, project.id).get(achievement), stash: have - chips };
+    const on = chipsOn(db, project.id).get(achievement);
+    return {
+      joy: Math.min(on, JOY_MOST), chips: on, trophy: trophyOf(on), stash: have - chips,
+    };
   });
 }
 

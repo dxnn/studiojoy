@@ -26,6 +26,9 @@ import {
   renderDrawing, startGearDrawing, pictureBlob, lightPaper, mirrorPicture,
 } from './drawing.js';
 import { loadPeople } from './people.js';
+import {
+  loadQuests, loadTrophies, questSection, trophyCase,
+} from './quests.js';
 
 const SLOT_WORDS = {
   hair: 'Hair', head: 'Head', body: 'Body', legs: 'Legs',
@@ -59,6 +62,10 @@ export async function loadWardrobe() {
     Object.assign(S.me, { joy: res.body.joy, stash: res.body.stash });
   } else say(problem(res, 'Could not open the wardrobe.'), true);
   render();
+  // Your quests and your trophy case live on this page (quests.js). Asked
+  // after the wardrobe has shown, and asking is what pays a quest done.
+  loadQuests();
+  loadTrophies();
 }
 
 // Leaving: a piece half drawn is let go with the wardrobe, and so are its
@@ -376,11 +383,14 @@ export function renderWardrobe() {
     yourPage(st),
     h('p', {
       class: 'hint muted',
-      text: 'Joy comes from earning achievements in published games — your own too. Chips are yours to put on your own games’ achievements, under Share: each chip is one joy for everybody who earns it. Ten more chips come every Monday, and your stash holds 50.',
+      text: 'Chips come every Monday and from quests. Put them on your achievements, under Share: fifty makes a trophy.',
     }),
+    // Your rank and the quests nearest done (quests.js), then what you wear.
+    questSection(st),
     h('section', { class: 'wardrobe-you' },
       avatarFigure(data.wearing, { size: 'big' }),
       h('div', { class: 'col' }, ...SLOTS.map(wearRow))),
+    trophyCase(S.trophies, 'Your trophies'),
 
     games.length ? h('section', {}, h('h3', { text: 'Games you have published' }), gameLinks(games)) : null,
 

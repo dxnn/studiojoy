@@ -10,6 +10,8 @@ import { setAlias } from '../alias.js';
 import { joyOf, stashOf } from '../joy.js';
 import { avatarOf } from '../gear.js';
 import { seasonOf } from '../decorations.js';
+import { rankFor } from '../quests.js';
+import { trophiesOf } from '../achievements.js';
 import {
   personPage, readYourPage, writeYourPage, yourPage,
 } from '../people.js';
@@ -98,9 +100,16 @@ export function authRoutes(r) {
 
   // One person's page (server/people.js): theirs to look at, everybody in the
   // studio's to read — joy and chips included, which is what the page is for.
-  r.get('/api/users/:id', (ctx) => {
+  // With their rank (server/quests.js) and their trophy case
+  // (server/achievements.js) — never their quests, which are their own.
+  r.get('/api/users/:id', async (ctx) => {
     requireAuth(ctx);
-    json(ctx.res, 200, personPage(ctx.db, Number(ctx.params.id)));
+    const page = personPage(ctx.db, Number(ctx.params.id));
+    json(ctx.res, 200, {
+      ...page,
+      ...rankFor(ctx.db, page.id),
+      trophies: await trophiesOf(ctx.db, ctx.gamesDir, page.id),
+    });
   });
 
   r.get('/api/me', (ctx) => {

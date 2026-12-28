@@ -19,6 +19,7 @@ import {
 } from './config-file.js';
 import { configRows, nodeAt } from './config-form.js';
 import { settlePlayer } from './preview-player.js';
+import { loadQuests } from './quests.js';
 
 // The config files that are a game's content rather than its tuning: each has
 // an editor of its own, or is a list nobody tunes a number in.
@@ -163,6 +164,7 @@ function paintCount() {
 }
 
 // Save: every tweak spliced into its file as the file is now, and written.
+// The quests are asked about after: a tweak saved is one of them.
 // The writes reload the preview, which then has no tweaks to be handed.
 async function saveTweaks() {
   const tweaks = stored();
@@ -170,8 +172,11 @@ async function saveTweaks() {
     const res = await send(`/api/projects/${S.slug}/files/${encodePath(path)}`);
     if (!res.ok) { say(problem(res, `Could not read ${path} to save the tweaks into it.`), true); return; }
     const text = tweakedText(await res.text(), fileTweaks);
+    // ⚠️ The header is how the studio knows this save was a tweak: a quest
+    // counts it (server/quests.js), and a save says nothing else about
+    // which tool made it.
     const put = await send(`/api/projects/${S.slug}/files/${encodePath(path)}`, {
-      method: 'PUT', headers: { 'content-type': 'text/plain' }, body: text,
+      method: 'PUT', headers: { 'content-type': 'text/plain', 'x-studio-doing': 'tweak' }, body: text,
     });
     if (!put.ok) { say(problem(put, `Could not save the tweaks into ${path}.`), true); return; }
   }
@@ -179,6 +184,7 @@ async function saveTweaks() {
   settlePlayer();
   say('Saved — the tweaks are in the game now.');
   render();
+  loadQuests('Saved — the tweaks are in the game now.');
 }
 
 // Undo: nothing tried any more. The preview player puts every value it

@@ -10,6 +10,7 @@ import { avatarHead, avatarFigure } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
 import { openPerson } from './person.js';
 import { openDecorations } from './decorations.js';
+import { needsDressing, questDot } from './quests.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 
 /* Render: sidebar --------------------------------------------------------- */
@@ -264,6 +265,9 @@ function gameRows(matches, kind = 'game') {
       ? h('img', { class: 'item-icon', src: S.icons.get(p.slug), alt: '' })
       : null,
     h('span', { class: 'iname', text: p.name }),
+    // The studio's own dot on a game you started that wears no hero or no
+    // icon yet (quests.js): something worth doing, and where.
+    needsDressing(p) ? questDot('Not dressed yet: a hero and an icon, under See') : null,
     readMark(p)),
   // Somebody else's game says whose: that is the thing you want to know
   // about a game you cannot change.

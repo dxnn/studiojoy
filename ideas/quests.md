@@ -16,8 +16,30 @@ Dann, 2026-12-28, as a list of things to think about:
 >
 > A meta game, like a big quest where we work together to overcome obstacles
 
-Nothing here is built. This is what it could be, what it costs, and the
-questions that decide it.
+**Built 2026-12-28, from Dann's answers** — spec/ §3 and §6 are the record;
+what follows is the thinking it came from, and it differs in these ways:
+
+- **Many at once, not one next step.** "It's less about progressive
+  revelation, and more about guiding makers to do the right things… There
+  can be a hundred active quests at once… these are more like achievements,
+  really." So §1's ladders are all open together, and §5's guide is the list
+  on the wardrobe, nearest done first, with **Go** where the studio can take
+  you there.
+- **Each quest pays chips.** §3 recommended the weekly grant growing with
+  rank; Dann chose a payout a step — "the weekly grant isn't the only source
+  of chips anymore". 2, 5, 10, 20 by step, landing past the stash's 50.
+- **Fifty, not twenty.** "Put an upper bound on joy per achievement: at 50,
+  it becomes a trophy. More chips don't increase the joy, but they can raise
+  the level of the trophy: it starts bronze, 50 more chips raise it to
+  silver, and 100 more raise it to gold." So bronze 50, silver 100, gold 200.
+- **Dots only on games you started**, cyan, for dressing. Quests for helping
+  exist (two) but leave no dot.
+- **The meta game is a literal game** — "like an adventure quest game, that
+  uses everyone's trophy data" — built after this, in the studio.
+
+Still to build: a game asking for its player's trophies (name, bronze /
+silver / gold, tags, date — Dann's list), tags on an achievement, more
+quests, and the meta game. TODO.md has the lines.
 
 ## What is there already
 

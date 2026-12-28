@@ -19,6 +19,7 @@ import { messageRoutes } from './routes/messages.js';
 import { errorRoutes } from './routes/errors.js';
 import { streamRoutes } from './routes/stream.js';
 import { achievementRoutes } from './routes/achievements.js';
+import { questRoutes } from './routes/quests.js';
 import { storyRoutes } from './routes/story.js';
 import { collectionRoutes } from './routes/collection.js';
 import { gearRoutes } from './routes/gear.js';
@@ -106,6 +107,7 @@ export function createApp({
   errorRoutes(r);
   streamRoutes(r);
   achievementRoutes(r);
+  questRoutes(r);
   storyRoutes(r);
   collectionRoutes(r);
   gearRoutes(r);

@@ -8,7 +8,9 @@ import { readFileAt, listTree } from './files/tree.js';
 import { parseConfigFile } from '../public/config-file.js';
 import { readAchievements } from '../public/achievement-shape.js';
 import { tx } from './db.js';
-import { joyOn, payJoy } from './joy.js';
+import {
+  joyOn, chipsOn, payJoy, trophyOf, JOY_MOST,
+} from './joy.js';
 
 // Achievements: the games origin's third write (spec.md §3, §6). The
 // definitions are the game's own file, config/achievements.js, read from the
@@ -154,9 +156,48 @@ export async function achievementCounts(db, project, dir) {
     if (!holders.has(r.achievement)) holders.set(r.achievement, []);
     holders.get(r.achievement).push({ name: r.name, real: r.real });
   }
-  const joy = joyOn(db, project.id);
+  // The chips on it, the joy that is — never past JOY_MOST — and the trophy
+  // it has become, or null.
+  const chips = chipsOn(db, project.id);
   return defined.map((a) => {
     const who = holders.get(a.id) ?? [];
-    return { ...a, players: who.length, joy: joy.get(a.id) ?? 0, holders: who };
+    const on = chips.get(a.id) ?? 0;
+    return {
+      ...a, players: who.length, joy: Math.min(on, JOY_MOST), chips: on, trophy: trophyOf(on), holders: who,
+    };
   });
+}
+
+// The trophies somebody holds, for their **case** (spec/ §3): every
+// achievement they have earned, in a published game, with the chips on it to
+// be one — its name and icon as the game's file says them now, which trophy
+// it is, and when they earned it, oldest first. An unpublished game's are not
+// here, as its joy is not paid; one the file no longer defines cannot happen
+// (`joyRefusal`), and is left out if it does.
+export async function trophiesOf(db, gamesDir, userId) {
+  const rows = db
+    .prepare(
+      `SELECT a.project_id, a.achievement, a.created_at, p.slug, p.name
+         FROM achievements a JOIN projects p ON p.id = a.project_id
+        WHERE a.user_id = ? AND p.published = 1 ORDER BY a.created_at, a.project_id, a.achievement`,
+    )
+    .all(userId);
+  const chips = new Map();
+  const defined = new Map();
+  const out = [];
+  for (const r of rows) {
+    if (!chips.has(r.project_id)) chips.set(r.project_id, chipsOn(db, r.project_id));
+    const trophy = trophyOf(chips.get(r.project_id).get(r.achievement) ?? 0);
+    if (!trophy) continue;
+    if (!defined.has(r.project_id)) {
+      defined.set(r.project_id, await definedAchievements(path.join(path.resolve(gamesDir), r.slug)));
+    }
+    const a = defined.get(r.project_id).find((d) => d.id === r.achievement);
+    if (a) {
+      out.push({
+        slug: r.slug, game: r.name, id: a.id, name: a.name, icon: a.icon, trophy, at: r.created_at,
+      });
+    }
+  }
+  return out;
 }

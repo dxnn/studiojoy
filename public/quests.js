@@ -1,0 +1,158 @@
+// Quests, rank and the trophy case as the studio shows them
+// (server/quests.js, spec/ §3, §6; Dann, 2026-12-28).
+//
+// A quest is a ladder of the right things to do — dress a game, then five —
+// and many are open at once. The studio settles them when it is asked
+// (GET /api/quests), so asking is also how one gets paid: after anything
+// that could have finished one, and whenever your own page is opened. What a
+// read has just paid is said once, in the banner.
+//
+// The **dot** is the one mark a quest leaves outside your page: cyan, the
+// studio's own voice, on a game you started that is not dressed yet — in the
+// sidebar, and on See once the game is open. Only games you started, and
+// never an archived one or one still in Game Design.
+
+import { h } from './dom.js';
+import {
+  S, api, say, render, openProject,
+} from './main.js';
+
+const HERO = 'hero.png';
+const ICON = 'icon.png';
+
+// Whether a game is one its dot belongs on. The open game is read from its
+// own files, which a save changes at once; any other from the list's flags.
+export function needsDressing(p) {
+  if (!p || p.kind !== 'game' || !p.originator || p.archived || p.type === 'design') return false;
+  if (p.slug === S.slug && S.files?.length) {
+    const has = (path) => S.files.some((f) => f.path === path);
+    return !(has(HERO) && has(ICON));
+  }
+  return !(p.has_hero && p.has_icon);
+}
+
+export const questDot = (title) => h('span', {
+  class: 'quest-dot', title, role: 'img', 'aria-label': title,
+});
+
+// What a read has just paid, in one line.
+export function doneWords(fresh) {
+  const chips = fresh.reduce((n, f) => n + f.chips, 0);
+  return fresh.length === 1
+    ? `Quest done — ${fresh[0].name}. ${chips} chips for your stash.`
+    : `${fresh.length} quests done. ${chips} chips for your stash.`;
+}
+
+// Never in the way: a studio that cannot say is one with the quests it last
+// knew of, and no banner about it. `said` is what the banner has just said
+// about the thing that was done — published, saved, a trophy — so a quest
+// it finished is said after those words and not over them.
+let asking = null;
+export async function loadQuests(said = '') {
+  if (!S.me) return;
+  // One ask at a time: two at once would each say what the first one paid.
+  if (asking) return asking;
+  asking = (async () => {
+    const res = await api('GET', '/api/quests');
+    asking = null;
+    if (!res.ok || !Array.isArray(res.body?.quests)) return;
+    S.quests = res.body;
+    if (S.me) S.me.stash = res.body.stash;
+    if (S.wardrobe?.data) S.wardrobe.data.stash = res.body.stash;
+    if (res.body.fresh?.length) say([said, doneWords(res.body.fresh)].filter(Boolean).join(' '));
+    render();
+  })();
+  return asking;
+}
+
+// Where a quest is done, for the ones the studio can take you to: the first
+// game it is about, opened on the right surface. Null when there is nowhere
+// in particular.
+function wayTo(q) {
+  if (q.id === 'dressed') {
+    const game = S.projects.find(needsDressing);
+    return game && { title: `Open ${game.name} on See, where it is dressed`, go: () => openProject(game.slug, { view: { mode: 'pics' } }) };
+  }
+  if (q.id === 'tweaked') {
+    const game = S.projects.find((p) => p.kind === 'game' && p.originator && !p.archived && p.type !== 'design');
+    return game && { title: `Open ${game.name} on Play, where numbers are tried`, go: () => openProject(game.slug, { view: { mode: 'play' } }) };
+  }
+  return null;
+}
+
+// How many of the nearest quests show before the rest are asked for.
+const NEAREST = 5;
+
+// Your rank and your quests, on your own page: the nearest to done first,
+// the rest and the finished ones behind the one button that opens them.
+export function questSection(st) {
+  const q = S.quests;
+  if (!q) return null;
+  const open = q.quests.filter((x) => !x.done)
+    .sort((a, b) => b.have / b.need - a.have / a.need);
+  const done = q.quests.filter((x) => x.done);
+  const shown = st.allQuests ? open : open.slice(0, NEAREST);
+  const more = open.length - NEAREST + done.length;
+  const row = (x) => {
+    const way = x.done ? null : wayTo(x);
+    return h('div', { class: `quest${x.done ? ' done' : ''}` },
+      h('span', { class: 'quest-name', text: x.name }),
+      x.done
+        ? h('span', { class: 'hint muted', text: 'Done' })
+        : h('span', { class: 'hint muted mono', text: `${Math.min(x.have, x.need)} / ${x.need}` }),
+      x.done ? null : h('span', { class: 'quest-pays hint', text: `${x.chips} chips` }),
+      way ? h('button', {
+        class: 'quiet tiny', text: 'Go', title: way.title, onclick: () => way.go(),
+      }) : null);
+  };
+  const span = q.next - q.from;
+  return h('section', { class: 'quests' },
+    h('div', { class: 'quests-head' },
+      h('h3', { text: 'Quests' }),
+      h('span', { class: 'rank', text: `Rank ${q.rank}` }),
+      h('span', {
+        class: 'rank-bar', role: 'img',
+        title: `${q.experience} experience — rank ${q.rank + 1} at ${q.next}`,
+        'aria-label': `${q.experience} experience, rank ${q.rank + 1} at ${q.next}`,
+      }, h('span', { style: `width:${Math.round(((q.experience - q.from) / span) * 100)}%` }))),
+    ...shown.map(row),
+    ...(st.allQuests ? done.map(row) : []),
+    more > 0 ? h('button', {
+      class: 'quiet tiny',
+      text: st.allQuests ? 'Only the nearest' : `All ${q.quests.length} quests`,
+      onclick: () => { st.allQuests = !st.allQuests; render(); },
+    }) : null);
+}
+
+// A trophy's three, as a medal and a word. ⚠️ An emoji, never the studio's
+// gold: gold is a number and nothing else (CLAUDE.md), and a gold trophy is
+// not one.
+const MEDAL = { bronze: '🥉', silver: '🥈', gold: '🥇' };
+export const trophyWords = (trophy) => `${MEDAL[trophy]} ${trophy[0].toUpperCase()}${trophy.slice(1)} trophy`;
+const BEST_FIRST = ['gold', 'silver', 'bronze'];
+
+// Somebody's trophy case: every trophy they hold, the best first, each with
+// the game it is from. Nothing at all for somebody with none.
+export function trophyCase(trophies, heading) {
+  if (!trophies?.length) return null;
+  const sorted = [...trophies].sort((a, b) => BEST_FIRST.indexOf(a.trophy) - BEST_FIRST.indexOf(b.trophy));
+  return h('section', { class: 'trophy-case' },
+    h('h3', { text: heading }),
+    h('div', { class: 'trophies' }, ...sorted.map((t) => h('div', {
+      class: 'trophy',
+      title: `${trophyWords(t.trophy)} — earned ${new Date(t.at).toLocaleDateString()}`,
+    },
+    h('span', { class: 'trophy-medal', text: MEDAL[t.trophy] }),
+    h('span', { class: 'trophy-icon', text: t.icon ?? '🏆' }),
+    h('span', { class: 'trophy-name', text: t.name }),
+    h('span', { class: 'hint muted', text: t.game })))));
+}
+
+// Your own case is asked for with your page; anybody else's comes with theirs.
+export async function loadTrophies() {
+  const res = await api('GET', '/api/trophies');
+  if (res.ok && Array.isArray(res.body?.trophies)) {
+    S.trophies = res.body.trophies;
+    render();
+  }
+}

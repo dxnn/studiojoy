@@ -201,7 +201,11 @@ walk into, each paid for once already.
   of a published game — paid up to what it gives, never twice, editors
   included — and, since 2026-12-21, by a **decoration** (10 each, five a
   person a season, plus an admin's award, `server/decorations.js`); chips
-  only by the weekly grant, and no `write_file` can make either. ⚠️ Nor take away an achievement with joy on it: every write door
+  by the weekly grant and, since 2026-12-28, by a step of a **quest**
+  (`server/quests.js`) — counted from rows and the editors' files when its
+  owner asks, paid once — and no `write_file` can make either. ⚠️ An
+  achievement gives 50 joy at most: past that its chips raise a **trophy**
+  and pay nobody. ⚠️ Nor take away an achievement with joy on it: every write door
   asks `joyRefusal` (server/achievements.js), so a new door that writes
   `config/achievements.js` must ask it too.
 - ⚠️ The preview is the **preview player** (`server/preview-player.js`,
@@ -581,13 +585,26 @@ specified:
   itself and Jev are later (TODO.md).
 - **Joy and chips** (spec/ §3, ideas/dreams.md §5, built 2026-10-04): every
   author gets 10 **chips** a week into a **stash** of at most 50, and puts
-  them on their published games' achievements — 1, 5, 10 or 20 joy in the
-  editor, an interface limit only. Everybody who holds one gets that much
+  them on their published games' achievements — 1, 5, 10, 20 or 50 joy in
+  the editor. Everybody who holds one gets that much
   **joy**, its editors too, and is topped up when it gives more (2026-10-05):
   a bounty, inflationary on purpose. Gold on the achievement,
   the toast (achievements library v3, so the sweep carries it), the catalog
   card's *joy to earn* and beside your alias; the wardrobe shows both. Driven
   in the MCP browser end to end.
+- **Quests and trophies** (spec/ §3, §6, ideas/quests.md, built 2026-12-28):
+  eighteen ladders of the right things to do — dress a game, then 5, 10, 20
+  — all open at once, most about games you started. A step pays chips (2, 5,
+  10, 20, past the stash's 50) and **experience**, and experience is a
+  person's **rank**. ⚠️ Settled when asked (`GET /api/quests`), so the first
+  ask pays everything already done at once. On the wardrobe, nearest done
+  first; a cyan dot marks a game you started that has no hero or no icon, in
+  the sidebar and on See. Fifty chips on an achievement is the most joy it
+  gives and makes it a **trophy** — bronze, silver at 100, gold at 200 — in
+  the **case** of whoever earns it, on their page. ⚠️ A tweak saved under
+  Play is counted on the client's word (`X-Studio-Doing`). Driven in the MCP
+  browser at 1280 and 390; never on a finger, never in Safari. ⚠️ Not built:
+  a game asking for its player's trophies, and tags on an achievement.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
   mode inside its shape — a mask no tool paints outside — five a person a

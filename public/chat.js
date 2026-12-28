@@ -18,6 +18,7 @@ import {
 import { modesFor } from './game-types.js';
 import { avatarHead, avatarOf } from './avatar.js';
 import { renderArcCard } from './arc-card.js';
+import { needsDressing, questDot } from './quests.js';
 
 /* Render: chat ------------------------------------------------------------ */
 
@@ -781,12 +782,17 @@ export function renderModes(p) {
   // Chat carries the game's mark only while another surface is up: in front
   // of you it is being read, so there is nothing waiting to say.
   const away = (m) => m.id === 'chat' && S.mode !== 'chat';
+  // See carries the studio's dot while a game you started is not dressed,
+  // and you are somewhere else in it (quests.js): the next step of the trail
+  // the sidebar's dot begins.
+  const dress = (m) => m.id === 'pics' && S.mode !== 'pics' && needsDressing(p);
   return h('div', { class: 'modes' }, modes.map((m) => h('button', {
     class: `mode${S.mode === m.id ? ' on' : ''}${away(m) && marked(p) ? ' marked' : ''}`,
     title: m.what,
     // ⚠️ Returned, not fired: Share reads before it shows (see syncUrl).
     onclick: () => openMode(m.id),
-  }, m.label, away(m) ? readMark(p) : null)));
+  }, m.label, away(m) ? readMark(p) : null,
+  dress(m) ? questDot('Not dressed yet: a hero and an icon') : null)));
 }
 
 // The bar over a game: the way to the games, its name and its ···. Over the
