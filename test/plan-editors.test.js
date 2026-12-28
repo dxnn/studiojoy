@@ -250,6 +250,56 @@ test('levels are rows in the order they are played, each with the same four choi
   }
 });
 
+// `only` was the builder's alone to write until 2026-12-28: a field under a
+// kind of square says how many a level has, or none; empty is any number.
+test('a kind of square says how many of it a level has, under its row', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const e = EDITORS[0];
+  const text = [
+    'const LEVELS = [', '  [', '    "#####",', '    "#1.S#",', '    "#####",', '  ],', '];', '',
+    'const SQUARES = {',
+    '  "1": { name: "Door", colour: "#ff7ab8", solid: false, only: 2 },',
+    '  "#": { name: "Wall", colour: "#98c1d9", solid: true },',
+    '  ".": { name: "Floor", colour: "#3d5a80", solid: false },',
+    '  S: { name: "Start", colour: "#5ad1ff", solid: false },',
+    '};', '',
+  ].join('\n');
+  const files = { [e.file]: { text, etag: '"one"' } };
+  studio(files);
+  inGame(e, files);
+  await e.load();
+  const st = S.level;
+  const field = (ch) => {
+    st.tool = ch;
+    return byId(e.render(), 'level-square-only');
+  };
+  const typed = (node, value) => node.handlers.get('input')({ currentTarget: { value } });
+
+  let only = field('1');
+  assert.equal(only.value, '2');
+  assert.match(textOf(e.render()), /How many/);
+  assert.match(textOf(e.render()), /in a level, or none/);
+
+  // A start with no number: as many as you like, until one is typed.
+  only = field('S');
+  assert.equal(only.value, '');
+  assert.match(textOf(e.render()), /as many as you like/);
+  typed(only, '1');
+  assert.equal(st.model.squares.S.only, 1);
+  assert.equal(st.dirty, true);
+  // Half a number, nothing, and too many are never kept…
+  for (const bad of ['1.5', '0', '-2', '100', 'two']) typed(only, bad);
+  assert.equal(st.model.squares.S.only, 1);
+  // …and emptied, the rule is gone from the kind and from the file.
+  typed(only, '');
+  assert.equal('only' in st.model.squares.S, false);
+  typed(field('1'), '4');
+  await e.save();
+  assert.match(files[e.file].text, /"1": \{ name: "Door", colour: "#ff7ab8", solid: false, only: 4 \},/);
+  assert.match(files[e.file].text, / S: \{ name: "Start", colour: "#5ad1ff", solid: false \},/);
+});
+
 // "Take the crate out" named a variable that was not there: the crate went,
 // and nothing after it ran — still selected, not marked unsaved, not drawn.
 test('taking the chosen thing out of the world clears the choice and marks it unsaved', async (t) => {

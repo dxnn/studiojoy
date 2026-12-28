@@ -22,7 +22,7 @@ import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, rollable, addLevel, duplicateLevel,
   moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, CHARS, legend, lentAll,
-  MAX_SIDE, MIN_SIDE, MAX_NAME, LEVEL_FILE,
+  MAX_SIDE, MIN_SIDE, MAX_NAME, MAX_ONLY, LEVEL_FILE,
 } from './level-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
 import { S, render, frozen, more } from './main.js';
@@ -355,10 +355,31 @@ function squareFields(st) {
       type: 'checkbox', id: 'level-square-solid', checked: sq.solid, disabled: ro,
       onchange: (e) => { sq.solid = e.currentTarget.checked; markUnsaved(); render(); },
     });
+    // `only` (Dann, 2026-12-28): how many of it a level has, or none — a
+    // start, a pair of doors. Empty is as many as you like. A whole number is
+    // kept as it is typed; anything else waits, and leaving puts back what
+    // the kind has.
+    const only = h('input', {
+      type: 'number', class: 'cfg-text cfg-num', id: 'level-square-only', disabled: ro,
+      min: '1', max: String(MAX_ONLY), step: '1', placeholder: 'any',
+      oninput: (e) => {
+        const raw = e.currentTarget.value.trim();
+        const n = Number(raw);
+        if (raw === '') delete sq.only;
+        else if (Number.isInteger(n) && n >= 1 && n <= MAX_ONLY) sq.only = n;
+        else return;
+        markUnsaved();
+      },
+      onchange: () => render(),
+    });
+    only.value = sq.only ? String(sq.only) : '';
     return inspector('Kind of square', sq.name,
       fieldRow('Name', name),
       fieldRow('Colour', colour),
       fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: bumps(squares) }))),
+      fieldRow('How many', h('label', { class: 'row' }, only, h('span', {
+        class: 'hint muted', text: sq.only ? 'in a level, or none' : 'as many as you like',
+      }))),
       h('p', { class: 'hint muted', text: CHARS.includes(ch)
         ? `On ${uses} ${uses === 1 ? 'square' : 'squares'}.`
         : uses
