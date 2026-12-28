@@ -108,13 +108,14 @@ export function planEditor({
   }
 
   // An edit: the file will differ, and the bar says so in place — a render
-  // here would replace the field or the slider under the finger.
+  // here would replace the field or the slider under the finger. That is
+  // when the bar first has anything to say about saving (frame).
   function unsaved() {
     S[key].dirty = true;
-    const status = document.getElementById(`${key}-status`);
-    if (status) status.textContent = 'Not saved yet';
-    const button = document.getElementById(`${key}-save`);
-    if (button) button.disabled = frozen();
+    for (const id of [`${key}-status`, `${key}-save`]) {
+      const node = document.getElementById(id);
+      if (node) node.hidden = false;
+    }
   }
 
   const pad = (...kids) => h('div', { class: 'plan-editor' }, h('div', { class: 'pad muted' }, ...kids));
@@ -138,13 +139,19 @@ export function planEditor({
 
   // The plan, its column, and the bar under both. `tryState` is the fields
   // Try it lays over the game's State (preview-player.js, tryFrom), or
-  // nothing for a game that starts at its start.
+  // nothing for a game that starts at its start. ⚠️ Nothing about saving
+  // until something has changed (2026-12-27): an idle *Saved* over a greyed
+  // Save was a claim about nothing and a button that did nothing. Both are
+  // there and hidden, for `unsaved` to show without a render, and somebody
+  // who may not save has no Save at all.
   function frame({
     canvas, side, tryTitle, tryState = null,
   }) {
     const st = S[key];
     const bar = h('div', { class: 'editor-bar row' },
-      h('span', { class: 'hint muted', id: `${key}-status`, text: st.dirty ? 'Not saved yet' : 'Saved' }),
+      h('span', {
+        class: 'hint muted', id: `${key}-status`, text: 'Not saved yet', hidden: !st.dirty,
+      }),
       h('div', { class: 'spacer' }),
       h('button', {
         class: 'link', text: 'Show the text', title: `Open ${file} as text under Files`,
@@ -160,8 +167,8 @@ export function planEditor({
           return tryFrom(tryState?.() ?? null);
         },
       }),
-      h('button', {
-        class: 'filled', id: `${key}-save`, text: 'Save', disabled: !st.dirty || frozen(),
+      frozen() ? null : h('button', {
+        class: 'filled', id: `${key}-save`, text: 'Save', hidden: !st.dirty,
         onclick: () => save(),
       }));
     return h('div', { class: 'plan-editor' },

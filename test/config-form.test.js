@@ -70,6 +70,30 @@ test('words are in the file as they are typed', () => {
   assert.equal(field(form(), 'cfg.NAME').value, 'Zoom zoom');
 });
 
+// An idle "Saved" over a greyed Save was a claim about nothing and a button
+// that did nothing (2026-12-27): the bar says nothing about saving until
+// something changed, and then says it where it is, without a render.
+test('the bar says nothing about saving until something changed, and a reader has no Save', (t) => {
+  const find = document.getElementById;
+  t.after(() => { document.getElementById = find; });
+  const nodes = open(PLAY);
+  assert.equal(field(nodes, 'cfg-status').attrs.hidden, '');
+  assert.equal(field(nodes, 'save-btn').attrs.hidden, '');
+  assert.equal(field(nodes, 'save-btn').disabled, undefined, 'hidden, never greyed');
+  assert.ok(!all(nodes).some((n) => n.textContent === 'Saved'));
+
+  document.getElementById = (id) => field(nodes, id) ?? null;
+  type(field(nodes, 'cfg.SPEED'), '35');
+  assert.equal(field(nodes, 'cfg-status').hidden, false);
+  assert.equal(field(nodes, 'cfg-status').textContent, 'Not saved yet');
+  assert.equal(field(nodes, 'save-btn').hidden, false);
+  assert.equal(field(form(), 'save-btn').attrs.hidden, undefined, 'and after a render too');
+
+  // Somebody who may not save has no Save, changed or not.
+  S.project.archived = true;
+  assert.equal(field(form(), 'save-btn'), undefined);
+});
+
 // A slider beside every number: around the file's value, both ways round zero
 // for a negative one, in that value's own steps (D2, 2026-11-30).
 const slider = (nodes, id) => field(nodes, `${id}:slider`);

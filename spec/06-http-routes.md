@@ -2021,9 +2021,17 @@ module as well (`public/plan-editor.js`, since 2026-12-27; each carried its
 own copy before): the file read into `S[key]`, unsaved work parked per game
 and put back while the file is the one it was made on, a change on disk met,
 the explicit Save, the note that stands in for a plan — reading, no file,
-grown past the editor, open as text — the bar (what is saved, *Show the
-text*, *Try it*, Save), and for a game with levels their rows, the same four
-choices in every `···`. An editor hands it its file, its nouns, its model's
+grown past the editor, open as text — the bar (*Show the text*, *Try it*,
+and *Not saved yet* with Save only once something has changed), and for a
+game with levels their rows, the same four
+choices in every `···`. ⚠️ The bar says nothing about saving until then
+(2026-12-27, as Share's achievements the same day): an idle *Saved* over a
+greyed Save was a claim about nothing and a button that did nothing. Both
+are in the bar and `hidden`, so the first change shows them where they are
+without a render, and somebody who may not save has no Save at all. The
+config form under Files (`config-form.js`) is the same. Not the editors that
+save themselves — the story, the scenes, the quiz, the controls, a sound —
+whose *Saving… / Saved* is the one sign that they did. An editor hands it its file, its nouns, its model's
 reader and writer, and what a fresh read keeps of where the person was; what
 is drawn, the checks and the column's own sections stay the editor's.
 ⚠️ A plan is drawn in the open game's colours from `S.look`, the way the

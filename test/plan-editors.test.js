@@ -16,6 +16,8 @@ install();
 globalThis.requestAnimationFrame = () => {};
 
 const { S } = await import('../public/main.js');
+const { h } = await import('../public/dom.js');
+const { planEditor } = await import('../public/plan-editor.js');
 const level = await import('../public/level-form.js');
 const world = await import('../public/world-form.js');
 const track = await import('../public/track-form.js');
@@ -86,6 +88,28 @@ const buttons = (tree) => all(tree).filter((n) => n.tag === 'button');
 const button = (tree, text) => buttons(tree).find((n) => n.textContent === text);
 const byId = (tree, id) => all(tree).find((n) => n.attrs?.id === id || n.id === id);
 
+// The part every plan editor has, with no editor around it: an edit shows
+// what the bar has to say about saving, where it is. A render there would
+// take the field or the slider from under the finger.
+test('a plan\'s first change shows Not saved yet and Save in place, without a render', (t) => {
+  const find = document.getElementById;
+  t.after(() => { document.getElementById = find; });
+  inGame({ key: 'thing', type: null }, {});
+  const plan = planEditor({ key: 'thing', file: 'config/thing.js', noun: 'thing', verb: 'draw' });
+  S.thing = { model: {}, dirty: false };
+  const bar = plan.frame({ canvas: h('canvas', {}), side: null, tryTitle: 'Try it' });
+  assert.equal(byId(bar, 'thing-status').attrs.hidden, '');
+  assert.equal(byId(bar, 'thing-save').attrs.hidden, '');
+
+  document.getElementById = (id) => byId(bar, id) ?? null;
+  plan.unsaved();
+  assert.equal(S.thing.dirty, true);
+  assert.equal(byId(bar, 'thing-status').hidden, false);
+  assert.equal(byId(bar, 'thing-status').textContent, 'Not saved yet');
+  assert.equal(byId(bar, 'thing-save').hidden, false);
+  S.thing = null;
+});
+
 for (const e of EDITORS) {
   test(`the ${e.key} editor says why there is no plan, in the pane`, async (t) => {
     const real = globalThis.fetch;
@@ -126,13 +150,21 @@ for (const e of EDITORS) {
     assert.equal(st.dirty, false);
     assert.equal(st.etag, '"one"');
 
-    // The bar: what is saved, the text, a try, and Save only with work in it.
+    // The bar: the text and a try. Nothing about saving until there is work
+    // in it — no idle "Saved", and never a Save that cannot be pressed.
     const tree = e.render();
-    assert.equal(byId(tree, `${e.key}-status`).textContent, 'Saved');
+    assert.equal(byId(tree, `${e.key}-status`).attrs.hidden, '');
+    assert.equal(byId(tree, `${e.key}-save`).attrs.hidden, '');
+    assert.doesNotMatch(textOf(tree), /Saved/);
+    assert.ok(all(tree).every((n) => n.disabled === undefined), 'nothing greyed');
     assert.ok(button(tree, 'Show the text'));
     assert.ok(button(tree, 'Try it'));
-    assert.equal(byId(tree, `${e.key}-save`).disabled, true);
     assert.ok(all(tree).some((n) => n.tag === 'canvas'), 'and the plan itself');
+
+    // Somebody who may not save has no Save at all, changed or not.
+    S.project.archived = true;
+    assert.equal(byId(e.render(), `${e.key}-save`), undefined);
+    S.project.archived = false;
 
     // Unsaved work is parked on the way out, and is back while the file is
     // the one it was made on.
@@ -144,7 +176,8 @@ for (const e of EDITORS) {
     assert.equal(S[e.key].dirty, true);
     assert.equal(S[e.key].model.marked, 'mine');
     assert.equal(byId(e.render(), `${e.key}-status`).textContent, 'Not saved yet');
-    assert.ok(!byId(e.render(), `${e.key}-save`).disabled);
+    assert.equal(byId(e.render(), `${e.key}-status`).attrs.hidden, undefined);
+    assert.equal(byId(e.render(), `${e.key}-save`).attrs.hidden, undefined);
 
     // Changed on disk meanwhile: what is here stays, and Save will ask.
     e.changed();

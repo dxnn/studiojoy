@@ -48,16 +48,16 @@ function setConfigValue(path, kind, raw, input) {
 }
 
 // The first keystroke is already unsaved work, even a half-typed number that
-// cannot be written yet — without this the Save button stayed grey while you
-// typed, and a click on it did nothing until you had clicked somewhere else
-// first. Patched directly, like setConfigValue: a render here would replace
-// the field mid-keystroke.
+// cannot be written yet — without this Save stayed away while you typed, and
+// was not there to press until you had clicked somewhere else first. Shown
+// directly, like setConfigValue: a render here would replace the field
+// mid-keystroke.
 function markUnsaved() {
   S.open.dirty = true;
-  const save = document.getElementById('save-btn');
-  if (save) save.disabled = false;
-  const status = document.getElementById('cfg-status');
-  if (status) status.textContent = 'Not saved yet';
+  for (const id of ['cfg-status', 'save-btn']) {
+    const node = document.getElementById(id);
+    if (node) node.hidden = false;
+  }
 }
 
 // The id is how render() finds the field again and puts the caret back: a
@@ -192,20 +192,23 @@ export function renderConfigForm(decls) {
     ? decls.map((d) => configRows(d.name, d.node, [d.name]))
     : [h('div', { class: 'pad muted', text: 'Nothing to change in here yet.' })];
 
+  // ⚠️ Nothing about saving until something has changed (2026-12-27): an
+  // idle *Saved* over a greyed Save was a claim about nothing and a button
+  // that did nothing. Both are there and hidden, for markUnsaved to show
+  // without a render, and somebody who may not save has no Save at all.
   return [
     h('div', { class: 'scroll cfg', 'data-scroll': 'cfg' }, body),
     h('div', { class: 'editor-bar row' },
       h('span', {
-        class: 'hint muted', id: 'cfg-status', text: S.open.dirty ? 'Not saved yet' : 'Saved',
+        class: 'hint muted', id: 'cfg-status', text: 'Not saved yet', hidden: !S.open.dirty,
       }),
       h('div', { class: 'spacer' }),
       h('button', {
         class: 'link', text: 'Show the text',
         onclick: () => { S.open.asText = true; render(); },
       }),
-      h('button', {
-        class: 'filled', id: 'save-btn', text: 'Save',
-        disabled: !S.open.dirty || frozen(),
+      frozen() ? null : h('button', {
+        class: 'filled', id: 'save-btn', text: 'Save', hidden: !S.open.dirty,
         onclick: () => saveOpenFile(),
       })),
   ];
