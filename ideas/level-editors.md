@@ -1,7 +1,8 @@
 # Level editors: what one standard could look like
 
 A sketch, 2026-12-27, asked for by Dann. Step 1 is built (2026-12-27); 2 and
-3 are not. Dann's steer on 3 is under it, with the questions left.
+3 are not. Dann's steer on 3 is under it, with what it takes and the
+questions left.
 
 ## What is there
 
@@ -96,6 +97,64 @@ which editors somebody sees (spec/ §12). An editor that appears because a
 file has a shape breaks that. The way that keeps it: a person adds the
 editor, as *Add multiplayer* adds a library — a row, not a file.
 
+#### What it takes (Dann asked, 2026-12-27)
+
+Dann: *yes* to the legend, *make it a config file, ideally* — and on the way
+in, *it almost seems like different game types should just automatically have
+their associated level editor, and then we can hand tweak the existing games
+to sweep them up to the new studio library versions.*
+
+Two facts first. Tag, Sky Hop and Sky Bridge were each made from a blank
+page, so none has a type. And Sky Bridge's `config/level.js` is already
+Roll a ball's shape to the letter — `LEVELS` as lists of rows, `SQUARES` as
+name, colour, solid — so the level editor would open it today but for its
+type and the one-start rule.
+
+**The legend, in the game's file** (needed whichever way in; ~250 lines with
+tests, a guess). `SQUARES` holds every kind, the six included, and an entry
+may say a rule: `only: 1` (Roll a ball's start and goal), `pairs: true`
+(Tag's teleporters), nothing (as many as you like). A kind's character is
+any one character, so Tag keeps `=`, `>`, `*` and its digits. A file that
+leaves the six out is lent them, so no Roll a ball game needs touching. It
+stays in `config/level.js` beside `LEVELS`: that is a config file, and one
+file is one read, one Save and one commit — a second file would be two of
+each, with a level that can point at a kind the other file has lost.
+
+**The way in, by type alone** — Dann's words as said:
+
+- A type is a template's key: its title, its preamble paragraph and its arc
+  all hang off the template. So Tag and Sky Bridge become templates (worth
+  having anyway — *Start from: A game of tag*), each a copy of a 1,500-line
+  game made general, with its index entry, arc and template tests.
+- `npm run settype -- <slug> <type>`, the operator's, for the games that
+  exist (~80 lines).
+- ⚠️ Every game the builder makes from a blank page from then on has no
+  editor until the operator retypes it. That is how all three got here.
+
+**The way in, by a library the type brings** — recommended:
+
+- A new extra, the level library: the grid code Tag wrote for itself
+  (`js/grid.js`, 110 lines: what is in a square, where a kind is, how far
+  every square is from one, keeping a body out of walls) reading `LEVELS`
+  and `SQUARES`, plus step 2's "which level, the next one".
+- A game that holds it has the Level pill — the way a game that holds
+  `studio/multiplayer.js` has the Playtime line today. ⚠️ The invariant
+  holds as it stands: nothing a helper writes lands under `studio/`.
+- A template names the library, so its type has the editor automatically —
+  Dann's instinct, kept. A blank-page game gets it from one button on the
+  Overview, *Add a level editor*, which adds the library and puts the ask in
+  the builder's box, exactly as *Add multiplayer* does.
+- Then the hand tweaks: Sky Bridge takes the library and gains the rule on
+  its starts (~10 lines); Tag's `config/arena.js` becomes `config/level.js`
+  with one level and its legend, and its `js/grid.js` gives way to the
+  library (~40 lines). Sky Hop is pieces at `[x, y, z]`: not this editor.
+- ~400 lines with tests (a guess, and the last guess in this file was out
+  by three times), and a library is the compatibility law from its first
+  holder.
+
+Either way `editorsFor(type)` grows a second argument — it is asked in 12
+places — or the library's editor is added in `modesFor` beside it.
+
 ## What I would not start with
 
 One file shape for every level — a grid, things placed on it, a path, a
@@ -106,11 +165,11 @@ locked to, and three good tools traded for one general one.
 
 ## Questions
 
-1. For 3: is a person adding the editor to a game — a button, a row — the
-   way in you want? The other way is the type, which Tag and Sky Bridge do
-   not have.
-2. For 3: does the legend live in the game's file (as `SQUARES` does), so
-   the builder can add a kind, or with the editor?
+1. For 3: the way in — by type alone, or by a library the type brings
+   (above)? Asked 2026-12-27.
+2. For 3: answered 2026-12-27 — the legend lives in the game's config file.
+   Left: `config/level.js` beside `LEVELS` (recommended), or a file of its
+   own.
 3. For 2: do existing games move onto the library, or only new ones?
 4. Names: the library needs one, and *level* already means two things here
    (an entry of `LEVELS`, and what a piece of gear has).
