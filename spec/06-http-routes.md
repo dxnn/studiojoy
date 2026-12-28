@@ -2236,7 +2236,10 @@ A key is any one character — a letter bare, anything else quoted, ⚠️ and a
 digit written back before every other, the order a JS object keeps. A value
 is `{ name, colour, solid }` and, new, an optional `only: n` (1–99): a level
 has that many or none (a pair of doors), painting one more moves the first,
-and the lent start and goal are `only: 1`. A named one of the six keeps its
+and the lent start and goal are `only: 1`. It has a field of its own since
+2026-12-28 — *How many*, under the kind's row with its name and colour:
+empty is as many as you like, a whole number from 1 to 99 is that many, and
+anything else typed there changes nothing. A named one of the six keeps its
 shape on the plan — wall, floor, coin, the start's and goal's circles — in
 the game's colour; it is a row like any kind, never deleted (the last one
 gone, the file would read as a Roll a ball). A new level is the walled room
@@ -2247,7 +2250,23 @@ level file); a comment inside either is still lost, and without any the
 studio writes its own note — Roll a ball's, or one with no ball in it.
 Seen in the MCP browser at 1280 and 390 on Tag's arena: ten kinds as rows,
 a real drag painting crates, a third teleporter moving the first, Save
-changing two lines of the file and nothing else. Never on a finger.
+changing two lines of the file and nothing else; *How many* typed into,
+and the level over it warned about at once. Never on a finger.
+
+⚠️ What a game does with more than one level is the game's: the editor
+lists them and the grid library answers about one at a time (`Grid.use`).
+Roll a ball plays them in order. Tag (2026-12-28) lets the host pick — every
+level is an arena, shown in the waiting room as a small plan between two
+arrows, beside a switch for each power-up, through the multiplayer
+library's `extra` (§4); the choice is the room's state, so the next round
+and whoever joins late have it, and a room that names an arena since
+deleted plays the first. Driven in two Chromium contexts against a
+throwaway studio — a host's buttons, a guest's pictures with nothing to
+press, a round started in the second arena on a start square for both, and
+17 seconds of it with only the two kinds left on turning up. ⚠️ On the
+multiplayer library from before, the picker is simply not there and the
+game plays its first arena, so the game's push and the sweep can land in
+either order.
 
 ### Games origin (`GAMES_PORT`)
 

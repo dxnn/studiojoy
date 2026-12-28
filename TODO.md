@@ -160,8 +160,8 @@ deliberately deferred.
 - give Knock it down levels and kinds of body it makes up, the way Roll a ball
   has them — ideas/knockdown-levels.md, three questions waiting
 - give games one meaning of a level, as a library — ideas/level-editors.md
-  step 2; Tag plays only its first arena until it has one
-- move Roll a ball's own grid code onto the grid library, template first
+  step 2: which level a run is on and the next one, which Roll a ball and
+  Tag each still say for themselves
 - decide how a free-form game reaches three.js and a 3D physics engine —
   ideas/open-engines.md, three questions waiting
 - read a Game Design *Something else…* answer with Jev: the answers as
@@ -169,9 +169,6 @@ deliberately deferred.
   called from the server with its key in `studio.env` (ideas/dreams.md §2)
 - bring Game Design's cards back after Make it — a spec editor over
   `SPEC.md`, a different thing from the cards (ideas/dreams.md §2)
-- let a game register the moments it says, so its achievements can be set
-  against the whole list without a playthrough first; the preview still
-  reports the ones it hears (decided 2026-10-04; ideas/achievements.md)
 - ! push the eight archived games' library commits
   (`deploy/sync-games.sh user@host push`): their State migration went up
   without `studio/state.js`, and an archived game is still playable

@@ -477,6 +477,20 @@ controls hide and let go rather than sit over it — put on and taken off
 its own mark. There is one lobby: `lobby()` called again, each round say,
 is the same screen with the new answers.
 
+`lobby({extra: node})` (version 3, 2026-12-28) is where a game's own choices
+stand — which map, which rules — between everybody's avatars and Start. Tag
+wanted its arena and its power-ups picked there and the lobby had nowhere
+for them: a screen of the game's own in front of the waiting room is a step
+more for everybody, every round. The node is the game's and the very same
+one goes into each card the lobby draws, so what it holds survives a
+redraw; it is shown to everybody in the room, host or not, and never while
+the room is still being found. ⚠️ The library decides nothing about it:
+that only the host presses anything, that a choice is the room's state
+(`set`) and so there for whoever joins late, and what somebody who is not
+the host sees, are all the game's. Anything that is not an element is
+passed by. Its shape lines say so, since a builder that does not know the
+slot is there writes the screen.
+
 **Voice** is `join({voice: true})`: a 🎤 that is there unless the studio's
 operator switched voice off (`VOICE_ICE_SERVERS`, §7, §13), a WebRTC
 connection to each of at most eight who are talking, introduced through the
@@ -516,6 +530,19 @@ has a `z`. It reads `LEVELS` and `SQUARES` when asked, never when loaded,
 so the order of script tags is nobody's problem, and with neither on the
 page it has no levels and throws nothing.
 
+**Version 2** (2026-12-28) is what a maze has and a playground does not,
+found moving Roll a ball onto it. `Grid.outside = " "` says what every
+square past the edge is — one character, `""` until a game says otherwise,
+which is solid: with a space the edge is a hole to roll off, where version
+1 would have put a wall nobody could see round every level. And `keepOut`
+takes a third argument, 0 to 1: how much of the speed a body hit a wall
+with it comes back with, 0 — a stop, version 1's — when it is left out.
+⚠️ `steps` and `next` still end at the edge whatever is outside, or a
+chaser's walk would run off into squares that are not there. A game that
+says neither has version 1's answers exactly, which is the law's whole
+demand of it: Tag and Sky Bridge are raised by the sweep and notice
+nothing.
+
 ⚠️ **It is the one library that brings an editor**: a game holding it has
 the **level editor** (§6), whatever its type, because the file asked for is
 under `studio/` — a person's to add, never a helper's. It is added from
@@ -523,13 +550,24 @@ under `studio/` — a person's to add, never a helper's. It is added from
 (`public/templates/level.js` → `config/level.js`, never over one the game
 has): one walled room whose `SQUARES` names a wall, the floor and a start,
 which is what makes the file the game's own to say (§6, *lent*). A template
-that names it has the editor from birth; none does yet. Its shape lines
+that names it has the editor from birth, and brings its own
+`config/level.js`, which the seed never overwrites: **Roll a ball** is the
+first (2026-12-28) — its `js/roll.js` counts no rows of its own, asks
+`Grid` what is in a square and where a kind is, and is kept out of walls by
+`keepOut` with the game's own `BOUNCE`. ⚠️ A Roll a ball made before that
+keeps the grid code it was born with, and so does the template's robot,
+which has its own idea of a safe square. Its shape lines
 tell the builder the file's shape, since no type's paragraph does for a
-game on a blank page. ⚠️ Its calls are the compatibility law's from version
-1: Tag holds all of them. Sky Bridge holds the library for the editor and
-reads the file with code of its own. `test/grid-library.test.js` runs it in
-a vm the way a page loads it; Tag was played on it in Chromium, alone
-against robots, and never with a second player.
+game on a blank page — and that in a file naming none of the six, those six
+are the studio's and are never named. ⚠️ Its calls are the compatibility
+law's from version 1: Tag holds all of them. Sky Bridge holds the library
+for the editor and reads the file with code of its own.
+`test/grid-library.test.js` runs it in a vm the way a page loads it, and
+`test/rollball-template.test.js` plays the template on it — a fast ball
+never through a wall, off the edge, back off a wall with `BOUNCE` of its
+speed. Tag was played on it in Chromium, alone against robots and, for the
+length of one start, with a second browser; a Roll a ball made from the
+moved template was rolled there too.
 
 Two rules make it a library rather than a folder, both load-bearing:
 

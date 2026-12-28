@@ -182,13 +182,26 @@ What it came to: 879 lines in and 111 out across code and tests, against a
 guess of 650 for the two halves — the editor's own `//` notes surviving a
 save, which Tag's file needed, was not in the guess.
 
-Left, each its own choice:
+Then, the same day (Dann: *a selector*, *yes*, *yes*, *do it now*):
 
-- Tag plays the first level only; a second arena painted there waits.
-- Nothing in the editor sets `only`: the builder writes it.
-- Roll a ball still has its own grid code in `js/roll.js`.
-- Sky Bridge draws from `look.js`, so its `SQUARES` colours are the plan's.
+- **Tag picks its arena**, and which power-ups turn up, in the waiting room:
+  the host's, for everybody, kept in the room's state. It needed somewhere to
+  stand, so the multiplayer library's lobby takes a node of the game's own
+  (`extra`, version 3). A second arena went in so there is one to pick.
+- **`only` has a field**: *How many*, under a kind's row.
+- **Roll a ball's template is on the grid library**, which needed two
+  things a maze has and a playground does not — an edge to fall off
+  (`Grid.outside`) and a bounce (`keepOut`'s third argument): version 2.
+  ⚠️ A Roll a ball made before keeps its own grid code, which works; so does
+  the template's robot.
+- **Sky Bridge draws in its `SQUARES` colours**: every other square of
+  ground a little darker (`LOOK.CHECK`), a pad's plank its pad's colour.
+
+Left:
+
 - Game Design has no card that leads to a game on squares.
+- Sky Bridge still reads the file with its own code (`js/world.js`): it has
+  heights, which the grid library knows nothing of.
 
 ## What I would not start with
 

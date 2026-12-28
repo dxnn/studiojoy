@@ -529,10 +529,13 @@ specified:
   **grid** (2026-12-28), `config/level.js` asked about — what is in a
   square, the walk between two, a body kept out of what is solid — ⚠️ and
   the one library that brings an editor: a game holding it has the level
-  editor, whatever its type, from *Add levels* on the Overview. Tag is
-  played on it; Sky Bridge holds it for the editor alone. Seen in the MCP
-  browser at 1280 and 390, Tag's arena painted with a real pointer; ⚠️ never
-  on a finger, and Tag never with a second player since. **Physics** is a
+  editor, whatever its type, from *Add levels* on the Overview. Its version
+  2 is a maze's needs: an edge to fall off (`Grid.outside`) and a bounce.
+  Tag is played on it, the host picking which of its levels is the arena;
+  Roll a ball's template is on it, ⚠️ and a Roll a ball from before keeps
+  its own grid code; Sky Bridge holds it for the editor alone. Seen in the
+  MCP browser at 1280 and 390, Tag's arena painted with a real pointer;
+  ⚠️ never on a finger. **Physics** is a
   façade over vendored planck.js, **render3d** one over
   vendored three.js — ⚠️ a module, so a game using it has its own code as a
   module too, and calls `Screens.fit` once, before `Render3D.start`, since
@@ -628,7 +631,9 @@ specified:
   it cannot reach is looked for again, never played alone. ⚠️ It is held by
   three games, all 3D — Tag, Sky Hop and Sky Bridge — so its calls are the
   compatibility law's to keep; version 2 takes Safari's audio session for
-  the microphone, and reaches them only by `npm run sweep`. Driven in two
+  the microphone, version 3's lobby shows a node of the game's own over
+  Start (`extra` — Tag's arena and power-ups, the host's to pick), and both
+  reach them only by `npm run sweep`. Driven in two
   Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
   a phone, never behind a proxy, never with more than two. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
@@ -689,7 +694,12 @@ specified:
   studio; Hear lists sounds over music, a sound's editor under its row; Code is
   the tree, opening text and config forms — and on a phone an open file takes
   the whole pane, ✕ being the way back to the list; Share is the link, the versions,
-  the scoreboard and the achievements editor as one page. The pixel editor,
+  the scoreboard and the achievements editor as one page — the moments a
+  rule can wait for read from the game's own code (`saidMoments`, ⚠️ names
+  written out only, and never a comment's), beside the ones the preview
+  hears. The sidebar's games are five groups: started, helped, can help,
+  other, archived — ⚠️ *helped* is an editor who did not start it or anybody
+  who has asked its builder for something (`helped`, spec/ §6). The pixel editor,
   the sound editor, the story and the quiz save themselves; Code's text editor
   keeps Save. Everything done to a thing is behind its one `···` (§6,
   ideas/calm-shell.md). A picture opens on one click, wherever it is pressed;
