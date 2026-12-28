@@ -34,7 +34,12 @@
 /* A field's name is as big as what is in the field (Dann, 2026-12-27): the
    config form's 12.5px read as smaller than the value beside it. On a
    touchscreen too, where base.css raises every field to 16px. */
-.cfg .ach-open .cfg-name { font-size: inherit; white-space: nowrap; }
+.cfg .ach-open .cfg-name {
+  font-size: inherit; white-space: nowrap;
+  /* As big, and still not the value (Dann, 2026-12-28): the quiet colour, in
+     a column of its own so every value starts on one line down the card. */
+  color: var(--muted); flex: 0 0 8.5em;
+}
 .ach-open .ach-joy { font-size: inherit; }
 @media (pointer: coarse) {
   .cfg .ach-open .cfg-name { font-size: 16px; }

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { HttpError } from './http/respond.js';
-import { readFileAt } from './files/tree.js';
+import { readFileAt, listTree } from './files/tree.js';
 // ⚠️ The first server imports from public/. parseConfigFile is the client's
 // own reader — pure, no eval, no new Function — and the shape module beside
 // it is what the achievements editor reads with too, so the server and the
@@ -44,6 +44,26 @@ function definedIn(buffer) {
 
 // The definitions as the game's file says them right now.
 export const definedAchievements = async (dir) => definedIn(await readFileAt(path.join(dir, ACHIEVEMENTS_FILE)));
+
+// The moments a game's own code says by name — Moments.say("pop", …) — read
+// off its files, so the achievements editor can offer them before anybody
+// has played (Dann, 2026-12-28). Its pages and scripts only, never a studio
+// library's. ⚠️ A name the code builds as it runs is not here: the preview
+// still hears those, and the editor adds them to these.
+const SAYS = /\bMoments\s*\.\s*say\(\s*(["'`])([a-z0-9-]{1,40})\1/g;
+const MAX_SAID_BYTES = 512 * 1024;
+const MAX_SAID_FILES = 80;
+export async function saidMoments(dir) {
+  const { files } = await listTree(dir);
+  const own = files.filter((f) => f.text && !f.library && !f.unreachable
+    && /\.(m?js|html)$/.test(f.path) && f.size <= MAX_SAID_BYTES).slice(0, MAX_SAID_FILES);
+  const names = new Set();
+  for (const f of own) {
+    const text = (await readFileAt(path.join(dir, f.path)))?.toString('utf8') ?? '';
+    for (const [, , name] of text.matchAll(SAYS)) names.add(name);
+  }
+  return [...names].sort();
+}
 
 // ⚠️ An achievement with joy on it stays (Dann, 2026-10-05): the chips went on
 // it for good and somebody may be playing for it, so a write that would take

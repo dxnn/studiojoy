@@ -164,6 +164,30 @@ test('a game without the file has no achievements, and one that is not a list ha
   assert.equal((await unlock(games, 'first-run')).status, 404);
 });
 
+// The achievements editor offers these where a rule names a moment, so nobody
+// has to play the game first to find out what it says (2026-12-28).
+test('the studio reads the moments a game’s code says by name', async (t) => {
+  const { app } = await studio(t);
+  const moments = async () => (await app.client.json('GET', '/api/projects/tank/achievements')).body.moments;
+  assert.deepEqual(await moments(), [], 'a game that says nothing');
+
+  await put(app, `
+    Moments.say("pop", 3);
+    Moments.say('run-over');
+    Moments . say( \`level\`, n );
+    Moments.say("pop");                      // once in the list, however often
+    Moments.say(name, 1);                    // made as it runs: only a run says
+    Moments.say(\`level-\${n}\`);
+    Moments.say("Not A Name");
+    // NotMoments.say("nope") is somebody else's
+    notMoments.say("nor-this");
+  `, 'js/game.js');
+  await put(app, '<script>Moments.say("loaded")</script>', 'index.html');
+  // Notes are not the game saying anything: its pages and scripts only.
+  await put(app, 'Moments.say("from-a-note")', 'notes.txt');
+  assert.deepEqual(await moments(), ['level', 'loaded', 'pop', 'run-over']);
+});
+
 test('only a game has achievements', async (t) => {
   const { app, games } = await studio(t);
   await app.client.json('POST', '/api/projects', {

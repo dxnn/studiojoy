@@ -25,7 +25,7 @@ export const TESTS = [
   ['atLeast', 'is at least'],
   ['atMost', 'is at most'],
   ['is', 'is exactly'],
-  ['times', 'has happened … times'],
+  ['times', 'happens … times'],
 ];
 
 const GROWN = 'the file has grown past what the achievements editor understands';
@@ -146,7 +146,7 @@ export function achievementsText({ entries }) {
 // heard to say — only once it has been heard to say anything, or every rule
 // in a game nobody has played this session would be flagged, and never once a
 // real player already holds it, since that proves the rule fires.
-export function achievementChecks({ entries }, heard = new Map(), counts = new Map()) {
+export function achievementChecks({ entries }, heard = new Map(), counts = new Map(), named = []) {
   const out = [];
   const label = (a) => (a.name ? `“${a.name}”` : 'an achievement with no name yet');
   const { skipped } = readAchievements(entries.map((a) => ({
@@ -163,8 +163,11 @@ export function achievementChecks({ entries }, heard = new Map(), counts = new M
   if (heard.size > 0) {
     // A moment some achievement has been earned on is one the game says,
     // whether or not this browser has heard it yet — so another on the same
-    // moment that nobody has reached, a higher level, is not a warning.
-    const said = new Set(entries.filter((a) => a.when && counts.get(a.id)).map((a) => a.when.moment));
+    // moment that nobody has reached, a higher level, is not a warning. Nor
+    // is one the game's code says by name (`named`), heard yet or not.
+    const said = new Set([
+      ...named, ...entries.filter((a) => a.when && counts.get(a.id)).map((a) => a.when.moment),
+    ]);
     for (const a of entries) {
       if (a.when && !heard.has(a.when.moment) && !said.has(a.when.moment) && !counts.get(a.id)) {
         out.push(`${label(a)} waits for “${a.when.moment}”, which the game has not been heard to say.`);

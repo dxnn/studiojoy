@@ -38,12 +38,16 @@ const button = (tree, text) => all(tree).find((n) => n.tag === 'button' && textO
 
 // What the studio holds about the game's achievements, and what was asked.
 let held = [];
+// …and the moments its code says by name.
+let said = [];
 const asked = [];
 globalThis.fetch = async (url, opts = {}) => {
   const method = opts.method ?? 'GET';
   asked.push(`${method} ${url}`);
   if (String(url).endsWith('/achievements')) {
-    return new Response(JSON.stringify({ achievements: held, stash: 0, can_put: false }), { headers: JSON_TYPE });
+    return new Response(JSON.stringify({
+      achievements: held, moments: said, stash: 0, can_put: false,
+    }), { headers: JSON_TYPE });
   }
   if (String(url).endsWith(`/files/${FILE}`) && method === 'GET') {
     return new Response(TEXT, { headers: { etag: '"1"' } });
@@ -192,8 +196,66 @@ test('a field’s name in an open achievement is no smaller than what is in it',
     path.resolve(import.meta.dirname, '..', 'public', 'css', 'achievements-editor.css'), 'utf8',
   );
   // Whole, too: at that size "Happens when" broke mid-word on a phone.
-  assert.match(css, /\.cfg \.ach-open \.cfg-name \{ font-size: inherit; white-space: nowrap; \}/);
+  const [, name] = /\.cfg \.ach-open \.cfg-name \{([^}]*)\}/.exec(css);
+  assert.match(name, /font-size: inherit; white-space: nowrap;/);
   assert.match(css, /@media \(pointer: coarse\) \{\s*\.cfg \.ach-open \.cfg-name \{ font-size: 16px; \}/);
+  // ⚠️ …and still not the value (2026-12-28): as big, they read as one thing.
+  assert.match(name, /color: var\(--muted\)/, 'the quiet colour');
+  assert.match(name, /flex: 0 0 8\.5em/, 'a column of its own');
+});
+
+test('an open achievement is rows of a name and a value, its id one of them', () => {
+  held = [];
+  let tree = share();
+  // The rule on a row, said plainly.
+  assert.deepEqual(
+    withClass(tree, 'ach-row').map((r) => textOf(r.children.find((n) => hasClass(n, 'hint')))),
+    ['run-over happens', 'level is at least 5'],
+  );
+  press(withClass(tree, 'ach-row')[0]);
+  tree = renderModeBody();
+  const open = withClass(tree, 'ach-open')[0];
+  const names = withClass(open, 'cfg-name').map(textOf);
+  assert.deepEqual(names, ['Name', 'How to get it', 'Icon', 'Happens when', 'Joy', 'Players', 'Id']);
+  const id = withClass(open, 'cfg-name').find((n) => textOf(n) === 'Id');
+  const row = all(open).find((n) => n.children?.includes(id));
+  assert.equal(textOf(row.children[1]), 'first-run', 'the id, dressed as every other value');
+  assert.ok(!hasClass(row.children[1], 'mono') && !hasClass(row.children[1], 'hint'));
+  assert.doesNotMatch(textOf(open), /id: /);
+  // Not published: four words about joy, and no more.
+  assert.equal(textOf(withClass(open, 'ach-chips-row')[0]), 'Publish to add joy');
+});
+
+test('a rule that counts says how many times it happens', () => {
+  held = [];
+  share();
+  S.achievements.model.entries[0].when = { moment: 'pop', test: 'times', value: 15 };
+  const tree = renderModeBody();
+  assert.equal(textOf(withClass(tree, 'ach-row')[0].children.find((n) => hasClass(n, 'hint'))), 'pop happens 15 times');
+});
+
+test('the moments to wait for are the ones the game’s code names, before anybody has played', async () => {
+  held = [];
+  said = ['level', 'pop', 'run-over'];
+  share();
+  await settled();
+  let tree = renderModeBody();
+  assert.deepEqual(
+    byId(tree, 'ach-moments').children.map((o) => o.attrs.value), ['level', 'pop', 'run-over'],
+    'offered where a rule names one',
+  );
+  press(withClass(tree, 'ach-row')[0]);
+  tree = renderModeBody();
+  assert.match(textOf(withClass(tree, 'ach-open')[0]), /The game says: level · pop · run-over/);
+  assert.doesNotMatch(textOf(tree), /Play the game in the preview/);
+
+  // A game whose code names none says so, and what to do about it.
+  said = [];
+  share();
+  await settled();
+  tree = renderModeBody();
+  press(withClass(tree, 'ach-row')[0]);
+  assert.match(textOf(withClass(renderModeBody(), 'ach-open')[0]), /This game says no moments yet\. Ask the builder to add some\./);
 });
 
 /* The file itself ------------------------------------------------------------ */

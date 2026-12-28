@@ -10,8 +10,10 @@
 // Two things the form knows that no field can: who holds each one, from the
 // studio (GET /api/projects/:slug/achievements) — how many on its row, each
 // of them by name once it is open — filled in place when the answer comes;
-// and which moments the game has been heard to say this session (momentsFor
-// in main.js), offered where a rule names one.
+// and which moments there are to wait for — the ones the game's code says by
+// name, read off its files by the same request, and the ones it has been
+// heard to say this session (momentsFor in telemetry.js) — offered where a
+// rule names one.
 //
 // Its state is S.achievements: {text, etag, model, dirty, saving, stale} while
 // the file reads as achievements, {grown: reason} when it does not (missing:
@@ -242,12 +244,14 @@ export async function loadCounts(slug) {
   if (have && Date.now() - have.at < COUNTS_FRESH_MS) return;
   counts.set(slug, {
     players: have?.players ?? new Map(), holders: have?.holders ?? new Map(), joy: have?.joy ?? new Map(),
-    stash: have?.stash ?? null, canPut: have?.canPut ?? false, at: Date.now(),
+    stash: have?.stash ?? null, canPut: have?.canPut ?? false, said: have?.said ?? [], at: Date.now(),
   });
   const res = await api('GET', `/api/projects/${slug}/achievements`);
   if (!res.ok || !Array.isArray(res.body?.achievements)) return;
   const could = have?.canPut;
+  const said = Array.isArray(res.body.moments) ? res.body.moments.filter((m) => typeof m === 'string') : [];
   counts.set(slug, {
+    said,
     players: new Map(res.body.achievements.map((a) => [a.id, a.players])),
     holders: new Map(res.body.achievements.map((a) => [a.id, a.holders ?? []])),
     joy: new Map(res.body.achievements.map((a) => [a.id, a.joy ?? 0])),
@@ -257,8 +261,11 @@ export async function loadCounts(slug) {
   });
   paintCounts(slug);
   // Whether chips can go on is a control, not a number: an open row grows
-  // or loses it, and only a render does that.
-  if (could !== (res.body.can_put === true) && S.slug === slug) render();
+  // or loses it, and only a render does that. The moments the code names are
+  // a list in the form and a say in its checks, so the same — and only when
+  // they are not the ones it had.
+  const changed = could !== (res.body.can_put === true) || said.join() !== (have?.said ?? []).join();
+  if (changed && S.slug === slug) render();
 }
 
 // Chips from the stash onto one achievement, for good (server/joy.js).
@@ -306,7 +313,11 @@ function renderAchievementsForm(st) {
   const { entries } = model;
   const slug = S.slug;
   const heard = momentsFor(slug);
-  const checks = achievementChecks(model, heard, counts.get(slug)?.players);
+  // Every moment there is to wait for: the ones the game's code names (read
+  // off its files by the studio) and the ones this browser has heard it say.
+  const said = counts.get(slug)?.said ?? [];
+  const moments = [...new Set([...said, ...heard.keys()])];
+  const checks = achievementChecks(model, heard, counts.get(slug)?.players, said);
   if (opened.slug !== slug) opened = { slug, index: null };
   countNodes = new Map();
   joyNodes = new Map();
@@ -316,9 +327,9 @@ function renderAchievementsForm(st) {
   const ruleText = (a) => {
     if (!a.when) return 'from the code';
     const words = TESTS.find(([key]) => key === a.when.test)[1];
-    if (a.when.test === 'any') return `when ${a.when.moment} happens`;
-    if (a.when.test === 'times') return `when ${a.when.moment} has happened ${a.when.value} times`;
-    return `when ${a.when.moment} ${words} ${a.when.value}`;
+    if (a.when.test === 'any') return `${a.when.moment} happens`;
+    if (a.when.test === 'times') return `${a.when.moment} happens ${a.when.value} times`;
+    return `${a.when.moment} ${words} ${a.when.value}`;
   };
   // The checks about one row, for its marker.
   const own = (a) => checks.filter((c) => c.includes(a.name ? `“${a.name}”` : 'no name yet'));
@@ -392,7 +403,7 @@ function renderAchievementsForm(st) {
     if (!a.id) {
       more = [note('Save it first, and then chips can go on it.')];
     } else if (!S.project.published) {
-      more = [note('Publish the game and its editors can put chips on this: each chip is one joy for everybody who earns it.')];
+      more = [note('Publish to add joy')];
     } else if (have?.canPut) {
       // The levels above where it is now that the stash can reach, each
       // putting on exactly the chips it takes to get there.
@@ -457,9 +468,12 @@ function renderAchievementsForm(st) {
     count);
     if (!isOpen) return h('div', { class: 'ach-card' }, head);
 
-    const idNode = h('span', {
-      class: 'hint muted mono', text: a.id ? `id: ${a.id}` : 'the id comes from the name, on Save',
-    });
+    // A row like the ones over it (Dann, 2026-12-28): its small grey line of
+    // code type was the one thing here dressed like nothing else.
+    const idNode = [
+      h('span', { class: 'cfg-name mono', text: 'Id' }),
+      h('span', { class: a.id ? '' : 'muted', text: a.id || 'from the name, on Save' }),
+    ];
     const body = h('div', { class: 'ach-open' },
       h('div', { class: 'row' },
         h('span', { class: 'cfg-name mono', text: 'Name' }),
@@ -481,13 +495,13 @@ function renderAchievementsForm(st) {
       whenRow(a, i),
       h('p', {
         class: 'hint muted',
-        text: heard.size
-          ? `The game has said: ${[...heard.keys()].join(' · ')}`
-          : 'Play the game in the preview and the moments it says show up here.',
+        text: moments.length
+          ? `The game says: ${moments.join(' · ')}`
+          : 'This game says no moments yet. Ask the builder to add some.',
       }),
       ...joyRow(a),
       h('div', { class: 'row' },
-        idNode,
+        ...idNode,
         h('div', { class: 'spacer' }),
         // Left out rather than greyed where it cannot be pressed: on a game
         // that is not yours to change, and on one that gives joy — chips put
@@ -517,7 +531,7 @@ function renderAchievementsForm(st) {
   return [
     h('div', { class: 'scroll cfg', 'data-scroll': 'cfg' },
       h('datalist', { id: 'ach-moments' },
-        ...[...heard.keys()].map((name) => h('option', { value: name }))),
+        ...moments.map((name) => h('option', { value: name }))),
       // No heading of its own: Share's section says Achievements over it.
       ...entries.map(card),
       h('div', { class: 'row wrap' },
