@@ -100,8 +100,9 @@ let waitingForShot = null;
 
 // Resolves with a data URI, or null: no preview open, a game with no canvas,
 // a frame that has not finished loading. None of those is worth telling
-// anybody about — the tool says plainly that there is no picture.
-export function grabShot(slug) {
+// anybody about — the tool says plainly that there is no picture. `png` asks
+// for one worth keeping (reporter.js): the camera under Play.
+export function grabShot(slug, png = false) {
   const origin = gamesOrigin();
   const frame = previewWindow();
   if (!origin || !frame || slug !== S.slug) return Promise.resolve(null);
@@ -115,7 +116,7 @@ export function grabShot(slug) {
     const timer = setTimeout(() => done(null), SHOT_WAIT_MS);
     waitingForShot = done;
     try {
-      frame.postMessage({ gamestudio: 'shoot' }, origin);
+      frame.postMessage({ gamestudio: 'shoot', png }, origin);
     } catch {
       done(null);
     }

@@ -140,7 +140,11 @@ const REPORTER_JS = `(function () {
   // ⚠️ A WebGL canvas made without preserveDrawingBuffer reads back blank
   // once its frame has been presented. Nothing here can tell that from a game
   // that really is black, so it is not guarded against; it is written down.
-  function shoot() {
+  //
+  // A PNG is asked for when the picture is to be kept — worn as the game's
+  // dressing — rather than looked at once: flat colour comes back as it was
+  // drawn, where a JPEG smears every edge of it.
+  function shoot(png) {
     try {
       var all = document.getElementsByTagName('canvas');
       var best = null;
@@ -161,7 +165,7 @@ const REPORTER_JS = `(function () {
       out.getContext('2d').drawImage(best, 0, 0, out.width, out.height);
       // JPEG: a game screen photographs like a photograph, and a PNG of one
       // is several times the bytes for nothing a helper can see.
-      return out.toDataURL('image/jpeg', 0.7);
+      return png ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', 0.7);
     } catch (err) {
       // A tainted canvas, or no 2d context to draw into.
       return null;
@@ -176,7 +180,7 @@ const REPORTER_JS = `(function () {
       if (event.source !== window.parent) return;
       if (!event.data || event.data.gamestudio !== 'shoot') return;
       window.parent.postMessage({
-        gamestudio: 'shot', slug: slug, version: version, data: shoot()
+        gamestudio: 'shot', slug: slug, version: version, data: shoot(event.data.png === true)
       }, '*');
     } catch (err) { /* never break the game */ }
   });

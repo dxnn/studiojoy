@@ -27,6 +27,7 @@ const { S } = await import('../public/main.js');
 const { renderPicsMode, renderHearMode } = await import('../public/pics-hear.js');
 const { renderOpenFile } = await import('../public/files-tab.js');
 const { dialogFor } = await import('../public/dialogs.js');
+const { renderPlayerControls } = await import('../public/preview-player.js');
 const { RESERVED_IMAGES, DRESSING, HERO_IMAGE } = await import('../public/files.js');
 
 const picture = (path, size = 900) => ({
@@ -142,6 +143,46 @@ test('a dressing is drawn here, brought from the device, or picked off the shelf
   assert.equal(S.dialog.art, null, 'no kind named');
   assert.equal(typeof S.dialog.place, 'function', 'the dressing names where the pick lands');
   S.dialog = null;
+});
+
+// The third way to a dressing: the camera under Play (preview-player.js),
+// which takes the frame on screen and asks only which of the three it is.
+const camera = (canEdit) => {
+  pics([], { canEdit });
+  return renderPlayerControls().find((n) => n?.textContent === '📷');
+};
+
+test('the camera under Play is for whoever may change the game, and nobody else is shown it', () => {
+  assert.ok(pressable(camera(true)), 'an editor has it');
+  assert.equal(camera(false), undefined, 'somebody looking has no button they cannot press');
+});
+
+test('a game with no picture to take says so, and asks nothing', async () => {
+  // No frame at all here, which is what a game drawn on no canvas comes to:
+  // nothing comes back.
+  S.dialog = null;
+  await camera(true).click();
+  assert.equal(S.dialog, null, 'no question about a picture there is not');
+  assert.match(S.banner?.message ?? '', /cannot take a picture/);
+  assert.equal(S.banner.bad, true);
+  S.banner = null;
+});
+
+test('a picture taken under Play asks which of the three it is, in the cards’ own words', () => {
+  S.files = [picture(HERO_IMAGE)];
+  const data = 'data:image/png;base64,AAAA';
+  const dialog = dialogFor({ kind: 'shot', data });
+  assert.equal(all(dialog).find((n) => n.tag === 'img')?.attrs.src, data, 'the picture is shown first');
+  const choices = withClass(dialog, 'choice');
+  assert.equal(choices.length, RESERVED_IMAGES.length);
+  for (const choice of choices) assert.ok(pressable(choice));
+  const names = withClass(dialog, 'cname').map((n) => n.textContent.toLowerCase());
+  for (const path of RESERVED_IMAGES) assert.ok(names.includes(DRESSING[path].what), `${path} is said`);
+  const said = withClass(dialog, 'cwhat').map((n) => n.textContent).filter(Boolean);
+  assert.deepEqual(said, ['Replaces the one it has.'], 'only the one already worn says so');
+  // The studio's own words on it: a question, three answers and a way out.
+  const words = texts(withClass(dialog, 'dialog')[0]).join(' ').split(/\s+/).length;
+  assert.ok(words <= 50, `${words} words`);
 });
 
 // The open picture's own bar says what it is and where; a picture the studio

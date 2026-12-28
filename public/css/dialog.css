@@ -57,6 +57,19 @@
   color: inherit;
 }
 .choices .choice:hover .cname { color: var(--accent); }
+/* A line that has nothing to say takes no room, so the name sits in the
+   middle of its row. */
+.choices .cwhat:empty { display: none; }
+/* The frame the camera under Play took, whole, over the question of where it
+   goes: never taller than a third of the screen, so the three answers stay
+   on it with a portrait game. */
+.dialog .shot-taken {
+  align-self: center;
+  max-width: 100%;
+  max-height: 34vh;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
 .dialog.wide { max-width: 560px; }
 
 /* A file's name in pieces: the folder and the ending shown but fixed either

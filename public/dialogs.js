@@ -685,6 +685,31 @@ export function dialogFor(d) {
       h('div', { class: 'actions' }, cancel));
   }
 
+  // The third way to the same three names: a frame of the game, taken by the
+  // camera under Play (preview-player.js). The picture is already made, so
+  // this is only the first question — which of the three — and each is said
+  // in the words its card under Pics wears. The frame arrives as a data URI
+  // from inside the game's page; asPng is what decides it is a picture.
+  if (d.kind === 'shot') {
+    const cap = (s) => s[0].toUpperCase() + s.slice(1);
+    const bytes = () => new Blob([Uint8Array.from(atob(d.data.slice(d.data.indexOf(',') + 1)), (c) => c.charCodeAt(0))]);
+    return wrap('Where does the game wear it?',
+      h('img', { class: 'shot-taken', src: d.data, alt: '' }),
+      h('div', { class: 'choices' }, RESERVED_IMAGES.map((path) => choice(
+        cap(DRESSING[path].what),
+        S.files.some((f) => f.path === path) ? 'Replaces the one it has.' : '',
+        async () => {
+          let body = null;
+          try { body = await asPng(bytes(), DRESSING[path].fit); } catch { /* not a picture */ }
+          if (!body) { say('The studio could not read that picture.', true); return; }
+          close();
+          const { failure } = await writeFiles([{ path, body }]);
+          say(failure ?? `Saved ${path}. The game wears it now.`, Boolean(failure));
+        },
+      ))),
+      h('div', { class: 'actions' }, cancel));
+  }
+
   if (d.kind === 'new-file') {
     const path = h('input', { placeholder: 'js/game.js' });
     return wrap('New file',

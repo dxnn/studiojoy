@@ -6,9 +6,9 @@
 
 import { h, SVG_NS } from './dom.js';
 import {
-  S, render, say, previewWindow, more, openMode, playOnScreen,
+  S, render, say, previewWindow, more, openMode, playOnScreen, frozen,
 } from './main.js';
-import { gamesOrigin } from './telemetry.js';
+import { gamesOrigin, grabShot } from './telemetry.js';
 import { liveTweaks } from './tweaks.js';
 
 // The one savepoint each game has, by slug: what Pin took — the game's State
@@ -185,5 +185,24 @@ export function renderPlayerControls() {
       title: 'Back to the pinned moment, with the numbers as they are now',
       onclick: () => tell({ back: savepoints.get(S.slug) }),
     }) : null,
+    // The frame on screen as this press lands, to wear as the game's dressing
+    // (dialogs.js, `shot`) — for whoever may change the game, and nobody else
+    // is shown it. A game drawn on no canvas has nothing to take, and only the
+    // game can say so, so that is found out by pressing. ⚠️ What comes back is
+    // a string from a page of the game's own code, and it becomes an <img>'s
+    // address: a PNG as a data URI or it is nothing.
+    frozen() ? null : h('button', {
+      class: 'icon', text: '📷',
+      title: 'Take a picture of the game, to dress it with',
+      onclick: async () => {
+        const shot = await grabShot(S.slug, true);
+        if (!shot?.data.startsWith('data:image/png;base64,')) {
+          say('The studio cannot take a picture of this game.', true);
+          return;
+        }
+        S.dialog = { kind: 'shot', data: shot.data };
+        render();
+      },
+    }),
   ];
 }
