@@ -143,7 +143,7 @@ the bell's 518 pixels sticking; never on a finger.
 | PATCH | `/api/projects/:slug` | `{name?, scores_on?}` | rename (display name only), and the scoreboard switch; a rename needs the project open, the switch is moderation and works archived |
 | GET | `/api/projects/:slug/scores` | — | every kept score with id and time, best first, plus the switch: `{scores, scores_on}`. Each row is its alias as `name` and the account's name as `real`, for Share's *Show real names* — this origin only |
 | DELETE | `/api/projects/:slug/scores` | — | delete them all; there is no undo — scores are not files. ⚠️ The board's only deletion: one row has no route, deliberately |
-| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, holders: [{name, real}]}], stash, can_put}` — `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
+| GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, holders: [{name, real}]}], moments, stash, can_put}` — `moments` the names the game's own pages and scripts say as a literal, `Moments.say("pop", …)`, read off its files (`saidMoments`: no studio library's, none built as the game runs), sorted; `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
 | POST | `/api/projects/:slug/achievements/:id/chips` | `{chips}` | chips from the reader's stash onto one achievement, for good (server/joy.js), and everybody who already holds it paid the difference: 201 `{joy, stash}` — the joy it gives now and what is left; 400 for anything but a whole number from 1; 403 for somebody not one of its editors; 404 for an id the file does not define; 409 when the game is not published or the stash is short |
 | GET | `/api/collection` | — | the *studio collection*: `{art: [{id, file, kind, name, who?, mood?, by, made_here, mine, created_at}]}`. ⚠️ No `licence` on any of them — see §3 |
 | POST | `/api/collection?kind=&name=&who=&mood=` | raw PNG bytes | add a picture, ≤ 2 MB. Refuses anything but a PNG, a background that is not landscape, and ⚠️ a portrait whose width is a whole multiple of its height; a sprite may be any shape, a strip included. Broadcasts `collection.changed` |
@@ -815,16 +815,25 @@ every send after that is a request nobody will ever read. ⚠️ So does
 `npm run deluser`: a push reaches a browser rather than a session, so it is
 the one thing removing an account really deletes.
 
-**Games come in four groups** — Yours, Open to everyone, Everyone else's, and
-**Archived** last. The first three are about what you may *do* to a game, so
-an archived one is only ever in the fourth whoever made it; it was italic
-rows scattered through the other three until 2026-09-06, which put a game
+**Games come in five groups** (2026-12-28; four until then, the first two
+one *Yours*) — *Games you started* (`originator`), *Games you helped*,
+*Games you can help* (open, and not yet either of those), *Other games*, and
+*Archived games* last; a list of galleries says *Galleries*. ⚠️ *Helped* is a
+hand in a game somebody else started: one of its editors (`mine`), or
+`helped` on the project's row — having said anything in a chat of it that
+takes helpers, which is asking its builder for something, or, in a gallery,
+having put a thing in it. It outlives the game being closed again. ⚠️ It is
+only what the studio has a row for: a file saved by hand in an open game,
+with nothing said, leaves a commit and no row, and that game stays under
+*can help*. The first four are about what you may *do* to a game, so
+an archived one is only ever in the fifth whoever made it; it was italic
+rows scattered through the others until 2026-09-06, which put a game
 nobody is working on any more in the list of games you are looking for. Each
 group folds away behind its own heading — the heading *is* the control, its
 caret flipped rather than a second control appearing, and it carries a count,
 because a shut group with no number on it is a question. Open or shut is
 remembered per browser (`gs.group-<id>`); Archived is shut until you open it
-and the other three are open until you shut them. ⚠️ **A filter opens every
+and the other four are open until you shut them. ⚠️ **A filter opens every
 group and takes the headings' controls away**: a filter that hides a match
 behind a shut heading is a filter that lies, and there is nothing left for
 the control to do. A group with nothing in it is still absent entirely.
@@ -1440,6 +1449,18 @@ Level for a type's file — from ✕ and from Save and close alike, when that is
 where it was opened from (`S.open.back`, `closeBack` in `files.js`); the note
 over the text promises it only then, and names the editor by its pill.
 Opened from the list under Files, it closes to the list.
+
+And since 2026-12-28: **the moments to wait for come from the game's code**
+— the same read's `moments` (the route table, above), joined with whatever
+the reporter has heard — so the field's suggestions and the line under it,
+*The game says: …*, are there before anybody has played; a game whose code
+names none says *This game says no moments yet. Ask the builder to add
+some.* A rule on a moment the code names is never flagged as unheard. A
+row's rule reads without its *when* — *pop happens 15 times*, *level is at
+least 5*. An open row's names are the quiet colour in a column of their own,
+as big as the values and no longer mistaken for them; the **Id** is one of
+those rows rather than a line of small code type; and an unpublished game's
+achievement says *Publish to add joy* and no more.
 
 The **visual novel** is the second, and the one that says what a template is
 for. Its heart is `config/story.js`: `CAST` (who speaks, and their moods) and
