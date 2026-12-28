@@ -14,7 +14,7 @@ import {
   topScores, submitScore, createScoreLimiter, MAX_SCORE_BODY_BYTES, MAX_SCORE_ROWS,
 } from './scores.js';
 import {
-  listAchievements, unlockAchievement, definedAchievements,
+  listAchievements, unlockAchievement, definedAchievements, trophiesOf,
   UNLOCKS_PER_MINUTE, MAX_UNLOCK_BODY_BYTES,
 } from './achievements.js';
 // What this listener borrows from the studio's modules is pure and narrow: a
@@ -517,6 +517,19 @@ export function createGamesApp({
     );
     ctx.res.setHeader('Cache-Control', 'no-store');
     json(ctx.res, 201, result);
+  });
+
+  // The signed-in player's own trophies, from every published game, for a
+  // game that wants to do something with them (Dann, 2026-12-28): each its
+  // game, name, icon, `rank` — bronze, silver, gold — `tags` and when they
+  // `got` it. Nobody signed in has none, never an error. ⚠️ A read and
+  // nothing else, and nothing in it is anybody's name: any game's code can
+  // ask with its player's cookie, which is the point, and it learns what
+  // that player has earned across the studio's games and no more.
+  r.get('/_trophies', async (ctx) => {
+    const player = currentPlayer(ctx);
+    ctx.res.setHeader('Cache-Control', 'no-store');
+    json(ctx.res, 200, { trophies: player ? await trophiesOf(db, root, player.id) : [] });
   });
 
   // A piece of gear's picture (server/gear.js), for the avatars the catalog

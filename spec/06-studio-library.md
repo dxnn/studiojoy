@@ -202,7 +202,16 @@ or dead network is a console warning, never an error. Each award also fires
 an `achievement` window event (`{ id, name, how, icon }`); the screens
 library keeps them across game-overs as *Won this run*, so a late one still
 agrees with the toasts. `Achievements.mine()` answers `/_achievements` for a
-trophy screen. It **seeds** `config/achievements.js` the way input seeds
+trophy screen. **Version 5** (2026-12-28) adds `Achievements.trophies()`:
+the player's own **trophies** from every game in the studio (§3) —
+`[{ game, name, icon, rank, tags, got }]`, `rank` being `"bronze"`,
+`"silver"` or `"gold"` — asked fresh each time from `/_trophies`. ⚠️ Every
+way of not knowing is an empty list, never a throw or a warning: nobody
+signed in, no studio behind the page, a studio that does not answer. A game
+built on trophies has to play for somebody who has none. The preview
+player lets the ask through to the games origin, since reading puts nothing
+on a board: there it is whoever that browser is signed in as on the games
+site, or nobody. It **seeds** `config/achievements.js` the way input seeds
 `controls.js`, so the sweep gives an existing game both the file and the
 library. ⚠️ It carries its own copy of the shape rules — a classic script
 can't import — kept from drifting against `public/achievement-shape.js` by a

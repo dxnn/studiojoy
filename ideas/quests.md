@@ -37,9 +37,14 @@ what follows is the thinking it came from, and it differs in these ways:
 - **The meta game is a literal game** — "like an adventure quest game, that
   uses everyone's trophy data" — built after this, in the studio.
 
-Still to build: a game asking for its player's trophies (name, bronze /
-silver / gold, tags, date — Dann's list), tags on an achievement, more
-quests, and the meta game. TODO.md has the lines.
+- **A game is told its player's trophies**: name, rank (bronze, silver,
+  gold), tags and the date, Dann's list, with the game and icon —
+  `Achievements.trophies()`. An achievement takes up to four tags, under
+  Share.
+
+Still to build: the meta game, which wants *everyone's* trophies and not
+only its player's — a second call, by alias — and more quests. TODO.md has
+the line.
 
 ## What is there already
 

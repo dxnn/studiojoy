@@ -135,14 +135,15 @@ const BEST_FIRST = ['gold', 'silver', 'bronze'];
 // the game it is from. Nothing at all for somebody with none.
 export function trophyCase(trophies, heading) {
   if (!trophies?.length) return null;
-  const sorted = [...trophies].sort((a, b) => BEST_FIRST.indexOf(a.trophy) - BEST_FIRST.indexOf(b.trophy));
+  const sorted = [...trophies].sort((a, b) => BEST_FIRST.indexOf(a.rank) - BEST_FIRST.indexOf(b.rank));
   return h('section', { class: 'trophy-case' },
     h('h3', { text: heading }),
     h('div', { class: 'trophies' }, ...sorted.map((t) => h('div', {
       class: 'trophy',
-      title: `${trophyWords(t.trophy)} — earned ${new Date(t.at).toLocaleDateString()}`,
+      title: `${trophyWords(t.rank)} — earned ${new Date(t.got).toLocaleDateString()}`
+        + (t.tags?.length ? ` — ${t.tags.join(' · ')}` : ''),
     },
-    h('span', { class: 'trophy-medal', text: MEDAL[t.trophy] }),
+    h('span', { class: 'trophy-medal', text: MEDAL[t.rank] }),
     h('span', { class: 'trophy-icon', text: t.icon ?? '🏆' }),
     h('span', { class: 'trophy-name', text: t.name }),
     h('span', { class: 'hint muted', text: t.game })))));

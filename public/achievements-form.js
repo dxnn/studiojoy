@@ -33,6 +33,9 @@ import { chooseFile, refreshFiles } from './files.js';
 import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
 import { askForAchievements } from './chats.js';
 import { loadQuests, trophyWords } from './quests.js';
+import {
+  MAX_TAG, MAX_TAGS, tagOf, isTag,
+} from './tags.js';
 
 // The way to a game's first achievements, beside the form and in the empty
 // rail: a builder room about them with the ask waiting (chats.js). A button,
@@ -416,6 +419,41 @@ function renderAchievementsForm(st) {
       moment, test, value);
   };
 
+  // Its tags (tags.js): words the game makes up — "boss", "secret" — which a
+  // game reading its player's trophies is told (Achievements.trophies()).
+  // Each is the button that takes it off, and a field adds one. ⚠️ The field
+  // is emptied as its word is taken, as the level editor's is: the redraw
+  // takes the field away, and a browser then says it changed.
+  const tagsRow = (a, i) => {
+    const mine = a.tags ?? [];
+    const add = (e) => {
+      const tag = tagOf(e.currentTarget.value);
+      e.currentTarget.value = '';
+      if (!isTag(tag) || mine.includes(tag) || mine.length >= MAX_TAGS) return;
+      a.tags = [...mine, tag];
+      commit(st);
+      render();
+    };
+    // Somebody who may not change the game reads them, with nothing to press.
+    if (frozen()) {
+      return mine.length ? h('div', { class: 'row wrap ach-tags-row' },
+        h('span', { class: 'cfg-name mono', text: 'Tags' }),
+        h('span', { text: mine.join(' · ') })) : null;
+    }
+    return h('div', { class: 'row wrap ach-tags-row' },
+      h('span', { class: 'cfg-name mono', text: 'Tags' }),
+      ...mine.map((tag) => h('button', {
+        class: 'quiet tiny', text: `${tag} ✕`, title: `Take “${tag}” off`,
+        onclick: () => { a.tags = mine.filter((t) => t !== tag); commit(st); render(); },
+      })),
+      mine.length >= MAX_TAGS ? null : h('input', {
+        type: 'text', class: 'cfg-text ach-tag-field', id: `ach-tag-${i}`, maxlength: String(MAX_TAG),
+        placeholder: 'A new tag', 'aria-label': 'A new tag for this achievement',
+        onkeydown: (e) => { if (e.key === 'Enter') add(e); },
+        onchange: add,
+      }));
+  };
+
   // What it gives, and — for one of a published game's editors with chips in
   // their stash — the way to raise it (server/joy.js). Chips stay where they
   // are put, so the words say so before a button is pressed.
@@ -543,6 +581,7 @@ function renderAchievementsForm(st) {
       h('div', { class: 'row' },
         h('span', { class: 'cfg-name mono', text: 'Icon' }),
         field(`ach-icon-${i}`, a.icon, '🏆', (e) => { a.icon = e.currentTarget.value; commit(st); }, { maxlength: 8, class: 'cfg-text ach-icon-field' })),
+      tagsRow(a, i),
       whenRow(a, i),
       h('p', {
         class: 'hint muted',
@@ -589,7 +628,9 @@ function renderAchievementsForm(st) {
         h('button', {
           class: 'quiet tiny', text: '+ Add an achievement', disabled: frozen(),
           onclick: () => {
-            entries.push({ id: '', name: '', how: '', icon: '', when: null });
+            entries.push({
+              id: '', name: '', how: '', icon: '', when: null, tags: [],
+            });
             opened.index = entries.length - 1;
             commit(st);
             render();

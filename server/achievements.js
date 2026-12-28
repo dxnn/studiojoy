@@ -32,20 +32,29 @@ export const MAX_UNLOCK_BODY_BYTES = 1024;
 export const MAX_ACHIEVEMENTS_FILE_BYTES = 64 * 1024;
 
 // The definitions a text of the file says, in file order: [{id, name, how,
-// icon}]. Missing, unreadable, too big or misshapen is an empty list — the
-// same answer the library gives itself in the browser.
-function definedIn(buffer) {
+// icon}], and with `tagged` each one's `tags` too. Missing, unreadable, too
+// big or misshapen is an empty list — the same answer the library gives
+// itself in the browser.
+function definedIn(buffer, { tagged = false } = {}) {
   if (buffer === null || buffer.length > MAX_ACHIEVEMENTS_FILE_BYTES) return [];
   const parsed = parseConfigFile(buffer.toString('utf8'));
   if (!parsed.ok) return [];
   const decl = parsed.decls.find((d) => d.name === 'ACHIEVEMENTS');
   if (!decl) return [];
-  return readAchievements(decl.node.value).ok
-    .map(({ id, name, how, icon }) => ({ id, name, how, icon }));
+  return readAchievements(decl.node.value).ok.map(({
+    id, name, how, icon, tags,
+  }) => (tagged ? {
+    id, name, how, icon, tags,
+  } : {
+    id, name, how, icon,
+  }));
 }
 
-// The definitions as the game's file says them right now.
+// The definitions as the game's file says them right now. ⚠️ Without their
+// tags: these are the rows of both lists a game and the editor read, and a
+// tag is told only with a trophy (`trophiesOf`).
 export const definedAchievements = async (dir) => definedIn(await readFileAt(path.join(dir, ACHIEVEMENTS_FILE)));
+const taggedAchievements = async (dir) => definedIn(await readFileAt(path.join(dir, ACHIEVEMENTS_FILE)), { tagged: true });
 
 // The moments a game's own code says by name — Moments.say("pop", …) — read
 // off its files, so the achievements editor can offer them before anybody
@@ -170,10 +179,12 @@ export async function achievementCounts(db, project, dir) {
 
 // The trophies somebody holds, for their **case** (spec/ §3): every
 // achievement they have earned, in a published game, with the chips on it to
-// be one — its name and icon as the game's file says them now, which trophy
-// it is, and when they earned it, oldest first. An unpublished game's are not
-// here, as its joy is not paid; one the file no longer defines cannot happen
-// (`joyRefusal`), and is left out if it does.
+// be one — its name, icon and tags as the game's file says them now, its
+// `rank` (bronze, silver, gold), and when they `got` it, oldest first. An
+// unpublished game's are not here, as its joy is not paid; one the file no
+// longer defines cannot happen (`joyRefusal`), and is left out if it does.
+// ⚠️ The same list a game is given for its own player (`/_trophies`,
+// server/games.js): nothing in it is anybody's name.
 export async function trophiesOf(db, gamesDir, userId) {
   const rows = db
     .prepare(
@@ -187,15 +198,15 @@ export async function trophiesOf(db, gamesDir, userId) {
   const out = [];
   for (const r of rows) {
     if (!chips.has(r.project_id)) chips.set(r.project_id, chipsOn(db, r.project_id));
-    const trophy = trophyOf(chips.get(r.project_id).get(r.achievement) ?? 0);
-    if (!trophy) continue;
+    const rank = trophyOf(chips.get(r.project_id).get(r.achievement) ?? 0);
+    if (!rank) continue;
     if (!defined.has(r.project_id)) {
-      defined.set(r.project_id, await definedAchievements(path.join(path.resolve(gamesDir), r.slug)));
+      defined.set(r.project_id, await taggedAchievements(path.join(path.resolve(gamesDir), r.slug)));
     }
     const a = defined.get(r.project_id).find((d) => d.id === r.achievement);
     if (a) {
       out.push({
-        slug: r.slug, game: r.name, id: a.id, name: a.name, icon: a.icon, trophy, at: r.created_at,
+        slug: r.slug, game: r.name, id: a.id, name: a.name, icon: a.icon, rank, tags: a.tags, got: r.created_at,
       });
     }
   }

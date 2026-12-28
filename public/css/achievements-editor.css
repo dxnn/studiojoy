@@ -30,6 +30,9 @@
 .ach-open .row { flex-wrap: nowrap; }
 .ach-open .cfg-text { flex: 1; min-width: 4rem; }
 .ach-open .ach-icon-field { flex: 0 1 4rem; }
+/* A tag is a word or two: its field is that wide, beside the tags it has. */
+.ach-open .ach-tag-field { flex: 0 1 9rem; }
+.ach-tags-row button { white-space: nowrap; }
 .ach-when .cfg-text { flex: 0 1 9rem; }
 .ach-when select { max-width: 12rem; }
 /* On a phone the rule is three things beside its name, and the names'

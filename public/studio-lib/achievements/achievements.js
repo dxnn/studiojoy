@@ -6,11 +6,14 @@
 //
 //   Achievements.unlock("secret-room");   // one whose `when` is left out, from code
 //   await Achievements.mine();            // [{ id, name, how, icon, got }], got null if not yet
+//   await Achievements.trophies();        // the player's trophies from every game:
+//                                         // [{ game, name, icon, rank, tags, got }], rank
+//                                         // "bronze", "silver" or "gold"; [] signed out
 //
 // Each award is also an "achievement" event on the window with { id, name,
 // how, icon } — how Screens.title() lists what a run won. The toast wears
 // achievements- classes and the game's LOOK colours. Problems are one console
-// warning. unlock and mine are the whole of it: no init, and the file is the
+// warning. Those three are the whole of it: no init, and the file is the
 // list. Load config/achievements.js first.
 
 const Achievements = (function () {
@@ -382,7 +385,20 @@ const Achievements = (function () {
     });
   }
 
-  return { unlock: unlock, mine: mine };
+  // The player's trophies, from every game in the studio: an achievement
+  // with fifty chips or more on it that they have earned. Asked fresh each
+  // time. Nobody signed in, no studio behind the page or a studio that does
+  // not answer is an empty list, never an error — a game built on trophies
+  // has to play for somebody who has none.
+  function trophies() {
+    if (offline()) return Promise.resolve([]);
+    return fetch("/_trophies")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => (j && Array.isArray(j.trophies) ? j.trophies : []))
+      .catch(() => []);
+  }
+
+  return { unlock: unlock, mine: mine, trophies: trophies };
 }());
 
 window.Achievements = Achievements;

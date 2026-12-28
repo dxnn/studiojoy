@@ -51,7 +51,7 @@ test('every kind of rule reads, and round-trips through the text', () => {
   ]);
   assert.deepEqual(model.entries[0], {
     id: 'first-run', name: 'First run', how: 'Finish a run', icon: '🚀',
-    when: { moment: 'run-over', test: 'any', value: undefined },
+    when: { moment: 'run-over', test: 'any', value: undefined }, tags: [],
   });
   assert.equal(model.entries[1].icon, '', 'no icon is an empty string in the form');
 
@@ -71,10 +71,29 @@ test('every kind of rule reads, and round-trips through the text', () => {
   assert.deepEqual(achievementsModel(achievementsText(model)).entries[0], model.entries[0]);
 });
 
+// Tags (tags.js; Dann, 2026-12-28): a list of words, read as the game's own
+// reading of them is, written only when there are some.
+test('an achievement\'s tags are part of the shape, and a file with none holds the bytes it did', () => {
+  const tagged = achievementsModel(
+    'const ACHIEVEMENTS = [{ id: "x", name: "X", tags: ["boss", " two  words ", "boss"] }, { id: "y", name: "Y" }];',
+  );
+  assert.equal(tagged.ok, true, tagged.reason);
+  assert.deepEqual(tagged.entries.map((a) => a.tags), [['boss', 'two words'], []]);
+  const text = achievementsText(tagged);
+  assert.match(text, /\n {4}tags: \["boss","two words"\],\n {2}\},/);
+  assert.equal(text.match(/tags:/g).length, 1, 'only the one that has some');
+  assert.deepEqual(achievementsModel(text).entries, tagged.entries);
+
+  const plain = achievementsModel(FULL);
+  assert.doesNotMatch(achievementsText(plain), /tags/);
+});
+
 test('anything outside the shape makes the editor decline with a reason', () => {
   const grown = /grown past what the achievements editor understands/;
   for (const text of [
     'const ACHIEVEMENTS = []; const OTHER = 1;',
+    'const ACHIEVEMENTS = [{ id: "x", name: "X", tags: "boss" }];',
+    'const ACHIEVEMENTS = [{ id: "x", name: "X", tags: ["boss", 7] }];',
     'const ACHIEVEMENTS = { id: "x" };',
     'const ACHIEVEMENTS = [1];',
     'const ACHIEVEMENTS = [{ id: "x", name: "X", extra: 1 }];',

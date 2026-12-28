@@ -171,4 +171,5 @@ deliberately deferred.
   search for things to do — as a design pass (ideas/calm-shell.md; held by
   Dann, 2026-12-28)
 - build the meta game in the studio: an adventure that uses everyone's
-  trophies, once a game can ask for them (ideas/quests.md §7)
+  trophies — a game is told only its own player's today, so it needs a
+  second call, by alias (ideas/quests.md §7)

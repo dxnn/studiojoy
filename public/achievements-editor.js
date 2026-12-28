@@ -15,6 +15,7 @@
 
 import { parseConfigFile } from './config-file.js';
 import { readAchievements } from './achievement-shape.js';
+import { tagList } from './tags.js';
 
 export const ACHIEVEMENTS_FILE = 'config/achievements.js';
 export const isAchievementsPath = (p) => p === ACHIEVEMENTS_FILE;
@@ -63,7 +64,7 @@ export function achievementsModel(text) {
     if (item.kind !== 'object') return grown;
     const keys = item.props.map((p) => p.key);
     if (new Set(keys).size !== keys.length) return grown;
-    if (keys.some((k) => !['id', 'name', 'how', 'icon', 'when'].includes(k))) return grown;
+    if (keys.some((k) => !['id', 'name', 'how', 'icon', 'when', 'tags'].includes(k))) return grown;
     if (!keys.includes('id') || !keys.includes('name')) return grown;
     const get = (k) => item.props.find((p) => p.key === k)?.node;
     const id = str(get('id'));
@@ -76,7 +77,18 @@ export function achievementsModel(text) {
       when = whenModel(get('when'));
       if (when === null) return grown;
     }
-    entries.push({ id, name, how, icon, when });
+    // Its tags (tags.js), read as the game's own reading of them is: a list
+    // of text, whatever is not a tag left out. Anything but a list of text
+    // is outside the shape.
+    let tags = [];
+    if (keys.includes('tags')) {
+      const node = get('tags');
+      if (node.kind !== 'array' || node.items.some((i) => i.kind !== 'string')) return grown;
+      tags = tagList(node.items.map((i) => i.value));
+    }
+    entries.push({
+      id, name, how, icon, when, tags,
+    });
   }
   return { ok: true, entries };
 }
@@ -133,6 +145,9 @@ export function achievementsText({ entries }) {
         const test = a.when.test === 'any' ? '' : `, ${a.when.test}: ${s(a.when.value)}`;
         lines.push(`    when: { moment: ${s(a.when.moment)}${test} },`);
       }
+      // Only when it has some: a file nobody has tagged holds the bytes it
+      // always did.
+      if (a.tags?.length) lines.push(`    tags: ${s(a.tags)},`);
       lines.push('  },');
     }
     lines.push('];');

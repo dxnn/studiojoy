@@ -20,7 +20,7 @@ const PNG = Buffer.from(
 );
 const FILE = `
 const ACHIEVEMENTS = [
-  { id: "first-run", name: "First run", how: "Finish a run", icon: "🚀", when: { moment: "run-over" } },
+  { id: "first-run", name: "First run", how: "Finish a run", icon: "🚀", when: { moment: "run-over" }, tags: ["boss", " first  go ", 7] },
   { id: "halfway", name: "Halfway there", how: "Reach level 5", when: { moment: "level", atLeast: 5 } },
   { id: "all", name: "All of it", how: "Reach level 9", when: { moment: "level", atLeast: 9 } },
 ];
@@ -205,16 +205,30 @@ test('an achievement gives fifty joy at most, and is a trophy that more chips ra
   const page = (await app.client.json('GET', `/api/users/${pat.id}`)).body;
   assert.equal(page.trophies.length, 1);
   const [trophy] = page.trophies;
-  assert.deepEqual([trophy.slug, trophy.game, trophy.id, trophy.name, trophy.icon, trophy.trophy],
+  assert.deepEqual([trophy.slug, trophy.game, trophy.id, trophy.name, trophy.icon, trophy.rank],
     ['tank', 'Tank', 'first-run', 'First run', '🚀', 'gold']);
-  assert.ok(Date.parse(trophy.at) > 0);
+  // Its tags as the game's file says them, read kindly: each as a tag is
+  // kept, and what is not a tag left out.
+  assert.deepEqual(trophy.tags, ['boss', 'first go']);
+  assert.ok(Date.parse(trophy.got) > 0);
   assert.deepEqual([page.rank, page.experience], [1, 0], 'their rank is on their page; their quests are not');
   assert.equal('quests' in page, false);
   assert.deepEqual((await app.client.json('GET', '/api/trophies')).body.trophies, []);
 
+  // A game is told its own player's, on the games origin (Dann, 2026-12-28):
+  // the same list, and for nobody signed in an empty one, never an error.
+  const told = await games.client.json('GET', '/_trophies');
+  assert.equal(told.status, 200);
+  assert.deepEqual(told.body.trophies, page.trophies);
+  assert.deepEqual(Object.keys(told.body.trophies[0]).sort(),
+    ['game', 'got', 'icon', 'id', 'name', 'rank', 'slug', 'tags'], 'and nothing in it is anybody’s name');
+  const nobody = await games.newClient().json('GET', '/_trophies');
+  assert.deepEqual([nobody.status, nobody.body], [200, { trophies: [] }]);
+
   // An unpublished game's trophies are in nobody's case, as its joy is unpaid.
   await app.client.json('POST', '/api/projects/tank/publish', { body: { published: false } });
   assert.deepEqual((await app.client.json('GET', `/api/users/${pat.id}`)).body.trophies, []);
+  assert.deepEqual((await games.client.json('GET', '/_trophies')).body.trophies, []);
 
   // And making one is a quest of the game's own maker.
   const body = await quests(app);

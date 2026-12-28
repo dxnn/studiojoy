@@ -139,21 +139,22 @@ test('what a read has just paid is said in one line', () => {
 test('a trophy case is the best first, and nothing at all when empty', () => {
   assert.equal(trophyCase([], 'Your trophies'), null);
   assert.equal(trophyCase(undefined, 'Your trophies'), null);
-  const at = '2026-12-28T10:00:00.000Z';
+  const got = '2026-12-28T10:00:00.000Z';
   const box = trophyCase([
     {
-      slug: 'tank', game: 'Tank', id: 'a', name: 'First run', icon: '🚀', trophy: 'bronze', at,
+      slug: 'tank', game: 'Tank', id: 'a', name: 'First run', icon: '🚀', rank: 'bronze', tags: [], got,
     },
     {
-      slug: 'pong', game: 'Pong', id: 'b', name: 'Rally', icon: null, trophy: 'gold', at,
+      slug: 'pong', game: 'Pong', id: 'b', name: 'Rally', icon: null, rank: 'gold', tags: ['boss', 'fast'], got,
     },
     {
-      slug: 'kart', game: 'Kart', id: 'c', name: 'Lap', icon: '🏁', trophy: 'silver', at,
+      slug: 'kart', game: 'Kart', id: 'c', name: 'Lap', icon: '🏁', rank: 'silver', tags: [], got,
     },
   ], 'Your trophies');
   assert.deepEqual(withClass(box, 'trophy-name').map(textOf), ['Rally', 'Lap', 'First run']);
   assert.deepEqual(withClass(box, 'trophy-medal').map(textOf), ['🥇', '🥈', '🥉']);
-  assert.match(withClass(box, 'trophy')[0].attrs.title, /Gold trophy — earned/);
+  assert.match(withClass(box, 'trophy')[0].attrs.title, /Gold trophy — earned .* — boss · fast$/);
+  assert.doesNotMatch(withClass(box, 'trophy')[1].attrs.title, / — $/, 'no tags, no dash');
   assert.match(textOf(withClass(box, 'trophy')[0]), /Pong/);
   // ⚠️ Gold is a number and nothing else: a gold trophy is a medal and a
   // word, never the studio's gold.

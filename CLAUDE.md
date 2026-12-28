@@ -150,7 +150,8 @@ walk into, each paid for once already.
   static files — ⚠️ a game's `index.html` with where its save is kept put
   first in its head, `no-store`, and its config files with `let` for
   `const` — the catalog and its *Playing now* list (`/_playing`), the wrapper, a live listing of
-  each game's `assets/`, the scoreboard, achievement and save routes, gear's pictures
+  each game's `assets/`, the scoreboard, achievement and save routes, a player's own
+  trophies (`/_trophies`, a read), gear's pictures
   (`/_gear/:id`, for the makers' avatars on the catalog), and ⚠️ a gallery
   shared behind its link (`/_g/<token>`, the token looked up on every
   request, so a replaced link is a 404 for every file at once). It exists to
@@ -603,8 +604,11 @@ specified:
   gives and makes it a **trophy** — bronze, silver at 100, gold at 200 — in
   the **case** of whoever earns it, on their page. ⚠️ A tweak saved under
   Play is counted on the client's word (`X-Studio-Doing`). Driven in the MCP
-  browser at 1280 and 390; never on a finger, never in Safari. ⚠️ Not built:
-  a game asking for its player's trophies, and tags on an achievement.
+  browser at 1280 and 390; never on a finger, never in Safari. A game is
+  told its own player's trophies — game, name, icon, `rank`, `tags`, `got` —
+  by `Achievements.trophies()` (achievements library v5, `GET /_trophies`),
+  and an achievement takes up to four **tags** under Share. ⚠️ Those two are
+  held by tests alone: no browser has shown the Tags row or made the call.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
   body and legs, each a piece of **gear** drawn in the pixel editor's gear
   mode inside its shape — a mask no tool paints outside — five a person a

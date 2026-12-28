@@ -816,9 +816,21 @@ pass 200 is refused (409) with what it still takes. `achievementCounts` says
 `joy`, `chips` and `trophy` (null, or which) for each; a put answers the same
 three with the stash. A person's **case** is every trophy they hold:
 `trophiesOf` — an achievement they have *earned*, in a published game, with
-fifty chips or more on it — each `{slug, game, id, name, icon, trophy, at}`,
-`at` being when they earned it. Whoever put the chips on makes the trophy;
-whoever earns it has it. ⚠️ In the interface a trophy is a medal and a word
+fifty chips or more on it — each `{slug, game, id, name, icon, rank, tags,
+got}`: `rank` is which of the three it is, `got` when they earned it, and
+`tags` the achievement's own. Whoever put the chips on makes the trophy;
+whoever earns it has it. The same list is what a **game** is told about its
+own player (`GET /_trophies` on the games origin, `Achievements.trophies()`;
+§6): name, rank, tags and date, as Dann listed them, with the game and icon.
+
+An achievement's **tags** (`public/tags.js`, the level's own rules: four at
+most, twenty characters, trimmed) are an optional sixth key in
+`config/achievements.js` — `tags: ["boss", "secret"]` — set under Share,
+written only when there are some. ⚠️ Read kindly: what is not a tag is left
+out and the entry stands, because the achievements library's copy of the
+shape does not read tags at all, and one that could skip an entry would be
+an achievement the game awards and the studio refuses. ⚠️ Told only with a
+trophy: neither list of a game's achievements carries them. ⚠️ In the interface a trophy is a medal and a word
 (🥉 🥈 🥇), never the studio's gold, which is a number and nothing else.
 
 ### `quests`

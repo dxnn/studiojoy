@@ -38,7 +38,7 @@ test('readAchievements keeps the entries in the shape and says why the rest are 
   assert.equal(ok.length, MAX_ACHIEVEMENTS);
   assert.deepEqual(ok.slice(0, 3).map((a) => a.id), ['twice', 'fine', 'by-hand']);
   assert.deepEqual(ok[1], {
-    id: 'fine', name: 'Fine', how: '', icon: null, when: { moment: 'm', atLeast: 1, atMost: 3 },
+    id: 'fine', name: 'Fine', how: '', icon: null, when: { moment: 'm', atLeast: 1, atMost: 3 }, tags: [],
   });
   assert.equal(ok[2].when, null, 'no when is unlock() only');
   assert.deepEqual(skipped.map((s) => s.index), [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, ...[60, 61, 62, 63, 64]]);
@@ -82,6 +82,30 @@ test('an icon is one emoji by bytes, whatever it is made of', () => {
   assert.ok(readAchievement({ id: 'a', name: 'A', icon: 'x'.repeat(bytes + 1) }).why);
   assert.equal(isMomentName('run-over'), true);
   assert.equal(isMomentName('run over'), false);
+});
+
+// ⚠️ Tags are read kindly: the library's copy of these rules does not read
+// them at all, so a tag that could skip an entry here would be an
+// achievement the game awards and the studio refuses.
+test('an achievement\'s tags are read kindly, and never cost it its place', async () => {
+  const tagged = [
+    { id: 'a', name: 'A', tags: ['boss', ' two  words ', 'boss', 7, '', 'x'.repeat(21)] },
+    { id: 'b', name: 'B', tags: 'not a list' },
+    { id: 'c', name: 'C', tags: ['1', '2', '3', '4', '5'] },
+    { id: 'd', name: 'D' },
+  ];
+  const { ok, skipped } = readAchievements(tagged);
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(ok.map((a) => a.tags), [['boss', 'two words'], [], ['1', '2', '3', '4'], []]);
+
+  const sandbox = {
+    console: { warn() {} }, location: { pathname: '/' }, setTimeout: () => 0, addEventListener() {},
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(`const ACHIEVEMENTS = ${JSON.stringify(tagged)};\n${LIBRARY}`, sandbox);
+  const mine = await sandbox.Achievements.mine();
+  assert.deepEqual(Array.from(mine, (a) => a.id), ['a', 'b', 'c', 'd'], 'the library keeps all four too');
 });
 
 // ⚠️ The library carries its own copy of these rules. Run it over the same

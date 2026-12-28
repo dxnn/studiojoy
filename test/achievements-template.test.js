@@ -460,6 +460,28 @@ test('mine() is the studio\'s list, or the file\'s own with nothing got', async 
   assert.equal((await broken.Achievements.mine()).length, 7, 'the file\'s own when the studio cannot answer');
 });
 
+// A game that does something with its player's trophies (Dann, 2026-12-28)
+// has to play for somebody with none: every way of not knowing is an empty
+// list, and never a throw or a warning.
+test('trophies() is the player\'s own from every game, and an empty list for anything else', async () => {
+  const served = [{
+    slug: 'tank', game: 'Tank', id: 'first-run', name: 'First run', icon: '🚀', rank: 'gold', tags: ['boss'], got: '2026-12-28T10:00:00Z',
+  }];
+  const inn = boot({ routes: { [ROCKS]: { body: { achievements: [] } }, '/_trophies': { body: { trophies: served } } } });
+  const mine = await inn.Achievements.trophies();
+  assert.deepEqual(mine.map((t) => ({ ...t, tags: [...t.tags] })), served);
+  await inn.Achievements.trophies();
+  assert.equal(inn.calls.filter((c) => c.url === '/_trophies').length, 2, 'asked fresh each time');
+
+  // No studio behind the page; a studio that says no; one that says nonsense.
+  assert.equal((await boot().Achievements.trophies()).length, 0);
+  const refused = boot({ routes: { [ROCKS]: { body: { achievements: [] } }, '/_trophies': { status: 404, body: {} } } });
+  assert.equal((await refused.Achievements.trophies()).length, 0);
+  const odd = boot({ routes: { [ROCKS]: { body: { achievements: [] } }, '/_trophies': { body: { trophies: 'none' } } } });
+  assert.equal((await odd.Achievements.trophies()).length, 0);
+  assert.deepEqual(refused.warnings, [], 'and nothing is said about it');
+});
+
 // ⚠️ Why every rule is `body :where(…)`: the sheet is appended after the game's
 // own <link>, so it wins every tie at equal weight, and a layer loses to any
 // unlayered reset. One element selector — 0-0-1 — is the weight under which a

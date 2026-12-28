@@ -30,6 +30,9 @@
 // about a ball.
 
 import { parseConfigFile } from './config-file.js';
+import {
+  MAX_TAG, MAX_TAGS, tagOf, isTag,
+} from './tags.js';
 
 export const LEVEL_FILE = 'config/level.js';
 export const isLevelPath = (p) => p === LEVEL_FILE;
@@ -76,12 +79,9 @@ export const MAX_NAME = 30;
 export const MAX_ONLY = 99;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 const SQUARE_KEYS = ['colour,name,solid', 'colour,name,only,solid'];
-// A tag is a few words, and a level has a few of them.
-export const MAX_TAG = 20;
-export const MAX_TAGS = 4;
-// What a tag is kept as: its ends trimmed, the spaces inside it single.
-export const tagOf = (word) => String(word).trim().replace(/\s+/g, ' ');
-const isTag = (word) => word === tagOf(word) && word.length > 0 && word.length <= MAX_TAG;
+// A tag is a few words, and a level has a few of them: the studio's one set
+// of rules for a tag (tags.js), which an achievement's follow too.
+export { MAX_TAG, MAX_TAGS, tagOf };
 
 /* Reading ------------------------------------------------------------------ */
 

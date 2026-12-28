@@ -274,7 +274,7 @@ test('an open achievement is rows of a name and a value, its id one of them', ()
   tree = renderModeBody();
   const open = withClass(tree, 'ach-open')[0];
   const names = withClass(open, 'cfg-name').map(textOf);
-  assert.deepEqual(names, ['Name', 'How to get it', 'Icon', 'Happens when', 'Joy', 'Players', 'Id']);
+  assert.deepEqual(names, ['Name', 'How to get it', 'Icon', 'Tags', 'Happens when', 'Joy', 'Players', 'Id']);
   const id = withClass(open, 'cfg-name').find((n) => textOf(n) === 'Id');
   const row = all(open).find((n) => n.children?.includes(id));
   assert.equal(textOf(row.children[1]), 'first-run', 'the id, dressed as every other value');
@@ -282,6 +282,45 @@ test('an open achievement is rows of a name and a value, its id one of them', ()
   assert.doesNotMatch(textOf(open), /id: /);
   // Not published: four words about joy, and no more.
   assert.equal(textOf(withClass(open, 'ach-chips-row')[0]), 'Publish to add joy');
+});
+
+// Tags (Dann, 2026-12-28): each is the button that takes it off, a field
+// adds one, and four is as many as there are.
+test('an achievement\'s tags are added in a field and taken off by their own button', () => {
+  held = [];
+  share();
+  press(withClass(renderModeBody(), 'ach-row')[0]);
+  const row = () => withClass(renderModeBody(), 'ach-tags-row')[0];
+  const field = () => byId(renderModeBody(), 'ach-tag-0');
+  const tags = () => S.achievements.model.entries[0].tags;
+  assert.ok(field());
+  assert.equal(all(row()).filter((n) => n.tag === 'button').length, 0);
+
+  // ⚠️ Emptied as its word is taken: the redraw takes the field away, and a
+  // browser then says it changed.
+  const typed = { value: '  boss  fight ' };
+  field().handlers.get('keydown')({ key: 'Enter', currentTarget: typed });
+  assert.deepEqual(tags(), ['boss fight']);
+  assert.equal(typed.value, '');
+  field().handlers.get('change')({ currentTarget: typed });
+  field().handlers.get('change')({ currentTarget: { value: 'boss fight' } });
+  assert.deepEqual(tags(), ['boss fight'], 'once');
+  assert.equal(S.achievements.dirty, true);
+
+  for (const word of ['a', 'b', 'c']) field().handlers.get('change')({ currentTarget: { value: word } });
+  assert.deepEqual(tags(), ['boss fight', 'a', 'b', 'c']);
+  assert.equal(field(), undefined, 'four is as many as there are');
+
+  const off = all(row()).find((n) => n.tag === 'button' && textOf(n) === 'a ✕');
+  assert.match(off.attrs.title, /Take “a” off/);
+  press(off);
+  assert.deepEqual(tags(), ['boss fight', 'b', 'c']);
+  assert.ok(field());
+
+  // Somebody who may not change the game reads them, with nothing to press.
+  S.project.can_edit = false;
+  assert.equal(textOf(row()), 'Tagsboss fight · b · c');
+  assert.equal(all(row()).some((n) => n.tag === 'button' || n.tag === 'input'), false);
 });
 
 test('a rule that counts says how many times it happens', () => {

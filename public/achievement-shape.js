@@ -9,6 +9,8 @@
 // test that runs both over one list (test/achievement-shape.test.js). Change a
 // cap here, change it there.
 
+import { tagList } from './tags.js';
+
 export const MAX_ACHIEVEMENTS = 50;
 export const MAX_ACHIEVEMENT_NAME = 60;
 export const MAX_ACHIEVEMENT_HOW = 200;
@@ -70,7 +72,15 @@ export function readAchievement(entry, seen = new Set()) {
     when = readWhen(entry.when);
     if (!when) return { why: 'its when does not name a moment and one test on it' };
   }
-  return { ok: { id: entry.id, name: entry.name, how, icon, when } };
+  // ⚠️ Tags are read kindly — what is not a tag is left out, and the entry
+  // stands — because the library's copy of these rules does not read them
+  // at all: a tag that could skip an entry here would be an achievement the
+  // game awards and the studio refuses.
+  return {
+    ok: {
+      id: entry.id, name: entry.name, how, icon, when, tags: tagList(entry.tags),
+    },
+  };
 }
 
 // The whole list: the entries in the shape, in file order and at most fifty,
