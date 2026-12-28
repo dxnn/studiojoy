@@ -11,7 +11,11 @@
 //
 // ⚠️ This is a module (index.html loads it with type="module"), because the
 // 3D library is one. It still reads the classic scripts' names — Input,
-// Screens, LEVELS, SQUARES, PLAY — which were all there before it ran.
+// Screens, Grid, LEVELS, SQUARES, PLAY — which were all there before it ran.
+//
+// What is in a square, where a kind of square is, and keeping the ball out
+// of walls are the studio's grid library (studio/grid.js), asked about the
+// level the ball is in — so there are no rows and columns to count in here.
 //
 // The levels are config/level.js, painted in the studio's level editor; the
 // feel is config/play.js, the colours and the camera config/look.js, the
@@ -29,40 +33,24 @@ const canvas = document.getElementById("game");
 // on the level being painted through State instead (below).
 const FIRST = 0;
 
-// The level being played: its rows, its size, and where the ball starts.
-let level = LEVELS[FIRST];
-let ROWS = 0;
-let COLS = 0;
+// Outside a level is a hole, like a space inside one: roll off the edge and
+// down you go. (Left alone, the grid library keeps things in with a wall.)
+Grid.outside = " ";
+
+// Where the ball starts in the level being played.
 let start = [0, 0];
 
-// What is in a square, by its character; outside the level is a hole.
-const tileAt = (r, c) => (r < 0 || c < 0 || r >= ROWS || c >= COLS ? " " : (level[r][c] || " "));
-// Squares are one unit across, and the level sits in the middle of the world.
-const toWorld = (r, c) => [c - (COLS - 1) / 2, r - (ROWS - 1) / 2];
-const toSquare = (x, z) => [Math.round(z + (ROWS - 1) / 2), Math.round(x + (COLS - 1) / 2)];
-const whereIs = (ch) => {
-  const out = [];
-  for (let r = 0; r < ROWS; r += 1) for (let c = 0; c < COLS; c += 1) if (tileAt(r, c) === ch) out.push([r, c]);
-  return out;
-};
-// What the ball bumps into: a wall, and any kind of square in SQUARES that
-// says it is solid.
-const solid = (ch) => ch === "#" || Boolean(SQUARES[ch] && SQUARES[ch].solid);
-
 function useLevel(n) {
-  level = LEVELS[n];
-  ROWS = level.length;
-  COLS = Math.max(...level.map((row) => row.length));
-  start = whereIs("S")[0] || firstFloor();
+  Grid.use(n);
+  start = Grid.where("S")[0] || firstFloor();
 }
 
 // A level with no S painted yet starts the ball on the first square it can
 // roll on, rather than inside a wall.
 function firstFloor() {
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      const ch = tileAt(r, c);
-      if (ch !== " " && !solid(ch)) return [r, c];
+  for (let r = 0; r < Grid.rows; r += 1) {
+    for (let c = 0; c < Grid.cols; c += 1) {
+      if (Grid.at(r, c) !== " " && Grid.open(r, c)) return [r, c];
     }
   }
   return [0, 0];
@@ -77,14 +65,14 @@ function drawLevel() {
   const floor = [];
   const walls = [];
   const blocks = {}; // a solid kind of square's places, by its letter
-  for (let r = 0; r < ROWS; r += 1) {
-    for (let c = 0; c < COLS; c += 1) {
-      const ch = tileAt(r, c);
+  for (let r = 0; r < Grid.rows; r += 1) {
+    for (let c = 0; c < Grid.cols; c += 1) {
+      const ch = Grid.at(r, c);
       if (ch === " ") continue;
-      const [x, z] = toWorld(r, c);
+      const [x, z] = Grid.toWorld(r, c);
       floor.push([x, -0.1, z]);
       if (ch === "#") walls.push([x, LOOK.WALL_HEIGHT / 2, z]);
-      else if (solid(ch)) (blocks[ch] = blocks[ch] || []).push([x, LOOK.WALL_HEIGHT / 2, z]);
+      else if (Grid.solid(ch)) (blocks[ch] = blocks[ch] || []).push([x, LOOK.WALL_HEIGHT / 2, z]);
     }
   }
   R.boxes(floor, { size: [1, 0.2, 1], colour: LOOK.FLOOR });
@@ -92,11 +80,11 @@ function drawLevel() {
   for (const ch of Object.keys(blocks)) {
     R.boxes(blocks[ch], { size: [1, LOOK.WALL_HEIGHT, 1], colour: SQUARES[ch].colour });
   }
-  for (const [r, c] of whereIs("G")) {
-    const [x, z] = toWorld(r, c);
+  for (const [r, c] of Grid.where("G")) {
+    const [x, z] = Grid.toWorld(r, c);
     R.box({ at: [x, 0.03, z], size: [0.9, 0.06, 0.9], colour: LOOK.GOAL });
   }
-  const [sx, sz] = toWorld(start[0], start[1]);
+  const [sx, sz] = Grid.toWorld(start[0], start[1]);
   ball = R.ball({ at: [sx, PLAY.BALL_SIZE, sz], size: PLAY.BALL_SIZE, colour: LOOK.BALL });
   R.follow(ball, { back: LOOK.CAMERA_BACK, up: LOOK.CAMERA_UP });
 }
@@ -154,12 +142,12 @@ function newRun() {
 function enterLevel(n) {
   State.at = n;
   useLevel(n);
-  State.coins = whereIs("o").map(([r, c]) => {
-    const [x, z] = toWorld(r, c);
+  State.coins = Grid.where("o").map(([r, c]) => {
+    const [x, z] = Grid.toWorld(r, c);
     return { x, z, got: false };
   });
   State.hidden = {};
-  const [x, z] = toWorld(start[0], start[1]);
+  const [x, z] = Grid.toWorld(start[0], start[1]);
   Object.assign(State, { x, z, y: PLAY.BALL_SIZE, vx: 0, vz: 0, vy: 0, falling: false, back: 0, on: null });
   showLevel();
 }
@@ -176,9 +164,9 @@ function showLevel() {
   });
   markers = {};
   for (const ch of Object.keys(SQUARES)) {
-    if (solid(ch)) continue;
-    for (const [r, c] of whereIs(ch)) {
-      const [mx, mz] = toWorld(r, c);
+    if (Grid.solid(ch)) continue;
+    for (const [r, c] of Grid.where(ch)) {
+      const [mx, mz] = Grid.toWorld(r, c);
       const key = r + "," + c;
       const mesh = R.box({ at: [mx, 0.08, mz], size: [0.6, 0.16, 0.6], colour: SQUARES[ch].colour });
       mesh.visible = !State.hidden[key];
@@ -242,7 +230,7 @@ function step(dt) {
     b.y += b.vy * dt;
     b.back -= dt;
     if (b.back <= 0) {
-      const [x, z] = toWorld(start[0], start[1]);
+      const [x, z] = Grid.toWorld(start[0], start[1]);
       Object.assign(b, { x, z, y: PLAY.BALL_SIZE, vx: 0, vz: 0, vy: 0, falling: false });
     }
     updateHud();
@@ -263,11 +251,14 @@ function step(dt) {
   }
   // In steps shorter than half the ball, so a fast ball or a small one can
   // never land its middle inside a wall in one go and come out the far side.
+  // After each, the grid library pushes the ball back out of any wall — or
+  // solid kind of square — it has rolled into, with BOUNCE of the speed it
+  // hit with.
   const steps = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vz) * dt) / (PLAY.BALL_SIZE / 2)));
   for (let i = 0; i < steps; i += 1) {
     b.x += (b.vx * dt) / steps;
     b.z += (b.vz * dt) / steps;
-    bounceOffWalls(b);
+    Grid.keepOut(b, PLAY.BALL_SIZE, PLAY.BOUNCE);
   }
 
   // Spun the way it rolls: a ball of radius r turns one radian for every r
@@ -275,8 +266,8 @@ function step(dt) {
   ball.rotation.x += (b.vz * dt) / PLAY.BALL_SIZE;
   ball.rotation.z -= (b.vx * dt) / PLAY.BALL_SIZE;
 
-  const [r, c] = toSquare(b.x, b.z);
-  const under = tileAt(r, c);
+  const [r, c] = Grid.toSquare(b.x, b.z);
+  const under = Grid.at(r, c);
   if (under === " ") fall();
 
   // Rolled onto a new square: if it is a kind with something to do, it does it.
@@ -313,34 +304,6 @@ function reachGoal() {
     updateHud();
   } else {
     finish();
-  }
-}
-
-// A wall is a square; the ball is a circle on the floor. For each wall around
-// it, the nearest point of the square: closer than the ball's size, and the
-// ball is pushed back out and loses the speed it hit with, all but BOUNCE.
-function bounceOffWalls(b) {
-  const [r0, c0] = toSquare(b.x, b.z);
-  for (let r = r0 - 1; r <= r0 + 1; r += 1) {
-    for (let c = c0 - 1; c <= c0 + 1; c += 1) {
-      if (!solid(tileAt(r, c))) continue;
-      const [wx, wz] = toWorld(r, c);
-      const nx = Math.max(wx - 0.5, Math.min(wx + 0.5, b.x));
-      const nz = Math.max(wz - 0.5, Math.min(wz + 0.5, b.z));
-      const dx = b.x - nx;
-      const dz = b.z - nz;
-      const d = Math.hypot(dx, dz);
-      if (d >= PLAY.BALL_SIZE || d === 0) continue;
-      const ux = dx / d;
-      const uz = dz / d;
-      b.x = nx + ux * PLAY.BALL_SIZE;
-      b.z = nz + uz * PLAY.BALL_SIZE;
-      const into = b.vx * ux + b.vz * uz;
-      if (into < 0) {
-        b.vx -= (1 + PLAY.BOUNCE) * into * ux;
-        b.vz -= (1 + PLAY.BOUNCE) * into * uz;
-      }
-    }
   }
 }
 

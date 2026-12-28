@@ -22,14 +22,15 @@ const CONTROLS = read('game-templates/rollball/config/controls.js');
 const LEVEL = read('game-templates/rollball/config/level.js');
 const INDEX = JSON.parse(read('game-templates/index.json'));
 const STATE = read('studio-lib/state/state.js');
+const GRID = read('studio-lib/grid/grid.js');
 
 const code = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-test('the template is registered, held by a stick, born holding render3d', () => {
+test('the template is registered, held by a stick, born holding render3d and the grid', () => {
   const t = INDEX.templates.rollball;
   assert.equal(t.heart, 'config/level.js');
   assert.equal(t.scheme, 'stick-buttons');
-  assert.deepEqual(t.libraries, ['render3d']);
+  assert.deepEqual(t.libraries, ['render3d', 'grid']);
   assert.match(t.what, /Paint each level/);
   // What the builder is told is what the level editor and the game hold to.
   const brief = t.brief.join(' ');
@@ -42,6 +43,20 @@ test('its own code is a module after the 3D library, which is after every classi
   assert.match(HTML, /<script type="module" src="studio\/render3d\.js"><\/script>\s*<script type="module" src="js\/roll\.js"><\/script>\s*<\/body>/);
   assert.doesNotMatch(GAME, /^\s*import\b/m, 'it reads the globals, it imports nothing');
   assert.match(GAME, /window\.Render3D/);
+});
+
+// Its squares are the grid library's to answer about (2026-12-28): the page
+// loads it after the level file and before the game, and the game counts no
+// rows of its own — which is what it did until then, as Tag did.
+test('it asks the grid library about its squares, and keeps no grid of its own', () => {
+  assert.match(HTML, /<script src="config\/level\.js"><\/script>[\s\S]*<script src="studio\/grid\.js"><\/script>[\s\S]*type="module"/);
+  const body = code(GAME);
+  for (const call of [/Grid\.use\(/, /Grid\.at\(/, /Grid\.where\("S"\)/, /Grid\.toWorld\(/, /Grid\.toSquare\(/, /Grid\.solid\(/]) {
+    assert.match(body, call);
+  }
+  assert.match(body, /Grid\.keepOut\(b, PLAY\.BALL_SIZE, PLAY\.BOUNCE\)/, 'the bounce is the library’s, by the game’s number');
+  assert.match(body, /Grid\.outside = " ";/, 'outside a level is a hole, said once');
+  assert.doesNotMatch(body, /tileAt|bounceOffWalls|\bROWS\b|\bCOLS\b/);
 });
 
 test('it makes the calls a game is shaped by, fit before the 3D starts', () => {
@@ -138,6 +153,8 @@ function roll({
   // The run is State, as on the page: the library is a script ahead of the game.
   vm.runInContext(STATE, ctx);
   vm.runInContext(`var LEVELS = ${JSON.stringify(levels)}; var SQUARES = ${JSON.stringify(squares)};`, ctx);
+  // …and so is the grid library, after the level file.
+  vm.runInContext(GRID, ctx);
   vm.runInContext(config(PLAY), ctx);
   Object.assign(ctx.PLAY, play);
   vm.runInContext(config(LOOK), ctx);
@@ -168,6 +185,29 @@ test('a fast ball, or a small one, never rolls through a wall', () => {
       assert.ok(x <= wallFace - r + 1e-6, `${JSON.stringify(play)} at ${fps} fps: stopped at ${x.toFixed(3)}`);
     }
   }
+});
+
+// ⚠️ What the move onto the grid library could have lost: the library keeps
+// things in with a wall round the level unless a game says otherwise, and a
+// level with an open side is one you can roll off.
+test('the edge of a level is a hole, not a wall', () => {
+  const off = roll({ levels: [['S..']], frames: 60 });
+  assert.ok(off.said.some(([name]) => name === 'fall'), 'rolled off the far end and fell');
+  const short = roll({ levels: [['#####', '#S.', '#####']], frames: 60 });
+  assert.ok(short.said.some(([name]) => name === 'fall'), 'and off the end of a short row');
+});
+
+// The wall gives back BOUNCE of the speed it was hit with, as the game's own
+// lines did before the library's.
+test('a wall bounces the ball back with BOUNCE of its speed', () => {
+  const level = ['#######', '#S...##', '#######'];
+  const still = { ROLL: 40, TOP: 6, FRICTION: 0 };
+  const dead = roll({ levels: [level], play: { ...still, BOUNCE: 0 }, frames: 120, fps: 60 });
+  assert.ok(Math.abs(dead.State.vx) < 1e-6 || dead.State.vx > 0, 'no bounce: it stays against the wall');
+  const lively = roll({ levels: [level], play: { ...still, BOUNCE: 1 }, frames: 28, fps: 60 });
+  let back = false;
+  for (let i = 0; i < 120 && !back; i += 1) { lively.more(1); back = lively.State.vx < -1; }
+  assert.ok(back, 'a full bounce sends it back the way it came');
 });
 
 test('a hole drops the ball and the goal ends the run', () => {

@@ -37,9 +37,13 @@ the Level tab beside the chats.
 It holds the 3D library, an extra: studio/three.module.js and three.core.js
 are three.js (MIT) and studio/render3d.js the studio's way in to it. The
 game never makes a renderer, a camera or a light — Render3D.start does, and
-the floor and the walls are one Render3D.boxes call each. The rolling is the
-game's own: it is a circle on a grid, and a few lines say it better than a
-physics engine would. Screens.fit comes first at boot, then Render3D.start:
+the floor and the walls are one Render3D.boxes call each. And the grid
+library, another: studio/grid.js answers what is in a square of
+config/level.js, where a kind of square is, and keeps the ball out of walls
+(`Grid.at`, `Grid.where`, `Grid.keepOut`) — js/roll.js counts no rows of its
+own, and says once that outside a level is a hole (`Grid.outside = " "`).
+The rolling is the game's own: a circle on that grid, and a few lines say it
+better than a physics engine would. Screens.fit comes first at boot, then Render3D.start:
 fit reads the canvas's 960 × 600 and the library sizes its picture to
 whatever fit made of it.
 

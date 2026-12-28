@@ -106,7 +106,7 @@
       "what": "A ball in 3D, mazes of walls and holes, coins and a goal. Paint each level square by square — no code needed.",
       "heart": "config/level.js",
       "scheme": "stick-buttons",
-      "libraries": ["render3d"],
+      "libraries": ["render3d", "grid"],
       "brief": [
         "This game rolls a ball: levels of floor, walls and holes seen from behind in 3D, with coins and a",
         "goal; a level's goal takes the ball on to the next level, and the last one's ends the run. The levels",
@@ -124,7 +124,8 @@
         "into a level only if they asked for that; otherwise say it is ready to paint in Level. The feel is",
         "config/play.js (push, top speed, friction, brake, bounce, falling, coins, points) and the camera and",
         "colours config/look.js. js/roll.js is the game — a module, because the 3D library is: each level",
-        "drawn with Render3D.boxes when the ball arrives in it, the rolling as a circle on the grid, the holes,",
+        "drawn with Render3D.boxes when the ball arrives in it, the rolling as a circle on the grid — what is",
+        "in a square, where a kind is and the ball kept out of walls all asked of Grid — the holes,",
         "the coins and the goal. ⚠️ It is drawn by the studio's render3d library over three.js; add to a level",
         "by adding squares, not meshes, and never make a renderer, camera or light of the game's own."
       ]

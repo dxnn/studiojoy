@@ -118,6 +118,7 @@ test('the grid library comes with a first level, and never over a level the game
   t.after(() => app.close());
   await signIn(app);
   const seed = fs.readFileSync(path.join(publicDir, 'templates', 'level.js'), 'utf8');
+  const { version } = JSON.parse(fs.readFileSync(path.join(publicDir, 'studio-lib', 'index.json'), 'utf8')).libraries.grid;
 
   const blank = async (name) => {
     const made = await app.client.json('POST', '/api/projects', { body: { name } });
@@ -130,7 +131,7 @@ test('the grid library comes with a first level, and never over a level the game
   const res = await app.client.json('POST', '/api/projects/maze/libraries', { body: { name: 'grid' } });
   assert.equal(res.status, 200);
   assert.deepEqual(res.body.added, ['grid']);
-  assert.equal(held(maze).grid, 1);
+  assert.equal(held(maze).grid, version);
   assert.ok(fs.existsSync(path.join(maze, 'studio/grid.js')));
   assert.equal(fs.readFileSync(path.join(maze, 'config/level.js'), 'utf8'), seed);
 
@@ -140,8 +141,20 @@ test('the grid library comes with a first level, and never over a level the game
   await writeFileAt(path.join(arena, 'config/level.js'), own);
   await commitPaths(arena, ['config/level.js'], 'a level of its own', STUDIO);
   await app.client.json('POST', '/api/projects/arena/libraries', { body: { name: 'grid' } });
-  assert.equal(held(arena).grid, 1);
+  assert.equal(held(arena).grid, version);
   assert.equal(fs.readFileSync(path.join(arena, 'config/level.js'), 'utf8'), own);
+
+  // A template that names it is born holding it, with the template's own
+  // levels — the seed is for a game that has none (Roll a ball, 2026-12-28).
+  const made = await app.client.json('POST', '/api/projects', { body: { name: 'Roller', template: 'rollball' } });
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const roller = path.join(app.gamesDir, 'roller');
+  assert.equal(held(roller).grid, version);
+  assert.ok(fs.existsSync(path.join(roller, 'studio/grid.js')));
+  assert.equal(
+    fs.readFileSync(path.join(roller, 'config/level.js'), 'utf8'),
+    fs.readFileSync(path.join(publicDir, 'game-templates', 'rollball', 'config', 'level.js'), 'utf8'),
+  );
 });
 
 // What makes a directory under studio-lib/ a library, for any library the
