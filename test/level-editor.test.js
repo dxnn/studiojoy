@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, find, isLevelPath, addLevel, duplicateLevel,
-  moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, MAX_SIDE, MIN_SIDE,
+  moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, legend, lentAll,
+  MAX_SIDE, MIN_SIDE,
 } from '../public/level-editor.js';
 
 const grid = (lines) => ({ rows: lines.map((l) => [...l]) });
@@ -62,8 +63,98 @@ test('anything past the shape declines', () => {
   grown(legend('b: { name: "Bomb", colour: "red", solid: false }'));
   grown(legend('b: { name: "", colour: "#ff5533", solid: false }'));
   grown(legend('b: { name: "Bomb", colour: "#ff5533", solid: "no" }'));
-  grown('const LEVELS = [["#So#"]];\nconst SQUARES = { o: { name: "Orb", colour: "#ff5533", solid: false } };\n');
-  grown('const LEVELS = [["#S1#"]];\nconst SQUARES = { "1": { name: "One", colour: "#ff5533", solid: false } };\n');
+  grown(legend('b: { name: "Bomb", colour: "#ff5533", solid: false, only: 0 }'));
+  grown(legend('b: { name: "Bomb", colour: "#ff5533", solid: false, only: 1.5 }'));
+  grown(legend('b: { name: "Bomb", colour: "#ff5533", solid: false, only: "2" }'));
+  grown(legend('bb: { name: "Bomb", colour: "#ff5533", solid: false }'));
+  grown(legend('b: { name: "Bomb", colour: "#ff5533", solid: false }, "b": { name: "Bell", colour: "#ff5533", solid: false }'));
+  // Naming one of the six is saying which of them the game has: this one
+  // has a coin and a floor, and no wall or start to make a level of.
+  const orb = levelModel('const LEVELS = [["#So#"]];\nconst SQUARES = { o: { name: "Orb", colour: "#ff5533", solid: false } };\n');
+  assert.equal(orb.ok, false);
+  assert.match(orb.reason, /"#"/, 'and the reason names the character');
+});
+
+// Tag's arena, as a game that holds the grid library keeps it: every kind
+// its own to name, some of them not letters, one of them a pair.
+const WALL = { name: 'Wall', colour: '#98c1d9', solid: true };
+const START = { name: 'Start', colour: '#5ad1ff', solid: false };
+const DOOR = { name: 'Door', colour: '#c77dff', solid: false, only: 2 };
+const OWN = { 1: DOOR, '#': WALL, '=': CRATE, S: START, '>': BOMB };
+
+test('a game that names its own squares has those, the floor, and nothing lent', () => {
+  const src = text([['#####', '#S>1#', '#=S1#', '#####']], OWN);
+  const m = levelModel(src);
+  assert.equal(m.ok, true, m.reason);
+  assert.equal(lentAll(m.squares), false);
+  assert.deepEqual(Object.keys(legend(m.squares)).sort(), ['#', '.', '1', '=', '>', 'S'].sort());
+  assert.equal(levelText(m), src, 'and it writes back byte for byte');
+  assert.match(src, /\n {2}"1": \{ name: "Door", colour: "#c77dff", solid: false, only: 2 \},\n {2}"#": \{/, 'a digit first, as a JS object keeps it; what is not a letter in quotes');
+  assert.match(src, /\n {2}S: \{ name: "Start"/);
+  assert.doesNotMatch(src, /ball|roll/i, 'none of Roll a ball’s words over it');
+
+  // No hole, goal or coin it never asked for — in a row, or to end one with.
+  for (const row of ['#S G#', '#SoG#', '#S']) {
+    const bad = levelModel(text([['#####', row, '#####']], OWN));
+    assert.equal(bad.ok, false, row);
+    assert.ok(bad.reason, row);
+  }
+  // A file lent all six takes a kind painted as a digit too.
+  assert.equal(levelModel(text([['#S1G#']], { 1: DOOR })).ok, true);
+});
+
+test('a file keeps its own words over its levels and its squares', () => {
+  const own = [
+    '// Our arena.', '//   1  a door, always two', 'const LEVELS = [', '  [', '    "#S1#",', '  ],', '];', '',
+    '// What is in it.', 'const SQUARES = {',
+    '  "1": { name: "Door", colour: "#c77dff", solid: false, only: 2 },',
+    '  "#": { name: "Wall", colour: "#98c1d9", solid: true },',
+    '  S: { name: "Start", colour: "#5ad1ff", solid: false },', '};', '',
+  ].join('\n');
+  const m = levelModel(own);
+  assert.equal(m.ok, true, m.reason);
+  assert.equal(levelText(m), own);
+  // Anything but comments up there, and the studio's note stands in.
+  const strict = levelModel(`"use strict";\n${own}`);
+  assert.equal(strict.ok, true, strict.reason);
+  assert.match(levelText(strict), /^\/\/ The levels, in the order they are played/);
+  assert.match(levelText(strict), /\/\/ What is in it\.\nconst SQUARES/, 'each note on its own');
+});
+
+test('a kind a level has only so many of is moved, checked, and never the ball’s business', () => {
+  const [m, squares] = one(['######', '#S1.1#', '#....#', '######'], OWN);
+  assert.equal(paint(m, 2, 2, '1', squares), true);
+  assert.deepEqual(find(m, '1'), [[1, 4], [2, 2]], 'a third of a pair moves the first');
+  assert.equal(m.rows[1][2], '.');
+  assert.equal(paint(m, 2, 3, 'S', squares), true);
+  assert.equal(find(m, 'S').length, 2, 'and a kind with no number is as many as you like');
+  assert.equal(paint(m, 2, 4, 'G', squares), false, 'a goal is not a kind this game has');
+  assert.deepEqual(levelChecks(m, squares), []);
+
+  m.rows[2][2] = '.';
+  assert.deepEqual(levelChecks(m, squares), ['Door: a level has 2 or none, and this one has 1.']);
+  m.rows[1][4] = '.';
+  assert.deepEqual(levelChecks(m, squares), [], 'none is fine');
+  m.rows[1][1] = '.';
+  m.rows[2][3] = '#';
+  assert.deepEqual(levelChecks(m, squares), ['There is nowhere to start — put a Start down.']);
+  // Walled off from everything, and nobody says a ball cannot roll there.
+  const [sealed, legendOf] = one(['#####', '#S#.#', '#####'], { ...OWN, G: { name: 'Flag', colour: '#6bcb77', solid: false } });
+  assert.deepEqual(levelChecks(sealed, legendOf), ['There is no Flag to get to.']);
+});
+
+test('a new level is made of what the game has, and its six are never deleted', () => {
+  const m = model([['#####', '#S>.#', '#####']], OWN);
+  assert.equal(addLevel(m, 0), 1);
+  const fresh = m.levels[1].rows.map((row) => row.join(''));
+  assert.equal(fresh[1], '#......#', 'floor where a goal would be');
+  assert.equal(fresh[4], '#S.....#');
+  assert.equal(levelModel(levelText(m)).ok, true);
+  assert.equal(usesOf(m, '='), 0);
+  assert.equal(deleteSquare(m, '='), true, 'a kind of its own goes');
+  for (const row of m.levels) row.rows = row.rows.map((r) => r.map((ch) => (ch === '#' ? '.' : ch)));
+  assert.equal(deleteSquare(m, '#'), false, 'a wall nobody painted stays: it is one of the six');
+  assert.equal(addSquare(m), 'a');
 });
 
 test('reachable rolls four ways, never through a wall, a solid square or over a hole', () => {

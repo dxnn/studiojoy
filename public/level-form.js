@@ -1,8 +1,11 @@
-// The level editor: config/level.js as the centre pane of a roll-a-ball game.
+// The level editor: config/level.js as the centre pane of a roll-a-ball game,
+// or of any game that holds the grid library (game-types.js).
 // The canvas is one level from above, one square a cell, drawn by the studio
 // from the unsaved model: pick what a square is — wall, floor, hole, coin,
 // start, goal, or a kind of square the game made up — then click or drag
-// across the grid to paint it. Beside it the levels in the order they are
+// across the grid to paint it. A game that names its own squares
+// (level-editor.js, `lentAll`) is painted with those and nothing else, and
+// nothing here says "ball" to it. Beside it the levels in the order they are
 // played, the kinds to paint with, the grid's size and the checks; the rail
 // says what the chosen kind does, and is where a made-up kind is named and
 // coloured. The model and the checks are level-editor.js; the drag plumbing
@@ -18,7 +21,7 @@
 import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, rollable, addLevel, duplicateLevel,
-  moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, CHARS,
+  moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, CHARS, legend, lentAll,
   MAX_SIDE, MIN_SIDE, MAX_NAME, LEVEL_FILE,
 } from './level-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
@@ -34,9 +37,8 @@ export { LEVEL_FILE };
 const PLAY_FILE = 'config/play.js';
 // How big a square is drawn, in the plan's own pixels.
 const CELL = 40;
-// The interface's words for each of the six, and what each does. A made-up
-// kind's are its name and whether it is solid.
-const LABELS = { '#': 'Wall', '.': 'Floor', ' ': 'Hole', o: 'Coin', S: 'Start', G: 'Goal' };
+// What each of the six does, in a game that is lent them: Roll a ball's
+// words. A kind a game names is its name and whether it is solid.
 const WHAT = {
   '#': 'The ball cannot roll through it.',
   '.': 'Where the ball rolls.',
@@ -48,10 +50,19 @@ const WHAT = {
 // The order the six are offered in: the maze first, then what is in it.
 const PALETTE = ['#', '.', ' ', 'o', 'S', 'G'];
 
-const labelOf = (ch, squares) => LABELS[ch] ?? squares[ch]?.name ?? ch;
-const whatOf = (ch, squares) => WHAT[ch] ?? (squares[ch]?.solid
-  ? 'Made up for this game. The ball bumps into it, like a wall.'
-  : 'Made up for this game. The ball rolls over it.');
+// Who is on the grid, in this column's words: the ball where the squares are
+// Roll a ball's, and in a game that names its own, whoever plays it.
+const who = (squares) => (lentAll(squares) ? 'The ball' : 'A player');
+const bumps = (squares) => `${who(squares)} bumps into it, like a wall`;
+
+const labelOf = (ch, squares) => legend(squares)[ch]?.name ?? ch;
+function whatOf(ch, squares) {
+  const sq = squares[ch];
+  const lent = lentAll(squares);
+  if (!sq) return lent ? WHAT[ch] : 'Plain floor.';
+  const does = sq.solid ? bumps(squares) : `${who(squares)} ${lent ? 'rolls' : 'goes'} over it`;
+  return `${lent ? 'Made up for this game. ' : ''}${does}.${sq.only ? ` A level has ${sq.only}, or none.` : ''}`;
+}
 
 /* State --------------------------------------------------------------------- */
 
@@ -67,10 +78,11 @@ const plan = planEditor({
   write: levelText,
   keep: ['tool', 'at'],
   fresh: (read, { tool = '#', at }) => {
-    const model = { levels: read.levels, squares: read.squares };
+    const model = { levels: read.levels, squares: read.squares, notes: read.notes };
+    const kinds = legend(model.squares);
     return {
       model,
-      tool: CHARS.includes(tool) || tool in model.squares ? tool : '#',
+      tool: tool in kinds ? tool : '#' in kinds ? '#' : '.',
       at: clampAt(at, model),
     };
   },
@@ -106,16 +118,23 @@ function paintPlan(ctx, px, st) {
   const level = st.model.levels[st.at];
   const { rows } = level;
   const c = planColours();
-  const can = reachable(level, squares);
+  const kinds = legend(squares);
+  // Where the ball can roll is Roll a ball's question: a game with squares of
+  // its own has other ways across.
+  const can = lentAll(squares) ? reachable(level, squares) : new Set();
+  const floor = squares['.']?.colour ?? '#3d5a80';
   ctx.fillStyle = c.deep;
   ctx.fillRect(0, 0, rows[0].length * CELL, rows.length * CELL);
   rows.forEach((row, r) => row.forEach((ch, k) => {
     const x = k * CELL;
     const y = r * CELL;
-    const made = squares[ch];
+    // A kind the game names: one of the six keeps its shape here and takes
+    // the game's colour; any other is a square or a marker in its own.
+    const named = squares[ch];
+    const made = CHARS.includes(ch) ? null : named;
     if (ch !== ' ') {
       // A solid made-up kind is a wall in its own colour.
-      ctx.fillStyle = ch === '#' ? '#98c1d9' : made?.solid ? made.colour : '#3d5a80';
+      ctx.fillStyle = ch === '#' ? named?.colour ?? '#98c1d9' : made?.solid ? made.colour : floor;
       ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,0.08)';
@@ -124,19 +143,19 @@ function paintPlan(ctx, px, st) {
     }
     // A square the ball can never reach is dimmed, so a sealed-off corner
     // shows as one.
-    if (rollable(ch, squares) && can.size && !can.has(`${r},${k}`)) {
+    if (rollable(ch, kinds) && can.size && !can.has(`${r},${k}`)) {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
     }
     const mid = [x + CELL / 2, y + CELL / 2];
     if (ch === 'o') {
       // Pale, not gold: in the studio gold is a number and nothing else.
-      ctx.fillStyle = '#e2ecff';
+      ctx.fillStyle = named?.colour ?? '#e2ecff';
       ctx.beginPath();
       ctx.arc(mid[0], mid[1], CELL * 0.18, 0, Math.PI * 2);
       ctx.fill();
     } else if (ch === 'S' || ch === 'G') {
-      ctx.fillStyle = ch === 'S' ? c.primary : c.accent;
+      ctx.fillStyle = named?.colour ?? (ch === 'S' ? c.primary : c.accent);
       ctx.beginPath();
       ctx.arc(mid[0], mid[1], CELL * 0.32, 0, Math.PI * 2);
       ctx.fill();
@@ -163,6 +182,8 @@ export function renderLevelEditor() {
   const { squares } = model;
   const level = model.levels[st.at];
   const ro = frozen();
+  const lent = lentAll(squares);
+  const kinds = legend(squares);
   const checks = levelChecks(level, squares);
   const shape = levelShape(level);
   const go = (at) => { if (at !== null) st.at = at; render(); };
@@ -207,7 +228,7 @@ export function renderLevelEditor() {
     ops: {
       add: addLevel, duplicate: duplicateLevel, move: moveLevel, remove: deleteLevel,
     },
-    addTitle: 'A new level after this one, walled, with a start and a goal',
+    addTitle: lent ? 'A new level after this one, walled, with a start and a goal' : 'A new level after this one',
   });
 
   // A kind of square the game made up, as a row: picking it paints with it,
@@ -224,7 +245,8 @@ export function renderLevelEditor() {
   h('span', { class: 'label', text: sq.name }),
   h('span', { class: 'hint muted mono', text: ch }),
   ro ? null : more(`square:${ch}`, [
-    usesOf(model, ch) === 0 && {
+    // Never one of the six (level-editor.js, deleteSquare).
+    usesOf(model, ch) === 0 && !CHARS.includes(ch) && {
       text: 'Delete', danger: true,
       onPick: () => {
         deleteSquare(model, ch);
@@ -236,8 +258,8 @@ export function renderLevelEditor() {
 
   const tool = (ch) => h('button', {
     class: `quiet tiny${st.tool === ch ? ' on' : ''}`,
-    text: LABELS[ch],
-    title: WHAT[ch],
+    text: kinds[ch].name,
+    title: whatOf(ch, squares),
     'aria-pressed': st.tool === ch ? 'true' : 'false',
     onclick: () => { st.tool = ch; render(); },
   });
@@ -251,8 +273,10 @@ export function renderLevelEditor() {
     h('div', { class: 'section-label', text: 'Levels' }),
     ...levels,
     h('div', { class: 'section-label', text: 'Paint with' }),
-    ro ? null : h('div', { class: 'row wrap level-tools' }, ...PALETTE.map(tool)),
-    made.length ? h('div', { class: 'section-label', text: 'Made up for this game' }) : null,
+    // What the game is lent, as buttons; what it names, as rows under them.
+    ro ? null : h('div', { class: 'row wrap level-tools' },
+      ...PALETTE.filter((ch) => ch in kinds && !(ch in squares)).map(tool)),
+    made.length && lent ? h('div', { class: 'section-label', text: 'Made up for this game' }) : null,
     ...made.map(([ch, sq]) => [squareRow([ch, sq]), st.tool === ch ? squareFields(st) : null]),
     ro ? null : h('button', {
       class: 'quiet tiny', text: '+ A new kind of square',
@@ -270,7 +294,7 @@ export function renderLevelEditor() {
     }),
     h('p', { class: 'hint muted', text: ro ? '' : `${labelOf(st.tool, squares)}: ${whatOf(st.tool, squares)} Click a square, or drag across several.` }),
     h('div', { class: 'section-label', text: 'The grid' }),
-    h('p', { class: 'hint muted', text: `${shape.cols} across · ${shape.rows} down · ${shape.coins} coins` }),
+    h('p', { class: 'hint muted', text: `${shape.cols} across · ${shape.rows} down${'o' in kinds ? ` · ${shape.coins} coins` : ''}` }),
     h('div', { class: 'row wrap' },
       grow('+ Row', 'A row of floor at the near end', addRow, shape.rows < MAX_SIDE),
       grow('− Row', 'Take the near row away', removeRow, shape.rows > MIN_SIDE),
@@ -278,18 +302,21 @@ export function renderLevelEditor() {
       grow('− Column', 'Take the right-hand column away', removeColumn, shape.cols > MIN_SIDE)),
     checks.length ? h('div', { class: 'section-label', text: 'To look at' }) : null,
     ...checks.map((line) => h('p', { class: 'hint warn problem', text: `⚠ ${line}` })),
-    h('p', { class: 'hint muted' },
-      'How it rolls — speed, bounce, falling, points — is ',
+    S.files.some((f) => f.path === PLAY_FILE) ? h('p', { class: 'hint muted' },
+      lent ? 'How it rolls — speed, bounce, falling, points — is ' : 'How it plays is ',
       h('button', { class: 'link tiny', text: PLAY_FILE, onclick: () => chooseFile(PLAY_FILE) }),
-      '.'));
+      '.') : null);
 
   return plan.frame({
     canvas,
     side,
-    tryTitle: 'Save, then roll through this level and the ones after it in the preview',
+    tryTitle: lent
+      ? 'Save, then roll through this level and the ones after it in the preview'
+      : 'Save, then play it in the preview',
     // The template's State: this level, arrived at fresh — no coins in State
-    // is what makes Roll a ball build them again.
-    tryState: () => ({ playing: true, at: st.at, coins: null }),
+    // is what makes Roll a ball build them again. ⚠️ A game with squares of
+    // its own keeps its State its own way, so it is tried from its start.
+    tryState: lent ? () => ({ playing: true, at: st.at, coins: null }) : null,
   });
 }
 
@@ -331,11 +358,15 @@ function squareFields(st) {
     return inspector('Kind of square', sq.name,
       fieldRow('Name', name),
       fieldRow('Colour', colour),
-      fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: 'The ball bumps into it, like a wall' }))),
-      h('p', { class: 'hint muted', text: uses
-        ? `On ${uses} ${uses === 1 ? 'square' : 'squares'}. Paint over ${uses === 1 ? 'it' : 'them'} before it can be deleted.`
-        : 'Not on any square yet.' }),
-      h('p', { class: 'hint muted', text: `Painted as ${ch} in the file. The game draws it in its colour; what it does when the ball rolls on is up to the game — ask the helper to make it do something.` }));
+      fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: bumps(squares) }))),
+      h('p', { class: 'hint muted', text: CHARS.includes(ch)
+        ? `On ${uses} ${uses === 1 ? 'square' : 'squares'}.`
+        : uses
+          ? `On ${uses} ${uses === 1 ? 'square' : 'squares'}. Paint over ${uses === 1 ? 'it' : 'them'} before it can be deleted.`
+          : 'Not on any square yet.' }),
+      h('p', { class: 'hint muted', text: lentAll(squares)
+        ? `Painted as ${ch} in the file. The game draws it in its colour; what it does when the ball rolls on is up to the game — ask the helper to make it do something.`
+        : `Painted as ${ch === ' ' ? 'a space' : ch} in the file. What it does is up to the game — ask the helper to make it do something.` }));
   }
   return null;
 }

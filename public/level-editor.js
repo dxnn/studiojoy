@@ -9,11 +9,19 @@
 // the top row the far end — the move-and-collect heart ideas/templates.md
 // sketched, and the one grid a 3D game and a 2D one can both be built from.
 // Six characters are the studio's own; any other is a **kind of square** the
-// game declared in SQUARES — a name, a colour, and whether the ball bumps
-// into it — which the editor paints with like the six, and which the game
-// draws and gives something to do. What only a whole level can say is
-// levelChecks: no start, no goal, a goal the ball cannot roll to, a coin
-// nobody can reach, a level too big for a phone.
+// game declared in SQUARES — a name, a colour, whether things bump into it,
+// and how many a level has when that is fixed — which the editor paints with
+// like the six, and which the game draws and gives something to do. What only
+// a whole level can say is levelChecks: no start, no goal, a goal the ball
+// cannot roll to, a coin nobody can reach, a level too big for a phone.
+//
+// ⚠️ Two kinds of file, told apart by SQUARES alone (`lentAll`). One that
+// names none of the six is **lent** all of them, with Roll a ball's meanings
+// and its checks: that template, and every game made from it. One that names
+// any of the six has said which it has — a game holding the grid library
+// (spec/ §4), whose squares are its own — and is lent only the floor, which
+// every grid has: no hole, goal or coin it never asked for, and no check
+// about a ball.
 
 import { parseConfigFile } from './config-file.js';
 
@@ -21,7 +29,7 @@ export const LEVEL_FILE = 'config/level.js';
 export const isLevelPath = (p) => p === LEVEL_FILE;
 
 // What a square can be, by the character the file writes for it — the six
-// every game has. The rest are the game's own, in SQUARES.
+// the studio knows. The rest are the game's own, in SQUARES.
 export const TILES = {
   '#': 'wall',
   '.': 'floor',
@@ -31,36 +39,64 @@ export const TILES = {
   o: 'coin',
 };
 export const CHARS = Object.keys(TILES);
-// Only one of each: the ball starts in one place and has one place to get to.
-const ONLY_ONE = new Set(['S', 'G']);
-// What the ball can roll across, of the six.
-const ROLLABLE = new Set(['.', 'S', 'G', 'o']);
+// The six as a file is lent them: one start and one goal, since the ball
+// starts in one place and has one place to get to.
+const LENT = {
+  '#': { name: 'Wall', solid: true },
+  '.': { name: 'Floor', solid: false },
+  ' ': { name: 'Hole', solid: false },
+  o: { name: 'Coin', solid: false },
+  S: { name: 'Start', solid: false, only: 1 },
+  G: { name: 'Goal', solid: false, only: 1 },
+};
+export const lentAll = (squares) => !CHARS.some((ch) => ch in squares);
+// Every kind of square a game has, by its character: what it is lent, then
+// what it names — which is also what it says of one of the six.
+export const legend = (squares) => ({
+  ...(lentAll(squares) ? LENT : { '.': LENT['.'] }), ...squares,
+});
 export const MIN_SIDE = 3;
 // Past this a phone crawls and a kid gets lost. A sentence, and the most the
-// editor grows a level to.
-export const MAX_SIDE = 24;
-// A made-up kind is one letter the six do not already use — a letter so it
-// can be the key in SQUARES as written, and reads as itself in a row.
+// editor grows a level to. 24 until 2026-12-28: Tag's arena is 25 across.
+export const MAX_SIDE = 32;
+// A kind the editor makes up is one letter the six do not already use — a
+// letter so it can be the key in SQUARES as written, and reads as itself in
+// a row. A file may name any one character.
 const SQUARE_CHARS = [...'abcdefghijklmnpqrstuvwxyzABCDEFHIJKLMNOPQRTUVWXYZ'];
 export const isSquareChar = (ch) => SQUARE_CHARS.includes(ch);
+const isKindChar = (ch) => [...ch].length === 1 && ch >= ' ';
 export const MAX_NAME = 30;
+// The most of one kind a level can be held to.
+export const MAX_ONLY = 99;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
-const SQUARE_KEYS = 'colour,name,solid';
+const SQUARE_KEYS = ['colour,name,solid', 'colour,name,only,solid'];
 
 /* Reading ------------------------------------------------------------------ */
 
-// One made-up kind as the file wrote it, or null when it is not one.
+// One kind as the file wrote it, or null when it is not one.
 function squareOf(node) {
   if (node.kind !== 'object') return null;
-  if (node.props.map((p) => p.key).sort().join(',') !== SQUARE_KEYS) return null;
-  const get = (key) => node.props.find((p) => p.key === key).node;
+  if (!SQUARE_KEYS.includes(node.props.map((p) => p.key).sort().join(','))) return null;
+  const get = (key) => node.props.find((p) => p.key === key)?.node;
   const name = get('name');
   const colour = get('colour');
   const solid = get('solid');
+  const only = get('only');
   if (name.kind !== 'string' || !name.value.trim() || name.value.length > MAX_NAME) return null;
   if (colour.kind !== 'string' || !COLOUR.test(colour.value)) return null;
   if (solid.kind !== 'boolean') return null;
-  return { name: name.value, colour: colour.value, solid: solid.value };
+  if (!only) return { name: name.value, colour: colour.value, solid: solid.value };
+  if (only.kind !== 'number' || !Number.isInteger(only.value)) return null;
+  if (only.value < 1 || only.value > MAX_ONLY) return null;
+  return { name: name.value, colour: colour.value, solid: solid.value, only: only.value };
+}
+
+// The `//` lines a file has over a declaration, as they are: a game's own
+// words about its levels outlive a save. Anything else up there and the
+// studio's note is written instead.
+function noteOver(text, from, to) {
+  const lines = text.slice(from, to).split('\n').map((l) => l.trimEnd()).filter(Boolean);
+  return lines.length && lines.every((l) => l.startsWith('//')) ? lines : null;
 }
 
 export function levelModel(text) {
@@ -73,16 +109,16 @@ export function levelModel(text) {
   if (names !== 'LEVELS' && names !== 'LEVELS,SQUARES') return grown;
 
   const squares = {};
-  const legend = parsed.decls[1]?.node;
-  if (legend) {
-    if (legend.kind !== 'object') return grown;
-    for (const { key, node } of legend.props) {
-      const square = isSquareChar(key) ? squareOf(node) : null;
+  const named = parsed.decls[1]?.node;
+  if (named) {
+    if (named.kind !== 'object') return grown;
+    for (const { key, node } of named.props) {
+      const square = isKindChar(key) && !(key in squares) ? squareOf(node) : null;
       if (!square) return grown;
       squares[key] = square;
     }
   }
-  const known = (ch) => CHARS.includes(ch) || ch in squares;
+  const kinds = legend(squares);
 
   const list = parsed.decls[0].node;
   if (list.kind !== 'array' || list.items.length === 0) return grown;
@@ -91,14 +127,31 @@ export function levelModel(text) {
     if (node.kind !== 'array' || node.items.length === 0) return grown;
     if (node.items.some((item) => item.kind !== 'string')) return grown;
     const lines = node.items.map((item) => item.value);
-    if (lines.some((line) => [...line].some((ch) => !known(ch)))) return grown;
+    const strange = lines.flatMap((line) => [...line]).find((ch) => !(ch in kinds));
+    if (strange !== undefined) {
+      return { ok: false, reason: `a level has a "${strange}" in it, which SQUARES does not name` };
+    }
     const width = Math.max(...lines.map((line) => line.length));
     if (width === 0) return grown;
     // A short row is a row with holes at its end: spaces are holes anyway, and
-    // a text editor is apt to trim them.
+    // a text editor is apt to trim them. A game with no holes has nothing to
+    // end one with.
+    if (!(' ' in kinds) && lines.some((line) => line.length !== width)) {
+      return { ok: false, reason: 'a level has a row shorter than the others' };
+    }
     levels.push({ rows: lines.map((line) => [...line.padEnd(width, ' ')]) });
   }
-  return { ok: true, levels, squares };
+  const over = (decl, from) => (decl ? noteOver(text, from, decl.start) : null);
+  const afterLevels = text.indexOf('\n', list.end);
+  return {
+    ok: true,
+    levels,
+    squares,
+    notes: {
+      levels: over(parsed.decls[0], 0),
+      squares: afterLevels < 0 ? null : over(parsed.decls[1], afterLevels),
+    },
+  };
 }
 
 /* Writing ------------------------------------------------------------------ */
@@ -120,10 +173,33 @@ const SQUARES_NOTE = [
   '// its colour, and ON_SQUARE there is what one does when the ball rolls on.',
 ];
 
-export function levelText({ levels, squares }) {
+// The same two, over a file whose squares are the game's own to say.
+const OWN_LEVEL_NOTE = [
+  '// The levels, in the order they are played, each from above: one character',
+  '// a square, the top row the far end. What each character is, is in SQUARES,',
+  '// below. Paint them in the studio\'s level editor rather than typing: pick',
+  '// what a square is, then click or drag.',
+];
+
+const OWN_SQUARES_NOTE = [
+  '// Every kind of square this game has: the character it is painted as, what',
+  '// it is called, its colour, and whether things bump into it like a wall',
+  '// (solid). `only` is how many of it a level has, when that is fixed — one',
+  '// start, a pair of doors. What a kind does is the game\'s own code.',
+];
+
+// A letter is its own key; anything else is written as a string.
+const keyOf = (ch) => (/^[A-Za-z]$/.test(ch) ? ch : JSON.stringify(ch));
+const entryOf = (s) => `{ name: ${JSON.stringify(s.name)}, colour: ${JSON.stringify(s.colour)}, solid: ${s.solid}${
+  s.only ? `, only: ${s.only}` : ''} }`;
+
+// ⚠️ The kinds come out in the order a JS object keeps them: a kind painted
+// as a digit before every other, whatever the file had.
+export function levelText({ levels, squares, notes }) {
   const kinds = Object.entries(squares);
+  const lent = lentAll(squares);
   return [
-    ...LEVEL_NOTE,
+    ...(notes?.levels ?? (lent ? LEVEL_NOTE : OWN_LEVEL_NOTE)),
     'const LEVELS = [',
     ...levels.flatMap(({ rows }) => [
       '  [',
@@ -132,9 +208,9 @@ export function levelText({ levels, squares }) {
     ]),
     '];',
     '',
-    ...SQUARES_NOTE,
+    ...(notes?.squares ?? (lent ? SQUARES_NOTE : OWN_SQUARES_NOTE)),
     kinds.length ? 'const SQUARES = {' : 'const SQUARES = {};',
-    ...kinds.map(([ch, s]) => `  ${ch}: { name: ${JSON.stringify(s.name)}, colour: ${JSON.stringify(s.colour)}, solid: ${s.solid} },`),
+    ...kinds.map(([ch, s]) => `  ${keyOf(ch)}: ${entryOf(s)},`),
     ...(kinds.length ? ['};'] : []),
     '',
   ].join('\n');
@@ -151,9 +227,9 @@ export function find(level, ch) {
   return out;
 }
 
-// Whether the ball can roll across a square: the six's own rule, and a
-// made-up kind unless it is solid.
-export const rollable = (ch, squares) => ROLLABLE.has(ch) || (ch in squares && !squares[ch].solid);
+// Whether the ball can roll across a square, by the game's legend: any kind
+// that is not solid, and never a hole.
+export const rollable = (ch, kinds) => ch !== ' ' && ch in kinds && !kinds[ch].solid;
 
 // Every square the ball can roll to from the start, four ways, never through
 // a wall or over a hole. A set of "r,c".
@@ -161,6 +237,7 @@ export function reachable(level, squares) {
   const [start] = find(level, 'S');
   const seen = new Set();
   if (!start) return seen;
+  const kinds = legend(squares);
   const { rows, cols } = size(level);
   const queue = [start];
   seen.add(start.join(','));
@@ -171,7 +248,7 @@ export function reachable(level, squares) {
       const nc = c + dc;
       const key = `${nr},${nc}`;
       if (nr < 0 || nc < 0 || nr >= rows || nc >= cols || seen.has(key)) continue;
-      if (!rollable(level.rows[nr][nc], squares)) continue;
+      if (!rollable(level.rows[nr][nc], kinds)) continue;
       seen.add(key);
       queue.push([nr, nc]);
     }
@@ -184,14 +261,17 @@ export const usesOf = (model, ch) => model.levels.reduce((n, level) => n + find(
 
 /* Changing a level ------------------------------------------------------------ */
 
-// A square becomes `ch`. A second start or goal moves the first: the old
-// square becomes floor. Answers whether anything changed.
+// A square becomes `ch`. One more of a kind a level has only so many of
+// moves the first of them: the old square becomes floor — a second start, a
+// third of a pair. Answers whether anything changed.
 export function paint(level, r, c, ch, squares) {
-  if (!(CHARS.includes(ch) || ch in squares)) return false;
+  const kind = legend(squares)[ch];
+  if (!kind) return false;
   if (!level.rows[r] || level.rows[r][c] === undefined) return false;
   if (level.rows[r][c] === ch) return false;
-  if (ONLY_ONE.has(ch)) {
-    for (const [or, oc] of find(level, ch)) level.rows[or][oc] = '.';
+  if (kind.only) {
+    const there = find(level, ch);
+    for (const [or, oc] of there.slice(0, there.length - kind.only + 1)) level.rows[or][oc] = '.';
   }
   level.rows[r][c] = ch;
   return true;
@@ -224,13 +304,16 @@ export function removeColumn(level) {
 /* Changing the list of levels ------------------------------------------------- */
 
 // A new level is a small walled room with a start and a goal already in it,
-// so it is one the ball can finish the moment it is made.
+// so it is one the ball can finish the moment it is made. In a game without
+// one of those, that square is floor.
 const FRESH = ['########', '#.....G#', '#......#', '#......#', '#S.....#', '########'];
 
 // Each answers where the level it made or moved now is, or null when it
 // could not: the list is never empty.
 export function addLevel(model, after) {
-  model.levels.splice(after + 1, 0, { rows: FRESH.map((line) => [...line]) });
+  const kinds = legend(model.squares);
+  const rows = FRESH.map((line) => [...line].map((ch) => (ch in kinds ? ch : '.')));
+  model.levels.splice(after + 1, 0, { rows });
   return after + 1;
 }
 export function duplicateLevel(model, at) {
@@ -267,9 +350,11 @@ export function addSquare(model) {
 }
 
 // Only a kind no level uses: taking one out from under its squares would
-// leave characters the file could not be read back with.
+// leave characters the file could not be read back with. ⚠️ And never one of
+// the six: a file that names the last of them no longer would be lent all
+// six, and read as a Roll a ball.
 export function deleteSquare(model, ch) {
-  if (!(ch in model.squares) || usesOf(model, ch) > 0) return false;
+  if (!(ch in model.squares) || CHARS.includes(ch) || usesOf(model, ch) > 0) return false;
   delete model.squares[ch];
   return true;
 }
@@ -278,21 +363,33 @@ export function deleteSquare(model, ch) {
 
 export function levelChecks(level, squares) {
   const out = [];
+  const kinds = legend(squares);
   const starts = find(level, 'S');
   const goals = find(level, 'G');
-  if (starts.length === 0) out.push('There is nowhere for the ball to start — put an S down.');
-  if (starts.length > 1) out.push('There is more than one start; the ball can only start in one place.');
-  if (goals.length === 0) out.push('There is no goal to roll to — put a G down.');
-  if (goals.length > 1) out.push('There is more than one goal.');
-  if (starts.length && goals.length) {
-    const can = reachable(level, squares);
-    if (!goals.some(([r, c]) => can.has(`${r},${c}`))) {
-      out.push('The ball cannot roll from the start to the goal: a wall or a hole is in the way.');
+  if (lentAll(squares)) {
+    if (starts.length === 0) out.push('There is nowhere for the ball to start — put an S down.');
+    if (starts.length > 1) out.push('There is more than one start; the ball can only start in one place.');
+    if (goals.length === 0) out.push('There is no goal to roll to — put a G down.');
+    if (goals.length > 1) out.push('There is more than one goal.');
+    if (starts.length && goals.length) {
+      const can = reachable(level, squares);
+      if (!goals.some(([r, c]) => can.has(`${r},${c}`))) {
+        out.push('The ball cannot roll from the start to the goal: a wall or a hole is in the way.');
+      }
+      const stuck = find(level, 'o').filter(([r, c]) => !can.has(`${r},${c}`));
+      if (stuck.length) {
+        out.push(`${stuck.length === 1 ? 'A coin is' : `${stuck.length} coins are`} where the ball cannot roll.`);
+      }
     }
-    const stuck = find(level, 'o').filter(([r, c]) => !can.has(`${r},${c}`));
-    if (stuck.length) {
-      out.push(`${stuck.length === 1 ? 'A coin is' : `${stuck.length} coins are`} where the ball cannot roll.`);
-    }
+  } else {
+    // A game's own squares: the studio knows a start and a goal by their
+    // characters, and nothing about how anybody gets from one to the other.
+    if ('S' in kinds && starts.length === 0) out.push(`There is nowhere to start — put a ${kinds.S.name} down.`);
+    if ('G' in kinds && goals.length === 0) out.push(`There is no ${kinds.G.name} to get to.`);
+  }
+  for (const [ch, kind] of Object.entries(squares)) {
+    const n = kind.only ? find(level, ch).length : 0;
+    if (n && n !== kind.only) out.push(`${kind.name}: a level has ${kind.only} or none, and this one has ${n}.`);
   }
   const { rows, cols } = size(level);
   if (rows > MAX_SIDE || cols > MAX_SIDE) {
