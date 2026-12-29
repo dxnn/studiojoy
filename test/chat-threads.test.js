@@ -412,3 +412,51 @@ test('a game keeps both of its chats through the upgrade', (t) => {
   );
   up.close();
 });
+
+// ⚠️ And a gallery is not a game either: its one room is its people's, and no
+// helper is ever in it (spec/ §12). Until 2026-12-29 every restart read a
+// gallery as a project still owed its `Building`, and gave it one that took
+// helpers — a room no button reached, and a door all the same.
+test('⚠️ a gallery keeps its one room through a restart, and takes no helper in one it was given', (t) => {
+  const dir = scratchDir('gallery-one-room-db');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'db');
+
+  const first = openDb(file);
+  first.exec(`
+    INSERT INTO users (id, email, password_hash, display_name, created_at)
+      VALUES (1, 'a@b.c', 'x', 'Dann', '2026-01-01T00:00:00.000Z');
+    INSERT INTO projects (id, slug, name, kind, created_by, created_at)
+      VALUES (1, 'pics', 'Pics', 'gallery', 1, '2026-01-01T00:00:00.000Z'),
+             (2, 'old', 'Old', 'gallery', 1, '2026-01-01T00:00:00.000Z');
+    INSERT INTO chats (id, project_id, name, bots, created_at)
+      VALUES (1, 1, 'Humans only', 0, '2026-01-01T00:00:00.000Z'),
+             (2, 2, 'Humans only', 0, '2026-01-01T00:00:00.000Z'),
+             (3, 2, 'Building', 1, '2026-01-01T00:00:00.000Z');
+    INSERT INTO agents (id, name, description, created_by, created_at)
+      VALUES (7, 'Pip', 'be nice', 1, '2026-01-01T00:00:00.000Z');
+    INSERT INTO chat_agents (chat_id, agent_id, attached_by, attached_at)
+      VALUES (3, 7, 1, '2026-01-01T00:00:00.000Z');
+    INSERT INTO messages (project_id, chat_id, user_id, body, created_at)
+      VALUES (2, 3, 1, 'said in the room nobody could see', '2026-01-02T00:00:00.000Z');
+  `);
+  first.close();
+
+  for (const boot of ['first', 'second']) {
+    const up = openDb(file);
+    assert.deepEqual(
+      up.prepare('SELECT name, bots FROM chats WHERE project_id = 1').all().map((c) => [c.name, c.bots]),
+      [['Humans only', 0]],
+      `${boot} boot: no room is made`,
+    );
+    // The one from before is shut and its helper let go. ⚠️ Nothing said in
+    // it is touched, and the room itself stays: taking it away is a choice.
+    assert.deepEqual(
+      up.prepare('SELECT id, bots FROM chats WHERE project_id = 2 ORDER BY id').all().map((c) => [c.id, c.bots]),
+      [[2, 0], [3, 0]],
+    );
+    assert.equal(up.prepare('SELECT COUNT(*) c FROM chat_agents WHERE chat_id = 3').get().c, 0);
+    assert.equal(up.prepare('SELECT COUNT(*) c FROM messages WHERE chat_id = 3').get().c, 1);
+    up.close();
+  }
+});

@@ -786,6 +786,15 @@ export function openDb(dbPath) {
     `DELETE FROM chat_agents WHERE chat_id IN
        (SELECT c.id FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.announce = 1)`,
   ).run();
+  // ⚠️ The same for a gallery. Until 2026-12-29 intoChats read one as a
+  // project still owed its `Building` and gave it one at its first restart —
+  // a room no button reached, that took helpers all the same. Shut, and any
+  // helper let go; the room and whatever was said in it are left alone.
+  db.prepare("UPDATE chats SET bots = 0 WHERE bots = 1 AND project_id IN (SELECT id FROM projects WHERE kind = 'gallery')").run();
+  db.prepare(
+    `DELETE FROM chat_agents WHERE chat_id IN
+       (SELECT c.id FROM chats c JOIN projects p ON p.id = c.project_id WHERE p.kind = 'gallery')`,
+  ).run();
   // A plan the last process was mid-way through is nobody's now; the next
   // message in its chat picks up the rest.
   pauseRunningPlans(db);
@@ -867,7 +876,7 @@ function intoChats(db) {
   // until Make it (server/design.js), and this runs on every boot. Nor the
   // announcements, whose one room takes no helper (server/announcements.js).
   const projects = db.prepare(
-    `SELECT p.id, p.created_at,
+    `SELECT p.id, p.kind, p.created_at,
             (SELECT COUNT(*) FROM chats c WHERE c.project_id = p.id) AS chats,
             (SELECT COUNT(*) FROM chats c WHERE c.project_id = p.id AND c.bots = 1) AS bot_chats
        FROM projects p WHERE p.type IS NOT 'design' AND p.announce = 0`,
@@ -881,6 +890,10 @@ function intoChats(db) {
         'INSERT INTO chats (project_id, name, bots, created_at) VALUES (?, ?, 0, ?)',
       ).run(project.id, HOME_CHAT, project.created_at);
     }
+    // ⚠️ A gallery has the one room and no helper in it, ever (spec/ §12):
+    // the room behind the front door is a game's, and a chat project's until
+    // intoOneRoom folds it back.
+    if (project.kind === 'gallery') continue;
     // A chat that allows helpers already exists — under whatever name it has
     // since been given, which is why this counts the flag and not the name.
     if (project.bot_chats > 0) continue;
