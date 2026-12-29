@@ -708,7 +708,11 @@ changed (yours), *With Robin* (one you help), *By Robin* (somebody else's)
 — in five groups (`GAME_GROUPS`): *You started*, *You helped*, *You can
 help* on the page, and *Other games* and *Archived* shut behind a button
 each at its foot, which says how many it holds, opens it in place and is
-remembered (`gs.group-<id>`). Within a group the published come first, and
+remembered (`gs.group-<id>`). ⚠️ A shut group is its button **or** its
+cards, never both: opened, the button is gone from the foot and *Hide* is
+in the group's own heading, which is what shuts it again (2026-12-29 — the
+button used to stay at the foot, still saying the name of a group that was
+open above it). Within a group the published come first, and
 then whatever changed last. **Chats** is a row a chat with the last thing
 said, the announcements first. **Crew** is everyone in the studio,
 **Humans** over **Helpers**, from `GET /api/users` — names, aliases and
@@ -717,7 +721,16 @@ their whole avatar over their **alias** — the name they chose for
 themselves, which is who they are on the games site — and, under it and
 quieter, their name (flipped 2026-12-27: the name was on top); a press
 opens their page, your own your wardrobe. *Studio settings*, an admin's
-alone, is at its foot. The `@` menu and the sidebar's foot say the
+alone, is at its foot. ⚠️ **Somebody waiting to join is said three times,
+to an admin alone** (2026-12-29): `GET /api/me` carries `waiting`, how many
+undecided rows the waiting list holds — the key is absent for anybody else
+— and while it is over nothing the Crew place wears the sidebar's dot, the
+Crew page is headed by a row, *Waiting to join · 1 person asked*, that
+opens Studio settings, and that dialog lists them first. The count is read
+at boot, on opening the Crew and whenever the panel is. Nothing rings: an
+admin who never opens the studio is told nothing. Until then the
+list was the dialog's last section, drawn only when somebody was on it, so
+no request anywhere looked exactly like no way to see one. The `@` menu and the sidebar's foot say the
 name alone: a mention is typed by a name.
 
 **The search** (`public/search.js`) is one box over everything, at the end
@@ -912,14 +925,13 @@ with nothing said, leaves a commit and no row, and that game stays under
 an archived one is only ever in the fifth whoever made it; it was italic
 rows scattered through the others until 2026-09-06, which put a game
 nobody is working on any more in the list of games you are looking for. Each
-group folds away behind its own heading — the heading *is* the control, its
-caret flipped rather than a second control appearing, and it carries a count,
-because a shut group with no number on it is a question. Open or shut is
-remembered per browser (`gs.group-<id>`); Archived is shut until you open it
-and the other four are open until you shut them. ⚠️ **A filter opens every
-group and takes the headings' controls away**: a filter that hides a match
-behind a shut heading is a filter that lies, and there is nothing left for
-the control to do. A group with nothing in it is still absent entirely.
+group carries a count, because a shut group with no number on it is a
+question. Open or shut is remembered per browser (`gs.group-<id>`), and only
+the last two can be shut — *Other games* and *Archived*, which are shut
+until opened; how is the place's, above. (The headings were the controls,
+with a caret, and a filter opened every group, while the groups were a list
+in the sidebar; both went with that list on 2026-12-28.) A group with
+nothing in it is still absent entirely.
 Within a group, the *published* games come first, under a faint wash of the
 studio's cyan, then the rest; in each half the game that changed last comes
 first (`updated_at`, §3): a write to its tree or a change to its row, never a

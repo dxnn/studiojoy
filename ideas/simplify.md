@@ -41,11 +41,20 @@ Each runs once per database, or does nothing on a database made since. The repos
 
 ### R3. Routes no client calls (~35 lines)
 
+Done 2026-12-29, but for the first: the chats listing is gone and the
+messages listing says it is for tests. `POST /api/push/unsubscribe` is kept
+until somebody decides whether a browser should be able to leave entirely.
+
 - `POST /api/push/unsubscribe` (`server/routes/push.js:55`) and `unsubscribe` (`server/notify.js:44`). Only `test/push-fanout.test.js` uses them: a bell that is off keeps its subscription for the announcements. ⚠️ Without them, no route takes a browser off entirely. That is a choice to make, not a tidy-up.
 - `GET /api/projects/:slug/chats` (`server/routes/chats.js:18`). Two test uses.
 - `GET /api/projects/:slug/messages` (`server/routes/messages.js:128`) also has no client, but about 45 test uses. Leave it, and say in its comment that it is for tests.
 
 ### R4. Small dead things (~15 lines, no risk)
+
+Done 2026-12-29: the exports, the imports, `.arc-bar` and `created_by`.
+`prefs.set('last-…')` had already gone. Left: `default_agent_id`, which is
+a column and so a migration rather than a dead name, and the four names
+only tests use.
 
 Confirmed by whole-repo word search: nothing but the definition.
 
@@ -63,6 +72,11 @@ About 70 more names are exported and used only in their own file. Dropping the k
 ## Shrink
 
 ### S1. One name field for three dialogs (`public/dialogs.js`, ~60–80 lines, low risk)
+
+Done 2026-12-29, with S2: `nameField` and `ask`. Nine confirms folded, not
+a dozen — *Replace your face* and *Delete a helper* each do more than ask —
+and the file is 37 lines shorter, not 110 to 150: the dialogs' own words
+are most of what they were.
 
 - Rename a file (`:340`), Duplicate (`:402`) and Upload (from `:727`) each hold the same machine: `parts`, `whole`, `target`, `show`, and the link that opens the whole path.
 - Shape: `nameField({ path, label, onchange })` returns `{ node, target }`. Each dialog keeps its own note and its own button rule.

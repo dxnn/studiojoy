@@ -487,7 +487,10 @@ specified:
   against live DeepSeek, mid-piece; never on a finger.
 - Accounts split into **studio access** and players behind a waiting list; one
   admin role, per-person allowances over a studio-wide budget; games have
-  authors and an **open** flag (§3, §10, §11).
+  authors and an **open** flag (§3, §10, §11). Somebody waiting to join
+  dots the Crew for an admin, heads the Crew page and is first in Studio
+  settings (§6) — ⚠️ and rings nobody: an admin who does not open the
+  studio is not told.
 - The games origin serves the catalog, each game through the wrapper, the
   scoreboard and achievements, a **players page** per game, and each game's
   `assets/` as a live listing at `_assets` (§6, §7). The catalog says how
@@ -724,7 +727,10 @@ specified:
   how many at once, and on what, was not said. Tag ends a round on a **card
   a player** — in the order they joined, what each did best, what they
   earned — and ⚠️ posts no score: its studio scoreboard holds old rows and
-  gets no new ones. The catalog is
+  gets no new ones. Its host picks the robots in the waiting room, each of
+  a kind (`BOTS`, the game's own `config/play.js`), and two of its
+  power-ups are rare; seen in two Chromium contexts, ⚠️ never played by
+  people. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
   and a Join, to a signed-in player only, asked for again every ten seconds.
   The room you are in says *You’re in* and has no Join. Seen in the MCP
