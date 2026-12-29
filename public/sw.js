@@ -32,12 +32,16 @@ self.addEventListener('push', (event) => {
     // up with two: the second replaces the first.
     await self.registration.showNotification(said.title || 'The studio', {
       body: said.body || '',
-      tag: `${said.slug ?? ''}:${said.chat ?? ''}`,
+      // One about no conversation says its own tag: somebody waiting to join.
+      tag: said.tag || `${said.slug ?? ''}:${said.chat ?? ''}`,
       renotify: true,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       // `mode` is a reminder of a play's: it opens on the game's Overview.
-      data: { slug: said.slug ?? null, chat: said.chat ?? null, mode: said.mode ?? null },
+      // `place` is one of the studio's own pages rather than a project.
+      data: {
+        slug: said.slug ?? null, chat: said.chat ?? null, mode: said.mode ?? null, place: said.place ?? null,
+      },
     });
   })());
 });
@@ -48,22 +52,25 @@ self.addEventListener('push', (event) => {
 // returns, which without it is a press that focuses nothing.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const { slug = null, chat = null, mode = null } = event.notification.data ?? {};
+  const {
+    slug = null, chat = null, mode = null, place = null,
+  } = event.notification.data ?? {};
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of open) {
       if (new URL(client.url).origin !== self.location.origin) continue;
       await client.focus();
       client.postMessage({
-        type: 'notification', slug, chat, mode,
+        type: 'notification', slug, chat, mode, place,
       });
       return;
     }
     // No tab: the address is the view (§17), so the conversation is in it and
     // the studio opens straight there — `/p/<slug>?chat=<id>`, which is what
-    // urlNow() writes.
+    // urlNow() writes. A place is its own address.
     const query = mode ? `?mode=${encodeURIComponent(mode)}` : chat ? `?chat=${encodeURIComponent(chat)}` : '';
-    const at = slug ? `/p/${encodeURIComponent(slug)}${query}` : '/';
+    const at = slug ? `/p/${encodeURIComponent(slug)}${query}`
+      : place ? `/${encodeURIComponent(place)}` : '/';
     await self.clients.openWindow(at);
   })());
 });

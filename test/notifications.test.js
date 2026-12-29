@@ -186,6 +186,35 @@ test('on mentions, only a message that names you — and the announcements', asy
   assert.deepEqual(shown.map((n) => n.title), ['Tank', 'Announcements']);
 });
 
+// Somebody asked to join (2026-12-29): an admin's stream says how many are
+// waiting, which is the dot on the Crew, and — for a new ask, with nobody
+// looking — a notification. On mentions too: it is said to the admins alone.
+test('an admin is told somebody asked to join: the number always, a notification while away', async () => {
+  const { onEvent } = await import('../public/stream.js');
+  const asked = { title: 'The studio', body: 'Sam asked to join', place: 'crew', tag: 'waiting' };
+
+  studio({ want: 'mentions' });
+  S.me.admin = 1;
+  onEvent('signups.waiting', { waiting: 1, asked });
+  assert.equal(S.me.waiting, 1);
+  assert.deepEqual(shown.map((n) => [n.title, n.options.body, n.options.tag, n.options.data]), [
+    ['The studio', 'Sam asked to join', 'waiting', { place: 'crew' }],
+  ]);
+
+  // The number alone — somebody was let in — is no noise.
+  onEvent('signups.waiting', { waiting: 0 });
+  assert.equal(S.me.waiting, 0);
+  assert.equal(shown.length, 1);
+
+  // On screen, the dot says it; off, nothing does.
+  studio({ hidden: false });
+  onEvent('signups.waiting', { waiting: 2, asked });
+  assert.equal(S.me.waiting, 2);
+  studio({ want: 'off' });
+  onEvent('signups.waiting', { waiting: 3, asked });
+  assert.deepEqual(shown, []);
+});
+
 // Three presses round, and the one that narrows it says so: on a touchscreen
 // nothing but the notification tells what the bell has just become.
 test('the bell goes round: everything, your name alone, off', async () => {

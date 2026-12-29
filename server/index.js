@@ -14,6 +14,7 @@ import { createDeepSeek, DEFAULT_BASE_URL } from './llm/deepseek.js';
 import { createOrchestrator } from './agents/orchestrator.js';
 import { DEFAULT_DAILY_TOKEN_BUDGET } from './budget.js';
 import { pushConfig } from './push.js';
+import { createWaitingBell } from './notify.js';
 import { findTools, startCompressing } from './compress.js';
 import { cleanGalleries } from './galleries.js';
 
@@ -92,6 +93,7 @@ const studio = http.createServer(createApp({
 const rooms = createRooms({
   db, gamesDir, gamesUrl, trustProxy: process.env.TRUST_PROXY === '1', voice: voiceConfig(),
 });
+const waitingBell = createWaitingBell({ db, broker, push: pushConfig() });
 const games = http.createServer(createGamesApp({
   db,
   gamesDir,
@@ -100,6 +102,9 @@ const games = http.createServer(createGamesApp({
   rooms,
   trustProxy: process.env.TRUST_PROXY === '1',
   secureCookies: process.env.NODE_ENV === 'production',
+  // The one thing the games listener says to the studio: somebody asked to
+  // join, so its admins hear (server/notify.js).
+  onSignup: (name) => waitingBell.asked(name),
 }));
 games.on('upgrade', rooms.upgrade);
 // And the reminders that get people to a playtime (server/playtimes.js):

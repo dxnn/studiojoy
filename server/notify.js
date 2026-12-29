@@ -14,6 +14,7 @@
 // here is a message nobody hears about.
 
 import { sendOne } from './push.js';
+import { waitingSignups } from './players.js';
 
 const MAX_BODY = 120;
 
@@ -86,13 +87,31 @@ export function messageText(db, message) {
   };
 }
 
-// Tell everybody who asked. Never awaited by a route or a turn: a push
-// service being slow must not hold up a reply landing in the thread, and a
-// message that is in the thread is the thing that actually matters.
+// One payload to these browsers, all at once and each on its own: one slow
+// push service, or one browser's bad keys, is not everybody else's missed
+// message. Returns how many took it.
 //
 // ⚠️ 404 and 410 mean the browser threw the subscription away on its side;
 // the row goes with it, or the table grows for ever and every send after
 // that is a request nobody will ever read.
+export async function sendAll(db, rows, payload, config, fetcher = fetch, ttl = undefined) {
+  let sent = 0;
+  await Promise.all(rows.map(async (row) => {
+    const status = await sendOne(row, payload, config, fetcher, ttl).catch(() => 0);
+    if (status === 404 || status === 410) {
+      try {
+        db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id);
+      } catch { /* the database may have closed while this was in flight */ }
+      return;
+    }
+    if (status >= 200 && status < 300) sent += 1;
+  }));
+  return sent;
+}
+
+// Tell everybody who asked. Never awaited by a route or a turn: a push
+// service being slow must not hold up a reply landing in the thread, and a
+// message that is in the thread is the thing that actually matters.
 //
 // ⚠️ A person's message is told to everybody else; a helper's, the studio's
 // and every piece of a plan only to the person it answers (`answers`,
@@ -108,17 +127,46 @@ export async function tell(db, config, message, fetcher = fetch) {
     announcement, only: person ? null : message.answers, named: message.mentions ?? [],
   });
   if (rows.length === 0) return 0;
-  const payload = JSON.stringify(messageText(db, message));
-  let sent = 0;
-  await Promise.all(rows.map(async (row) => {
-    const status = await sendOne(row, payload, config, fetcher);
-    if (status === 404 || status === 410) {
-      try {
-        db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id);
-      } catch { /* the database may have closed while this was in flight */ }
-      return;
-    }
-    if (status >= 200 && status < 300) sent += 1;
-  }));
-  return sent;
+  return sendAll(db, rows, JSON.stringify(messageText(db, message)), config, fetcher);
+}
+
+// How many are waiting to join, to every admin's open studio: the dot on
+// their Crew (spec/ §6). Said when somebody asks and when an admin decides —
+// the number alone, or with `asked`, the notification for a new ask.
+export function tellWaiting(db, broker, more = {}) {
+  const admins = db
+    .prepare('SELECT id FROM users WHERE admin = 1 AND deleted = 0 AND studio_access = 1')
+    .all().map((u) => u.id);
+  broker.broadcastTo(admins, 'signups.waiting', { waiting: waitingSignups(db).length, ...more });
+}
+
+// Somebody asked to join (the waiting list, server/players.js): every admin's
+// open studio is told, and every admin's browser whose bell is on gets a
+// push. ⚠️ On mentions too: it is said to the admins and to nobody else,
+// which is what a mention is. Never to a bell that is off.
+//
+// ⚠️ The form is the public's, so how often it can ring is decided here: one
+// ask rings, and then none does for `everyMs`, however many rows a flood
+// makes. The number still goes out every time — it is a dot, not a noise —
+// and whoever comes to look finds everybody who asked.
+export function createWaitingBell({
+  db, broker, push = null, everyMs = 10 * 60 * 1000, fetcher = fetch,
+}) {
+  let rang = -Infinity;
+  return {
+    async asked(name, now = Date.now()) {
+      if (now - rang < everyMs) { tellWaiting(db, broker); return 0; }
+      rang = now;
+      const said = { title: 'The studio', body: `${name} asked to join`, place: 'crew', tag: 'waiting' };
+      tellWaiting(db, broker, { asked: said });
+      if (!push) return 0;
+      const rows = db.prepare(
+        `SELECT s.id, s.endpoint, s.p256dh, s.auth
+           FROM push_subscriptions s JOIN users u ON u.id = s.user_id
+          WHERE u.deleted = 0 AND u.studio_access = 1 AND u.admin = 1
+            AND s.announcements_only = 0`,
+      ).all();
+      return sendAll(db, rows, JSON.stringify(said), push, fetcher);
+    },
+  };
 }

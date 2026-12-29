@@ -16,6 +16,7 @@
 
 import { S, prefs, openProject, openMode, render, say, send } from './main.js';
 import { openChat } from './chats.js';
+import { openPlace } from './places.js';
 
 // A notification is one line, not a message. Long enough to know whether to
 // go and look, short enough that the OS does not cut it somewhere unflattering.
@@ -214,6 +215,18 @@ export function notifyPlaytime(data) {
   });
 }
 
+// Somebody asked to join, said to an admin (server/notify.js). Like a
+// message, only while nobody is looking: with the studio on screen the dot on
+// the Crew is what says it. ⚠️ On mentions as well as on everything — it is
+// said to the admins and nobody else — and a press lands on the Crew, where
+// the row that opens the list is. The same tag as the push for it.
+export function notifyWaiting(said) {
+  const state = notifyState();
+  if (state !== 'on' && state !== 'mentions') return;
+  if (!document.hidden) return;
+  show(said.title, { body: said.body, tag: said.tag, data: { place: said.place } });
+}
+
 // ⚠️ Through the service worker's registration where there is one: the plain
 // `new Notification` constructor never fires on an installed iOS PWA, and
 // throws outright on Android Chrome. The constructor is the fallback for a
@@ -244,6 +257,8 @@ async function show(title, options) {
 // ⚠️ The promise goes all the way up, the way every other opening does: a
 // render that lands after the navigation writes the wrong address (§17).
 function goTo(target) {
+  // A place rather than a project: the Crew, for somebody waiting to join.
+  if (target?.place) return openPlace(target.place);
   if (!target?.slug) return Promise.resolve();
   if (target.slug !== S.slug) {
     return openProject(target.slug, { view: { chat: target.chat ?? undefined, mode: target.mode ?? undefined } });

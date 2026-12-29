@@ -153,6 +153,27 @@ test('sign-up joins the waiting list; the answer never says what an address is',
   assert.equal(early.status, 401);
 });
 
+// The studio's admins are told about a row that was made (server/notify.js),
+// and only then: an address already spoken for rings nobody, and gets the
+// same answer.
+test('a sign-up that made a row is handed to the studio, by name; one that did not, is not', async (t) => {
+  const told = [];
+  const { games } = await origins(t, { onSignup: (name) => told.push(name) });
+  const ask = (name, email) => games.client.json('POST', '/_signup', {
+    body: { name, email, password: 'secret7' },
+  });
+  const heard = () => new Promise((resolve) => { setImmediate(() => setImmediate(resolve)); });
+
+  assert.equal((await ask('  Robin Fox ', 'robin@example.com')).status, 202);
+  await heard();
+  assert.deepEqual(told, ['Robin Fox']);
+  // Waiting already, and an account already: the same 202, and nobody told.
+  assert.equal((await ask('Robin again', 'robin@example.com')).status, 202);
+  assert.equal((await ask('Dann?', 'dann@example.com')).status, 202);
+  await heard();
+  assert.deepEqual(told, ['Robin Fox']);
+});
+
 // ⚠️ The password was hashed only for an address nobody had, so the form said
 // by the clock what its answer refuses to: 40 ms for a new address, under one
 // for a known one. A lower bound, so a slow machine cannot fail it.

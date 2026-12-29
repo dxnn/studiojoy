@@ -73,6 +73,9 @@ const DEFAULT_PUBLIC_DIR = path.resolve(import.meta.dirname, '..', 'public');
 export function createGamesApp({
   db, gamesDir, mediaDir = null, pending = null, rooms = null, scoreRate, signupRate, unlockRate, saveRate,
   trustProxy = false, secureCookies = false,
+  // Told the name of whoever just joined the waiting list, so the studio can
+  // tell its admins (server/notify.js). Null, and nobody is told.
+  onSignup = null,
   publicDir = DEFAULT_PUBLIC_DIR,
   emailLockout = createLockout(DEFAULT_EMAIL_LOCKOUT),
   ipLockout = createLockout(DEFAULT_IP_LOCKOUT),
@@ -397,10 +400,19 @@ export function createGamesApp({
   r.post('/_signup', async (ctx) => {
     limitSignups(clientIp(ctx));
     const body = await readJson(ctx.req, MAX_AUTH_BODY_BYTES);
-    createSignup(db, {
+    const made = createSignup(db, {
       email: body.email, displayName: body.name, password: body.password,
     });
     json(ctx.res, 202, { waiting: true });
+    // ⚠️ After the answer and never waited for: the admins are told about a
+    // row that was made, and the answer must be the same, and as soon,
+    // whether one was. What it throws is its own.
+    if (made && onSignup) {
+      setImmediate(() => {
+        Promise.resolve().then(() => onSignup(String(body.name).trim()))
+          .catch((err) => console.error('could not tell the admins somebody asked to join:', err?.message ?? err));
+      });
+    }
   });
 
   // The game's own index.html with the reporter injected (reporter.js), at a

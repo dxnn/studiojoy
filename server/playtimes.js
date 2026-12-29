@@ -9,8 +9,7 @@
 // process is up: one that was down across a playtime says nothing late.
 
 import { HttpError } from './http/respond.js';
-import { audience } from './notify.js';
-import { sendOne } from './push.js';
+import { audience, sendAll } from './notify.js';
 
 export const PLAYTIMES_A_GAME = 10;
 export const DAYS_AHEAD = 60;
@@ -123,19 +122,11 @@ export async function remind(db, broker, push, now = new Date(), fetcher = fetch
   }
   if (!push || !due.length) return due.length;
   const browsers = audience(db, null);
-  // All at once, each on its own: one slow push service, or one browser's
-  // bad keys, is not everybody else's missed reminder. ⚠️ And kept only as
-  // long as it is true — "Playtime now" on a phone switched on that evening
-  // is worse than nothing.
-  await Promise.all(due.flatMap((reminder) => {
-    const payload = JSON.stringify(reminder);
-    return browsers.map(async (row) => {
-      const status = await sendOne(row, payload, push, fetcher, EARLY_MS / 1000).catch(() => 0);
-      if (status === 404 || status === 410) {
-        try { db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(row.id); } catch { /* closed */ }
-      }
-    });
-  }));
+  // ⚠️ Kept only as long as it is true — "Playtime now" on a phone switched
+  // on that evening is worse than nothing.
+  await Promise.all(due.map((reminder) => (
+    sendAll(db, browsers, JSON.stringify(reminder), push, fetcher, EARLY_MS / 1000)
+  )));
   return due.length;
 }
 

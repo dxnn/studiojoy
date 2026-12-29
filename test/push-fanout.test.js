@@ -9,8 +9,9 @@ import { setup, signIn } from './helpers.js';
 import { createUser, removeAccount } from '../server/auth.js';
 import { makeKeys } from '../server/push.js';
 import {
-  subscribe, unsubscribe, audience, messageText, tell,
+  subscribe, unsubscribe, audience, messageText, tell, createWaitingBell,
 } from '../server/notify.js';
+import { createSignup } from '../server/players.js';
 
 const KEYS = {
   p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
@@ -364,6 +365,99 @@ test('a push service that will not answer costs nothing', async (t) => {
   assert.equal(tried, 1);
   assert.equal(sent, 0);
   assert.equal(app.db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get().n, 1);
+});
+
+/* Somebody asked to join -------------------------------------------------- */
+
+// What an open studio heard, per account: the frames the broker wrote it.
+const listen = (app, ...people) => {
+  const heard = new Map(people.map((p) => [p.id, []]));
+  for (const p of people) app.broker.subscribe(p.id, (frame) => heard.get(p.id).push(frame));
+  return (p) => heard.get(p.id).map((frame) => {
+    const [event, data] = frame.trim().split('\ndata: ');
+    return [event.replace('event: ', ''), JSON.parse(data)];
+  });
+};
+const asks = (app, name) => createSignup(app.db, {
+  email: `${name.toLowerCase()}@example.com`, displayName: name, password: 'hunter2222',
+});
+
+// ⚠️ Who is waiting is an admin's alone — the one thing the stream does not
+// say to everybody. And an admin on mentions hears it: it is said to them.
+test('an ask to join is told to the admins: bell on or on mentions, never off, never anybody else', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const boss = person(app.db, 'Boss'); // the first account runs the studio
+  const second = person(app.db, 'Second');
+  const quiet = person(app.db, 'Quiet');
+  const robin = person(app.db, 'Robin');
+  app.db.prepare('UPDATE users SET admin = 1 WHERE id IN (?, ?)').run(second.id, quiet.id);
+  subscribe(app.db, boss.id, sub('https://push.test/boss'));
+  subscribe(app.db, second.id, { ...sub('https://push.test/second'), mentionsOnly: true });
+  subscribe(app.db, quiet.id, { ...sub('https://push.test/quiet'), announcementsOnly: true });
+  subscribe(app.db, robin.id, sub('https://push.test/robin'));
+  const heard = listen(app, boss, quiet, robin);
+
+  const seen = [];
+  const bell = createWaitingBell({
+    db: app.db, broker: app.broker, push: await vapid(),
+    fetcher: async (url, options) => { seen.push({ url, options }); return { status: 201 }; },
+  });
+  asks(app, 'Sam');
+  assert.equal(await bell.asked('Sam', 0), 2);
+  assert.deepEqual(seen.map((r) => r.url).sort(), ['https://push.test/boss', 'https://push.test/second']);
+  for (const { options } of seen) assert.ok(!Buffer.from(options.body).includes('Sam'), 'encrypted, as a message is');
+
+  const said = { title: 'The studio', body: 'Sam asked to join', place: 'crew', tag: 'waiting' };
+  assert.deepEqual(heard(boss), [['signups.waiting', { waiting: 1, asked: said }]]);
+  assert.deepEqual(heard(quiet), heard(boss), 'an open studio is told whatever its bell says: the dot is not a noise');
+  assert.deepEqual(heard(robin), [], 'and nobody who does not run the studio hears a word');
+});
+
+// The form is the public's: it must not be a way to ring somebody's phone as
+// often as it can be posted to.
+test('a flood of asks rings once in ten minutes, and the number goes out every time', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const boss = person(app.db, 'Boss');
+  subscribe(app.db, boss.id, sub('https://push.test/boss'));
+  const heard = listen(app, boss);
+  let pushes = 0;
+  const bell = createWaitingBell({
+    db: app.db, broker: app.broker, push: await vapid(), fetcher: async () => { pushes += 1; return { status: 201 }; },
+  });
+  const MINUTE = 60 * 1000;
+
+  asks(app, 'Ann');
+  assert.equal(await bell.asked('Ann', 0), 1);
+  asks(app, 'Bo');
+  assert.equal(await bell.asked('Bo', 9 * MINUTE), 0);
+  asks(app, 'Cy');
+  assert.equal(await bell.asked('Cy', 10 * MINUTE), 1);
+  assert.equal(pushes, 2);
+  assert.deepEqual(heard(boss).map(([, d]) => [d.waiting, d.asked?.body ?? null]), [
+    [1, 'Ann asked to join'], [2, null], [3, 'Cy asked to join'],
+  ]);
+});
+
+test('with no keys the open studios are still told, and deciding says the new number to every admin', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const boss = await signIn(app, { email: 'boss@example.com', displayName: 'Boss' });
+  const robin = person(app.db, 'Robin');
+  const heard = listen(app, { id: boss.id }, robin);
+  const bell = createWaitingBell({ db: app.db, broker: app.broker });
+
+  asks(app, 'Sam');
+  asks(app, 'Kit');
+  assert.equal(await bell.asked('Sam', 0), 0);
+  const [sam, kit] = app.db.prepare('SELECT id FROM signups ORDER BY id').all();
+  assert.equal((await app.client.post(`/api/admin/signups/${sam.id}/approve`, {})).status, 201);
+  assert.equal((await app.client.post(`/api/admin/signups/${kit.id}/refuse`, {})).status, 204);
+  assert.deepEqual(heard({ id: boss.id }).map(([event, d]) => [event, d.waiting]), [
+    ['signups.waiting', 2], ['signups.waiting', 1], ['signups.waiting', 0],
+  ]);
+  assert.deepEqual(heard(robin), []);
 });
 
 /* Every message, wherever it was made ------------------------------------ */

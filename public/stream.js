@@ -22,7 +22,7 @@ import { slotOf, dressingChanged } from './dressing.js';
 import { LOOK_FILE, loadPalette } from './drawing.js';
 import { loadHistory } from './history.js';
 import { problemPanelLive, paintProblems } from './telemetry.js';
-import { notifyMessage, notifyPlaytime } from './notify.js';
+import { notifyMessage, notifyPlaytime, notifyWaiting } from './notify.js';
 import { reloadGallery } from './gallery.js';
 
 /* Live events ------------------------------------------------------------- */
@@ -36,7 +36,7 @@ const STREAM_EVENTS = [
   'agent.stream.start', 'agent.stream.reasoning', 'agent.stream.chunk',
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
   'collection.changed', 'plan.update', 'gallery.changed', 'gallery.reaction',
-  'playtimes.changed', 'playtime.soon', 'dressing.changed',
+  'playtimes.changed', 'playtime.soon', 'dressing.changed', 'signups.waiting',
 ];
 
 // The one stream, whichever it is now: asked for again by the studio itself
@@ -396,7 +396,7 @@ export function applyMessage(data) {
   if (data.agent_id !== null && S.me?.daily_tokens) loadMe().then(render);
 }
 
-function onEvent(name, data) {
+export function onEvent(name, data) {
   switch (name) {
     case 'project.new':
     case 'project.updated':
@@ -536,6 +536,16 @@ function onEvent(name, data) {
 
     case 'playtime.soon':
       notifyPlaytime(data);
+      return;
+
+    // How many are waiting to join: an admin's alone to hear, and the dot on
+    // their Crew. With `asked`, somebody just did.
+    case 'signups.waiting':
+      if (S.me) S.me.waiting = data.waiting;
+      if (data.asked) notifyWaiting(data.asked);
+      // ⚠️ Not the open panel's own list: reading it again redraws a dialog
+      // somebody may be typing a new account into. It is read on opening.
+      render();
       return;
 
     // A chat or a gallery was dressed, or undressed — theirs are not files,

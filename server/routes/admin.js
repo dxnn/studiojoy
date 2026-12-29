@@ -13,6 +13,7 @@ import {
   requireAuth, createUser, setPassword, normalizeEmail, isLastAdmin, MIN_PASSWORD_CHARS,
 } from '../auth.js';
 import { waitingSignups, approveSignup, refuseSignup } from '../players.js';
+import { tellWaiting } from '../notify.js';
 import { setAlias } from '../alias.js';
 import { requireString, optionalBool } from './helpers.js';
 import { forbiddenCharKind } from '../util/text.js';
@@ -183,12 +184,15 @@ export function adminRoutes(r) {
   r.post('/api/admin/signups/:id/approve', (ctx) => {
     const admin = requireAdmin(ctx);
     const user = approveSignup(ctx.db, ctx.params.id, admin.id);
+    // Every admin's dot, this one's other tabs included: one fewer waiting.
+    tellWaiting(ctx.db, ctx.broker);
     json(ctx.res, 201, personPublic(ctx.db, user));
   });
 
   r.post('/api/admin/signups/:id/refuse', (ctx) => {
     const admin = requireAdmin(ctx);
     refuseSignup(ctx.db, ctx.params.id, admin.id);
+    tellWaiting(ctx.db, ctx.broker);
     noContent(ctx.res);
   });
 

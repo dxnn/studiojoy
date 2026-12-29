@@ -65,6 +65,22 @@ export function createBroker() {
       }
     },
 
+    // To some accounts alone. ⚠️ The one thing in the studio not everybody
+    // may hear: who is waiting to join is an admin's (server/notify.js,
+    // spec/ §6). Nothing is watched for here — it is not a message, and it
+    // changes no game.
+    broadcastTo(userIds, event, data) {
+      const payload = frame(event, data);
+      for (const [id, client] of clients) {
+        if (!userIds.includes(client.userId)) continue;
+        try {
+          client.write(payload);
+        } catch {
+          clients.delete(id);
+        }
+      }
+    },
+
     // Everyone sees everything, so this is only used for diagnostics and to
     // let the stream route report how many tabs are attached.
     count() {
