@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  install, all, withClass, textOf, press,
+  install, all, withClass, textOf, press, fireWindow,
 } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
@@ -37,6 +37,39 @@ test('a helper that could not be deleted is still asked about, and it is said', 
   assert.equal(S.banner.bad, true);
   assert.match(S.banner.message, /only whoever made a helper/);
   S.dialog = null;
+});
+
+/* Escape --------------------------------------------------------------------- */
+
+// It closed the ··· menu and nothing else, so a dialog had two ways out and
+// the keyboard had neither. It is a press on what is behind the dialog, so a
+// dialog that ever minds being put away minds this the same.
+test('Escape puts a dialog away, after a menu in front of it', () => {
+  game();
+  const open = () => {
+    S.dialog = { kind: 'delete-file', path: 'js/game.js' };
+    const tree = dialogFor(S.dialog);
+    document.querySelector = (sel) => (sel === '.backdrop' ? tree : null);
+  };
+  const escape = (more = {}) => fireWindow('keydown', { key: 'Escape', ...more });
+
+  open();
+  fireWindow('keydown', { key: 'Enter' });
+  assert.equal(S.dialog?.kind, 'delete-file', 'no other key');
+  escape({ isComposing: true });
+  assert.equal(S.dialog?.kind, 'delete-file', 'nor one that is finishing a character');
+  escape();
+  assert.equal(S.dialog, null);
+
+  // A menu is in front of it, and goes first.
+  open();
+  S.menu = 'file:js/game.js';
+  escape();
+  assert.equal(S.menu, null);
+  assert.equal(S.dialog?.kind, 'delete-file');
+  escape();
+  assert.equal(S.dialog, null);
+  document.querySelector = () => null;
 });
 
 /* A question with one answer ------------------------------------------------- */

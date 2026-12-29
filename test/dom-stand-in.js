@@ -98,6 +98,12 @@ export function fire(name, event = { target: {} }) {
   for (const fn of heard.get(name) ?? []) fn(event);
 }
 
+// The same for what the client listens for on the window: a key, wherever
+// the focus is.
+export function fireWindow(name, event = { target: {} }) {
+  for (const fn of heard.get(`window:${name}`) ?? []) fn(event);
+}
+
 // The globals the client reaches for on the way in, and nothing more. Returns
 // the root the shell renders into.
 export function install() {
@@ -122,7 +128,9 @@ export function install() {
   globalThis.window = globalThis;
   globalThis.innerWidth = 1280;
   globalThis.innerHeight = 800;
-  globalThis.addEventListener = () => {};
+  globalThis.addEventListener = (name, fn) => {
+    heard.set(`window:${name}`, [...(heard.get(`window:${name}`) ?? []), fn]);
+  };
   globalThis.removeEventListener = () => {};
   globalThis.location = { pathname: '/', search: '', origin: 'http://studio.test' };
   globalThis.history = { pushState() {}, replaceState() {} };

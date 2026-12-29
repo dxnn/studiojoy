@@ -1740,7 +1740,14 @@ document.addEventListener('click', (e) => {
   if (S.menu && !e.target.closest?.('.more')) { S.menu = null; render(); }
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && S.menu) { S.menu = null; render(); }
+  if (e.key !== 'Escape') return;
+  if (S.menu) { S.menu = null; render(); return; }
+  // A dialog goes on Escape too, and by the one way every dialog already
+  // goes: a press on what is behind it (`wrap`, dialogs.js). So nothing here
+  // knows what closing one means. Not in the middle of composing a
+  // character. (The search is never up over one: it does not open while a
+  // dialog is, and whatever it opens closes it first.)
+  if (S.dialog && !e.isComposing) document.querySelector('.backdrop')?.click();
 });
 // A menu is fixed to the viewport (placeMenu), so a list scrolling under it
 // would leave it floating beside nothing: scrolling closes it. Not the scroll
