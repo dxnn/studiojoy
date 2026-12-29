@@ -135,13 +135,24 @@ export function syncDressing() {
   }
 }
 
+// Taken off, and known to be: let go of it, with nothing to ask — a request
+// for a picture that has just gone is a 404 in somebody's console.
+function drop(slug, slot) {
+  asking.delete(`${slug}/${slot}`);
+  hold(slug, slot, null);
+  const row = rowOf(slug);
+  if (row) row.dressing = { ...row.dressing, [slot]: false };
+}
+
 // Something a project wears changed — a file of a game's tree, or a chat's
-// or a gallery's picture: asked for again where it would be seen. Which way
-// it went is not said, so the fetch finds out.
-export function dressingChanged(slug, slot) {
+// or a gallery's picture: asked for again where it would be seen. `now` is
+// whether it is worn, where that was said; a file of a game's tree changing
+// says only that it changed, so there the fetch finds out.
+export function dressingChanged(slug, slot, now) {
   const row = rowOf(slug);
   if (!row) return;
-  if (seen(row, slot)) refreshDressing(slug, slot);
+  if (now === false) drop(slug, slot);
+  else if (seen(row, slot)) refreshDressing(slug, slot);
   else hold(slug, slot, null);
 }
 
@@ -171,6 +182,7 @@ export async function wear(p, slot, body) {
 export async function takeOff(p, slot) {
   const res = await send(address(p.slug, slot), { method: 'DELETE' });
   if (!res.ok) return refusal(res, 'Could not take that off.');
-  await refreshDressing(p.slug, slot);
+  drop(p.slug, slot);
+  render();
   return null;
 }

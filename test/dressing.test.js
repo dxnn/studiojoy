@@ -296,7 +296,20 @@ test('putting one on a chat sends the picture; a game\'s is saved as its file', 
   assert.ok(client.worn('room', 'hero'), 'worn at once, from the answer');
   assert.equal(client.wears(room, 'hero'), true);
 
+  // Taken off: let go of at once. Nothing is asked for a picture known to
+  // have gone — here, or in a browser told of it by the studio.
   asked.length = 0;
   assert.equal(await client.takeOff(room, 'hero'), null);
-  assert.equal(asked[0], 'DELETE /api/projects/room/dressing/hero');
+  assert.deepEqual(asked, ['DELETE /api/projects/room/dressing/hero']);
+  assert.equal(client.worn('room', 'hero'), null);
+  assert.equal(client.wears(room, 'hero'), false);
+
+  await client.wear(room, 'icon', new Blob([PNG]));
+  asked.length = 0;
+  client.dressingChanged('room', 'icon', false);
+  assert.deepEqual(asked, []);
+  assert.equal(client.worn('room', 'icon'), null);
+  client.dressingChanged('room', 'icon', true);
+  await settled();
+  assert.deepEqual(asked, ['GET /api/projects/room/dressing/icon']);
 });

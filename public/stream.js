@@ -543,7 +543,7 @@ function onEvent(name, data) {
     case 'dressing.changed': {
       const row = S.projects.find((p) => p.slug === data.project_slug);
       if (row) row.dressing = data.dressing;
-      dressingChanged(data.project_slug, data.slot);
+      dressingChanged(data.project_slug, data.slot, Boolean(data.dressing?.[data.slot]));
       render();
       return;
     }
