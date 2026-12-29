@@ -14,7 +14,7 @@ globalThis.requestAnimationFrame = () => 0;
 // Every page here asks for its own data; none of it matters to what is painted first.
 globalThis.fetch = async () => new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
 
-const { S } = await import('../public/main.js');
+const { S, openProject, composerBox } = await import('../public/main.js');
 const { openWardrobe } = await import('../public/wardrobe.js');
 const { openDecorations } = await import('../public/decorations.js');
 const { openPerson } = await import('../public/person.js');
@@ -68,3 +68,26 @@ for (const [name, open, page] of [
     assert.equal(S.project, null, 'and the game was left');
   });
 }
+
+// A project that will not open — a dead link followed, the connection gone —
+// used to leave the one behind it half closed: its editors emptied and its
+// mode moved on the way out, before the studio had been asked, so Write said
+// *Reading the story…* until the game was opened again. Nothing of the
+// project on screen is touched until the next one has answered.
+test('a project that will not open leaves the one on screen as it was', async () => {
+  inGame();
+  const achievements = {
+    text: '', etag: 'e', model: { entries: [] }, dirty: false,
+  };
+  S.achievements = achievements;
+  S.mode = 'achievements';
+  S.unsent = new Map([['dead', 'words for another game']]);
+  composerBox.value = 'half a thought';
+
+  await openProject('dead');
+  assert.equal(S.slug, 'tank', 'still in the game it was in');
+  assert.equal(S.achievements, achievements, 'its editors are not emptied');
+  assert.equal(S.mode, 'achievements', 'nor its page changed');
+  assert.equal(composerBox.value, 'half a thought', 'nor the words in its box swapped');
+  assert.match(S.banner.message, /does not exist/);
+});

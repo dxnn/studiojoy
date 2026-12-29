@@ -1059,25 +1059,45 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
   closeWardrobe();
   closePerson();
   closeDecorations();
-  // Half-typed text belongs to the game it was typed in, so it is parked
-  // here on the way out and put back on the way in.
-  if (S.slug) S.unsent.set(S.slug, composerBox.value);
-  composerBox.value = slug ? (S.unsent.get(slug) ?? '') : '';
   // The names in the menu are this game's; the words under it are not even
   // the same words any more.
   closeAtMenu();
   // Story lines typed in the last two seconds go in now — the autosave is
-  // that far behind the typing — and are parked against the game being left
-  // only if that failed. Achievements edits are parked as they always were,
-  // put back on return while the file is still the one they were made on.
+  // that far behind the typing. Colours changed in the editor belong to the
+  // game being left, so they go in before the slug does — and then the game's
+  // version lands, with them in it.
   await saveAutosaved();
-  for (const e of editorsFor(S.project?.type)) e.park?.();
-  parkAchievements();
-
-  // Colours changed in the editor belong to the game being left, so they go in
-  // before the slug does — and then the game's version lands, with them in it.
   await flushPalette();
   await commitNow(S.slug);
+
+  // ⚠️ The next one is asked for before anything of this one is put away. A
+  // project that would not open — a dead link, no connection — used to leave
+  // the one behind it half closed: its editors emptied and its mode moved, so
+  // Write said *Reading the story…* until the game was opened again.
+  // Which conversation to open in: the one the address names, else the one
+  // you were last in here, else the one the project opens on. A remembered id
+  // that no longer exists falls back the same way, because the server answers
+  // 404 and the retry carries no chat at all.
+  let res = null;
+  if (slug) {
+    const wanted = view?.chat ?? prefs.get(`chat-${slug}`, null);
+    res = await api('GET', `/api/projects/${slug}${wanted ? `?chat=${wanted}` : ''}`);
+    if (res.status === 404 && wanted) res = await api('GET', `/api/projects/${slug}`);
+    if (!res.ok) {
+      say(res.status === 404 ? 'That game does not exist.' : problem(res, 'Could not open that game.'), true);
+      return;
+    }
+  }
+
+  // Half-typed text belongs to the game it was typed in, so it is parked
+  // here on the way out and put back on the way in. What an editor still
+  // holds unsaved — a save that failed, an edit made while the next game was
+  // being asked for — is parked against the game being left too, and put
+  // back on return while the file is still the one it was made on.
+  if (S.slug) S.unsent.set(S.slug, composerBox.value);
+  composerBox.value = slug ? (S.unsent.get(slug) ?? '') : '';
+  for (const e of editorsFor(S.project?.type)) e.park?.();
+  parkAchievements();
 
   // The centre pane's mode and the two editors' state are the game's; all are
   // settled again below for the one being opened.
@@ -1107,17 +1127,6 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
     S.receipt = null;
     S.pieceOpen = null;
     if (paint) render();
-    return;
-  }
-  // Which conversation to open in: the one the address names, else the one
-  // you were last in here, else the one the project opens on. A remembered id
-  // that no longer exists falls back the same way, because the server answers
-  // 404 and the retry carries no chat at all.
-  const wanted = view?.chat ?? prefs.get(`chat-${slug}`, null);
-  let res = await api('GET', `/api/projects/${slug}${wanted ? `?chat=${wanted}` : ''}`);
-  if (res.status === 404 && wanted) res = await api('GET', `/api/projects/${slug}`);
-  if (!res.ok) {
-    say(res.status === 404 ? 'That game does not exist.' : problem(res, 'Could not open that game.'), true);
     return;
   }
   S.slug = slug;
