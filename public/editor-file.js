@@ -154,15 +154,32 @@ export function holdFile({
     load().then(render);
   }
 
+  // One save at a time. ⚠️ A second sent while the first is on its way goes
+  // out on the etag the first is about to replace, and is refused as
+  // somebody else's: an editor that saves itself does that whenever a field
+  // loses the focus mid-save, and the person is asked which story to keep
+  // when both are theirs (two 409s three milliseconds apart, 2026-12-29).
+  let flight = Promise.resolve();
+  function save(opts) {
+    const next = flight.then(() => saveNow(opts));
+    flight = next.catch(() => {});
+    return next;
+  }
+
   // True when it landed. A 409 opens the conflict dialog, which comes back
   // here with `force` or through discard. A write, not yet a version: the
   // commit follows on its own (spec.md §5). `keepalive` for the tab closing.
-  async function save({ force = false, keepalive = false } = {}) {
+  async function saveNow({ force = false, keepalive = false } = {}) {
     const st = S[key];
     if (!st?.model) return false;
     // This is the save the timer was waiting to make.
     clearTimeout(timer);
     timer = null;
+    // ⚠️ Somebody is being asked which to keep, and only their answer saves.
+    // An editor that saves itself tried again whenever its field lost the
+    // focus, which the dialog's own render makes happen: 36 refused PUTs in
+    // three seconds, for as long as the question stood (seen 2026-12-29).
+    if (!force && S.dialog?.kind === 'editor-conflict' && S.dialog.editor === key) return false;
     if (before && (await before(st)) === false) return false;
     const text = write(st.model);
     // Changed and changed back, or only what `before` wrote: no commit that

@@ -106,6 +106,46 @@ test('an edit made while a save is on its way is still unsaved when it lands', a
   assert.equal(S.note.dirty, false);
 });
 
+// ⚠️ Sent together, the second went out on the etag the first was about to
+// replace and came back a 409: somebody asked which of their own two saves
+// to keep.
+test('two saves asked for at once go one after the other, and the second has nothing to send', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const files = { [FILE]: { text: '"one"', etag: '"a"' } };
+  const { gate, asked, puts } = studio(files);
+  inGame(files);
+  const held = note();
+  await held.load();
+
+  S.note.model.value = 'two';
+  S.note.dirty = true;
+  gate.hold();
+  const first = held.save();
+  const second = held.save();
+  await later();
+  assert.equal(puts().length, 1, 'the second waits for the first');
+  gate.release();
+  assert.deepEqual(await Promise.all([first, second]), [true, true]);
+  assert.equal(puts().length, 1);
+  assert.equal(S.dialog, null);
+
+  // With something new in it, the second goes out on the first's answer.
+  S.note.model.value = 'three';
+  S.note.dirty = true;
+  gate.hold();
+  const third = held.save();
+  await later();
+  S.note.model.value = 'four';
+  const fourth = held.save();
+  await later();
+  gate.release();
+  assert.deepEqual(await Promise.all([third, fourth]), [true, true]);
+  assert.deepEqual(asked.filter((a) => a.method === 'PUT').map((a) => a.headers['if-match']), ['"a"', '"saved-1"', '"saved-2"']);
+  assert.equal(files[FILE].text, '"four"');
+  assert.equal(S.note.dirty, false);
+});
+
 test('an editor that saves itself goes round again for what was typed during the save', async (t) => {
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });
@@ -204,14 +244,23 @@ test('a save that meets somebody else\'s asks, and the dialog finds the editor b
   assert.equal(await held.save(), false);
   assert.deepEqual(S.dialog, { kind: 'editor-conflict', editor: 'note' });
   assert.equal(S.note.dirty, true);
+  // ⚠️ While the question stands, only its answer saves: an editor that
+  // saves itself asked again every time its field lost the focus, which the
+  // dialog's own render makes happen — a dozen refused PUTs a second.
+  asked.length = 0;
+  assert.equal(await held.save(), false);
+  held.saveSoon(0);
+  await later(20);
+  assert.deepEqual(asked, []);
   const e = heldFile('note');
   assert.deepEqual([e.file, e.noun, e.which], [FILE, 'note', 'words']);
   assert.equal(heldFile('nobody'), null);
 
-  // Keep mine: written over theirs, with no etag to refuse it by.
+  // Keep mine: written over theirs, with no etag to refuse it by — the
+  // dialog closes first, but its answer is taken either way.
   gate.refuse = 0;
-  asked.length = 0;
   assert.equal(await e.save({ force: true }), true);
+  S.dialog = null;
   assert.equal(asked.find((a) => a.method === 'PUT').headers['if-match'], undefined);
   assert.equal(files[FILE].text, '"mine"');
 
