@@ -80,6 +80,62 @@ function splitName(path) {
   return { dir: path.slice(0, slash), stem: path.slice(slash, cut), ext: path.slice(cut) };
 }
 
+// A file's name as the thing to type, which Rename, Duplicate and Upload all
+// ask for the same way: the name alone in the box, the folder before it and
+// the ending after it shown but fixed — so nobody types `.js` to keep it, and
+// typing it anyway does not double it — until `open(true)` makes the box the
+// whole path. That is the mode where naming a file is also moving it. Each
+// dialog keeps its own label, its own note and its own button; `oninput` is
+// how it hears the name change. `start` is the name the box falls back on
+// when it is opened up empty.
+function nameField(start, { label, oninput }) {
+  let parts = splitName(start);
+  let whole = false;
+  const input = h('input', { 'aria-label': label });
+  const before = h('span', { class: 'fixed mono' });
+  const after = h('span', { class: 'fixed mono' });
+  // What the file will be called, in either mode.
+  const target = () => {
+    const typed = input.value.trim();
+    if (whole || !typed) return typed;
+    const { dir, ext } = parts;
+    const stem = ext && typed.length > ext.length && typed.toLowerCase().endsWith(ext.toLowerCase())
+      ? typed.slice(0, -ext.length)
+      : typed;
+    return dir + stem + ext;
+  };
+  const show = () => {
+    before.textContent = whole ? '' : parts.dir;
+    after.textContent = whole ? '' : parts.ext;
+  };
+  // Another name altogether, in pieces.
+  const set = (path) => {
+    parts = splitName(path);
+    whole = false;
+    input.value = parts.stem;
+    show();
+  };
+  input.addEventListener('input', oninput);
+  set(start);
+  return {
+    node: h('div', { class: 'name-row' }, before, input, after),
+    input,
+    target,
+    set,
+    get whole() { return whole; },
+    // The name carries across: opened up, the box shows the whole of it as it
+    // stands; closed again, the same name back in pieces.
+    open(to) {
+      const path = target() || start;
+      whole = to;
+      if (whole) input.value = path;
+      else { parts = splitName(path); input.value = parts.stem; }
+      show();
+    },
+  };
+}
+const WHOLE_NAME = 'Change the folder or the ending too';
+
 // The name a duplicate starts with: `-copy` before the extension, counting up
 // past any name already taken, so the dialog never opens on a collision.
 function duplicateName(from) {
@@ -154,6 +210,17 @@ export function dialogFor(d) {
     return h('div', { class: 'backdrop', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, box);
   };
   const cancel = h('button', { class: 'quiet', text: 'Cancel', onclick: close });
+  // A question with one answer: what it will mean — a sentence each, or a
+  // node where one is a hint — then Cancel and the button that does it,
+  // crimson unless told it destroys nothing. Pressed, the question goes first
+  // and `act` runs after it, so a second press has nothing to land on; what
+  // went wrong is `act`'s own to say.
+  const ask = (title, words, { go, act, danger = true }) => wrap(title,
+    ...[words].flat().map((w) => (typeof w === 'string' ? h('p', { text: w }) : w)),
+    h('div', { class: 'actions' }, cancel, h('button', {
+      class: danger ? 'danger' : 'filled', text: go, onclick: async () => { close(); await act(); },
+    })));
+  const hint = (text) => h('p', { class: 'hint muted', text });
   // Room for a row of sliders. Everything else is a question with one answer
   // and stays narrow.
   const wide = (title, ...body) => {
@@ -276,32 +343,29 @@ export function dialogFor(d) {
   // Unarchive in the same ···, which asks nothing (spec/ §11).
   if (d.kind === 'archive') {
     const { kind } = S.project;
-    return wrap(`Archive this ${kind}?`,
-      h('p', {
-        text: {
-          chat: 'Nobody will be able to talk in it any more; what was said stays readable.',
-          gallery: 'Nobody will be able to change it or talk in it any more. Everything in it stays where it is.',
-          game: 'Nobody will be able to change it or talk in it any more. People can still play it at its address, and its scores stay.',
-        }[kind],
-      }),
-      h('p', { class: 'hint muted', text: 'You can unarchive it again whenever you like, from the same place.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Archive it',
-        onclick: async () => {
-          const res = await api('POST', `/api/projects/${S.slug}/archive`);
-          close();
-          if (!res.ok) {
-            say(problem(res, 'Could not archive it.'), true);
-            return;
-          }
-          // Said now rather than learnt from the refetch: the way out of a
-          // game lands its pending commit, and an archived game refuses that.
-          S.project.archived = true;
-          // Archiving the game you are already in is not somewhere new to go
-          // Back from, even though it changes what the bar offers.
-          await urlAs('replace', () => openProject(S.slug));
-        },
-      })));
+    return ask(`Archive this ${kind}?`, [
+      {
+        chat: 'Nobody will be able to talk in it any more; what was said stays readable.',
+        gallery: 'Nobody will be able to change it or talk in it any more. Everything in it stays where it is.',
+        game: 'Nobody will be able to change it or talk in it any more. People can still play it at its address, and its scores stay.',
+      }[kind],
+      hint('You can unarchive it again whenever you like, from the same place.'),
+    ], {
+      go: 'Archive it',
+      act: async () => {
+        const res = await api('POST', `/api/projects/${S.slug}/archive`);
+        if (!res.ok) {
+          say(problem(res, 'Could not archive it.'), true);
+          return;
+        }
+        // Said now rather than learnt from the refetch: the way out of a
+        // game lands its pending commit, and an archived game refuses that.
+        S.project.archived = true;
+        // Archiving the game you are already in is not somewhere new to go
+        // Back from, even though it changes what the bar offers.
+        await urlAs('replace', () => openProject(S.slug));
+      },
+    });
   }
 
   // The whole prompt behind a reply's receipt, exactly as it was sent.
@@ -322,57 +386,34 @@ export function dialogFor(d) {
   // up; that is the mode where a rename is also a move, and what that will
   // mean is said before it happens rather than found out afterwards.
   if (d.kind === 'rename-file') {
-    let parts = splitName(d.path);
-    let whole = false;
-    const path = h('input', { 'aria-label': 'New name' });
-    const before = h('span', { class: 'fixed mono' });
-    const after = h('span', { class: 'fixed mono' });
     const label = h('label');
     const note = h('div', { class: 'hint muted' });
     const more = h('button', { class: 'link tiny' });
     const rename = h('button', { class: 'filled', text: 'Rename it' });
-    // What the file will be called, in either mode.
-    const target = () => {
-      const typed = path.value.trim();
-      if (whole || !typed) return typed;
-      const { dir, ext } = parts;
-      const stem = ext && typed.length > ext.length && typed.toLowerCase().endsWith(ext.toLowerCase())
-        ? typed.slice(0, -ext.length)
-        : typed;
-      return dir + stem + ext;
-    };
     const check = () => {
-      const to = target();
+      const to = name.target();
       note.textContent = renameNote(d.path, to);
       rename.disabled = !to || to === d.path;
     };
+    const name = nameField(d.path, { label: 'New name', oninput: check });
     const show = () => {
-      label.textContent = whole ? 'New name (use / for folders)' : 'New name';
-      before.textContent = whole ? '' : parts.dir;
-      after.textContent = whole ? '' : parts.ext;
-      more.textContent = whole ? 'Just the name' : 'Change the folder or the ending too';
+      label.textContent = name.whole ? 'New name (use / for folders)' : 'New name';
+      more.textContent = name.whole ? 'Just the name' : WHOLE_NAME;
       check();
     };
-    // The name carries across: opened up, the box shows the whole of it as it
-    // stands; closed again, the same name back in pieces.
     more.addEventListener('click', () => {
-      const to = target() || d.path;
-      whole = !whole;
-      if (whole) path.value = to;
-      else { parts = splitName(to); path.value = parts.stem; }
+      name.open(!name.whole);
       show();
-      path.focus();
+      name.input.focus();
     });
-    path.addEventListener('input', check);
     rename.addEventListener('click', async () => {
-      const to = target();
+      const to = name.target();
       close();
       await renameFile(d.path, to);
     });
-    path.value = parts.stem;
     show();
     return wrap('Rename this file',
-      label, h('div', { class: 'name-row' }, before, path, after), note, more,
+      label, name.node, note, more,
       h('div', { class: 'actions' }, cancel, rename));
   }
 
@@ -398,11 +439,6 @@ export function dialogFor(d) {
     // The name, in the Rename dialog's own style: just the stem to begin
     // with, folder and ending fixed, until "Change the folder or the ending
     // too" opens the whole path.
-    let parts = splitName(d.path);
-    let whole = false;
-    const path = h('input', { 'aria-label': 'Name for the duplicate' });
-    const before = h('span', { class: 'fixed mono' });
-    const after = h('span', { class: 'fixed mono' });
     const nameLabel = h('label');
     const note = h('div', { class: 'hint muted' });
     const more = h('button', { class: 'link tiny' });
@@ -411,17 +447,8 @@ export function dialogFor(d) {
     // named here rather than quietly left out of it.
     const dirty = S.open?.path === d.path && (S.open.dirty || S.draw?.dirty);
 
-    const target = () => {
-      const typed = path.value.trim();
-      if (whole || !typed) return typed;
-      const { dir, ext } = parts;
-      const stem = ext && typed.length > ext.length && typed.toLowerCase().endsWith(ext.toLowerCase())
-        ? typed.slice(0, -ext.length)
-        : typed;
-      return dir + stem + ext;
-    };
     const check = () => {
-      const to = target();
+      const to = name.target();
       if (where.value === 'game') {
         note.textContent = to
           ? 'The bytes are copied as they are now. The two games stay strangers — this one keeps its file, and neither one hears about the other again.'
@@ -432,35 +459,26 @@ export function dialogFor(d) {
         make.disabled = !to || to === d.path;
       }
     };
+    const name = nameField(d.path, { label: 'Name for the duplicate', oninput: check });
     const show = () => {
-      nameLabel.textContent = whole ? 'Name it (use / for folders)' : 'Call it';
-      before.textContent = whole ? '' : parts.dir;
-      after.textContent = whole ? '' : parts.ext;
-      more.textContent = whole ? 'Just the name' : 'Change the folder or the ending too';
+      nameLabel.textContent = name.whole ? 'Name it (use / for folders)' : 'Call it';
+      more.textContent = name.whole ? 'Just the name' : WHOLE_NAME;
       check();
     };
-    // The name carries across: opened up, the box shows the whole of it as
-    // it stands; closed again, the same name back in pieces.
     more.addEventListener('click', () => {
-      const to = target() || d.path;
-      whole = !whole;
-      if (whole) path.value = to;
-      else { parts = splitName(to); path.value = parts.stem; }
+      name.open(!name.whole);
       show();
-      path.focus();
+      name.input.focus();
     });
-    path.addEventListener('input', check);
     // Switching destination gives the name field its own default again: the
     // free `-copy` name here, the file's own name unchanged into another game.
     const setName = (to) => {
-      parts = splitName(to);
-      whole = false;
-      path.value = parts.stem;
+      name.set(to);
       show();
     };
 
     const nameRow = h('div', {},
-      nameLabel, h('div', { class: 'name-row' }, before, path, after), note, more,
+      nameLabel, name.node, note, more,
       dirty ? h('p', { class: 'hint muted', text: 'Your unsaved changes stay here — the duplicate is of the last save.' }) : null);
 
     // Into the collection: what it is called there, what kind, and for a
@@ -509,7 +527,7 @@ export function dialogFor(d) {
         await shareArt(d.path, { kind: kind.value, name: called, who: who.value.trim() });
         return;
       }
-      const to = target();
+      const to = name.target();
       if (!to) { err.textContent = 'Give it a name.'; return; }
       close();
       if (where.value === 'game') await copyFileTo(gameSelect.value, d.path, to);
@@ -733,36 +751,8 @@ export function dialogFor(d) {
     // it later, so it is the same control. (formerly: one folder box that
     // overruled every file at once, and no way to change a name.)
     let whole = false;
-    const rows = d.items.map((item) => {
-      const row = {
-        item,
-        parts: splitName(assetPath(item.folder, item.file.name)),
-        input: h('input', { 'aria-label': `Name for ${item.file.name}` }),
-        before: h('span', { class: 'fixed mono' }),
-        after: h('span', { class: 'fixed mono' }),
-        note: h('span', { class: 'hint muted' }),
-      };
-      row.input.value = row.parts.stem;
-      // No spacer: the name box takes the room and the note keeps to the end.
-      row.el = h('div', { class: 'plan-row' },
-        h('div', { class: 'name-row' }, row.before, row.input, row.after),
-        row.note);
-      return row;
-    });
-    // What a row's file will be called, in either mode — the Rename dialog's
-    // own arithmetic.
-    const target = (row) => {
-      const typed = row.input.value.trim();
-      if (whole || !typed) return typed;
-      const { dir, ext } = row.parts;
-      const stem = ext && typed.length > ext.length && typed.toLowerCase().endsWith(ext.toLowerCase())
-        ? typed.slice(0, -ext.length)
-        : typed;
-      return dir + stem + ext;
-    };
     const more = h('button', { class: 'link tiny' });
     const ok = h('button', { class: 'filled', text: 'Add it' });
-    const planned = () => uploadPlan(rows.map((row) => ({ ...row.item, path: target(row) })));
     const check = () => {
       const plan = planned();
       plan.forEach((it, i) => {
@@ -771,27 +761,27 @@ export function dialogFor(d) {
       });
       ok.disabled = plan.every((it) => it.problem);
     };
+    const rows = d.items.map((item) => {
+      const name = nameField(assetPath(item.folder, item.file.name), {
+        label: `Name for ${item.file.name}`, oninput: check,
+      });
+      const note = h('span', { class: 'hint muted' });
+      // No spacer: the name box takes the room and the note keeps to the end.
+      return {
+        item, name, note, el: h('div', { class: 'plan-row' }, name.node, note),
+      };
+    });
+    const planned = () => uploadPlan(rows.map((row) => ({ ...row.item, path: row.name.target() })));
     const show = () => {
-      for (const row of rows) {
-        row.before.textContent = whole ? '' : row.parts.dir;
-        row.after.textContent = whole ? '' : row.parts.ext;
-      }
-      more.textContent = whole ? 'Just the names' : 'Change the folder or the ending too';
+      more.textContent = whole ? 'Just the names' : WHOLE_NAME;
       check();
     };
-    // The names carry across: opened up, each box shows the whole of its path
-    // as it stands; closed again, the same names back in pieces.
     more.addEventListener('click', () => {
-      for (const row of rows) {
-        const to = target(row) || assetPath(row.item.folder, row.item.file.name);
-        if (!whole) row.input.value = to;
-        else { row.parts = splitName(to); row.input.value = row.parts.stem; }
-      }
       whole = !whole;
+      for (const row of rows) row.name.open(whole);
       show();
-      rows[0]?.input.focus();
+      rows[0]?.name.input.focus();
     });
-    for (const row of rows) row.input.addEventListener('input', check);
     show();
     ok.addEventListener('click', async () => {
       const plan = planned().filter((it) => !it.problem);
@@ -1477,65 +1467,49 @@ export function dialogFor(d) {
   // picked it keep theirs, because picking copies the bytes in — which is
   // the thing that makes this safe to offer at all, and worth saying.
   if (d.kind === 'unshare-art') {
-    return wrap(`Take ${d.art.name} out of the collection?`,
-      h('p', { text: 'Nobody will be offered it again, and this is the only copy — there are no Versions to bring it back from.' }),
-      h('p', { class: 'hint muted', text: 'Any game that already used it keeps its own copy. Taking it out here changes nothing in a game.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Take it out',
-        onclick: async () => { close(); await unshareArt(d.art); },
-      })));
+    return ask(`Take ${d.art.name} out of the collection?`, [
+      'Nobody will be offered it again, and this is the only copy — there are no Versions to bring it back from.',
+      hint('Any game that already used it keeps its own copy. Taking it out here changes nothing in a game.'),
+    ], { go: 'Take it out', act: () => unshareArt(d.art) });
   }
 
   // A gallery has no Recall, so this one says so (server/galleries.js).
   if (d.kind === 'remove-item') {
-    return wrap(`Take ${d.item.name} out of the gallery?`,
-      h('p', { text: 'A gallery keeps no Versions to bring it back from — you would have to add it again.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Take it out',
-        onclick: async () => {
-          close();
+    return ask(`Take ${d.item.name} out of the gallery?`,
+      'A gallery keeps no Versions to bring it back from — you would have to add it again.', {
+        go: 'Take it out',
+        act: async () => {
           if (S.galleryOpen === d.item.id) S.galleryOpen = null;
           const res = await api('DELETE', `/api/projects/${S.slug}/items/${d.item.id}`);
           if (!res.ok) say(problem(res, 'Could not take it out.'), true);
           await reloadGallery();
         },
-      })));
+      });
   }
 
   // A gallery's link, replaced or stopped (gallery.js, Share): both end the
   // link people already have, which is the thing to say before it happens.
   if (d.kind === 'new-link' || d.kind === 'stop-sharing') {
     const renew = d.kind === 'new-link';
-    return wrap(renew ? 'Make a new link?' : 'Stop sharing this gallery?',
-      h('p', {
-        text: renew
-          ? 'The link you have now stops working, for everybody you sent it to. Only people you send the new one to can open it.'
-          : 'The link stops working, for everybody you sent it to. Only people in the studio can see the gallery again.',
-      }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: renew ? 'Make a new link' : 'Stop sharing',
-        onclick: async () => { close(); await shareLink(renew); },
-      })));
+    return ask(renew ? 'Make a new link?' : 'Stop sharing this gallery?',
+      renew
+        ? 'The link you have now stops working, for everybody you sent it to. Only people you send the new one to can open it.'
+        : 'The link stops working, for everybody you sent it to. Only people in the studio can see the gallery again.',
+      { go: renew ? 'Make a new link' : 'Stop sharing', act: () => shareLink(renew) });
   }
 
   if (d.kind === 'delete-file') {
-    return wrap(`Delete ${d.path}?`,
-      h('p', { text: 'You can always bring it back from Versions.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Delete it',
-        onclick: async () => { close(); await deleteFile(d.path); },
-      })));
+    return ask(`Delete ${d.path}?`, 'You can always bring it back from Versions.', {
+      go: 'Delete it', act: () => deleteFile(d.path),
+    });
   }
 
   // Unlike a file, a deleted score has no Versions to come back from: scores
   // live in the database, not the working tree, so this one says so.
   if (d.kind === 'clear-scores') {
-    return wrap('Delete all the scores?',
-      h('p', { text: 'The whole board, gone for good. The scoreboard itself stays on.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Delete them all',
-        onclick: async () => { close(); if (await clearScores()) render(); },
-      })));
+    return ask('Delete all the scores?', 'The whole board, gone for good. The scoreboard itself stays on.', {
+      go: 'Delete them all', act: async () => { if (await clearScores()) render(); },
+    });
   }
 
   // Taking an achievement out of the file hides what players earned rather
@@ -1543,16 +1517,11 @@ export function dialogFor(d) {
   // it (spec.md §3), so the warning is about the players, not about data.
   if (d.kind === 'remove-achievement') {
     const who = d.players === 1 ? 'One player has' : `${d.players} players have`;
-    return wrap(d.name ? `Delete ${d.name}?` : 'Delete this achievement?',
-      h('p', {
-        text: d.players
-          ? `${who} have already earned this achievement. If you bring it back, they'll have it again.`
-          : 'Nobody has earned this achievement yet.',
-      }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'danger', text: 'Delete',
-        onclick: () => { close(); d.remove(); render(); },
-      })));
+    return ask(d.name ? `Delete ${d.name}?` : 'Delete this achievement?',
+      d.players
+        ? `${who} already earned this achievement. If you bring it back, they'll have it again.`
+        : 'Nobody has earned this achievement yet.',
+      { go: 'Delete', act: () => { d.remove(); render(); } });
   }
 
   if (d.kind === 'fork') {
@@ -1609,22 +1578,16 @@ export function dialogFor(d) {
   }
 
   if (d.kind === 'restore') {
-    return wrap('Bring back this version?',
-      h('p', { text: `${d.path} will go back to how it was at ${d.short}. Nothing is lost — this adds a new version.` }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: 'Bring it back',
-        onclick: async () => { close(); await restore(d.sha, d.path); },
-      })));
+    return ask('Bring back this version?',
+      `${d.path} will go back to how it was at ${d.short}. Nothing is lost — this adds a new version.`,
+      { go: 'Bring it back', danger: false, act: () => restore(d.sha, d.path) });
   }
 
   if (d.kind === 'rollback') {
-    return wrap('Bring the whole game back?',
-      h('p', { text: `Every file goes back to how it was at ${d.short}. Anything made since then is taken away.` }),
-      h('p', { text: 'Nothing is lost — this adds a new version, so you can come back from it too.' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: 'Bring it all back',
-        onclick: async () => { close(); await rollback(d.sha); },
-      })));
+    return ask('Bring the whole game back?', [
+      `Every file goes back to how it was at ${d.short}. Anything made since then is taken away.`,
+      'Nothing is lost — this adds a new version, so you can come back from it too.',
+    ], { go: 'Bring it all back', danger: false, act: () => rollback(d.sha) });
   }
 
   if (d.kind === 'conflict') {

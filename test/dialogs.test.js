@@ -2,7 +2,9 @@
 // dialog that closes on a refusal has told somebody the thing was done.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { install, all, textOf, press } from './dom-stand-in.js';
+import {
+  install, all, withClass, textOf, press,
+} from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
@@ -34,5 +36,214 @@ test('a helper that could not be deleted is still asked about, and it is said', 
   assert.equal(S.dialog?.kind, 'delete-agent', 'the question stays open');
   assert.equal(S.banner.bad, true);
   assert.match(S.banner.message, /only whoever made a helper/);
+  S.dialog = null;
+});
+
+/* A question with one answer ------------------------------------------------- */
+
+// Nine dialogs are one shape (`ask`): what it will mean, Cancel, and the
+// button that does it — crimson where something goes, the studio's own where
+// nothing is lost. Pressed, the question goes first and the doing after.
+test('a confirm is its sentences, Cancel and one button; pressed, it closes and then does it', async () => {
+  const asked = game();
+  const shape = (d) => {
+    S.dialog = d;
+    const tree = dialogFor(d);
+    const buttons = all(tree).filter((n) => n.tag === 'button');
+    return { tree, said: all(tree).filter((n) => n.tag === 'p').map((n) => n.className), buttons };
+  };
+
+  const file = shape({ kind: 'delete-file', path: 'js/game.js' });
+  assert.deepEqual(file.buttons.map((b) => [b.className, textOf(b)]), [['quiet', 'Cancel'], ['danger', 'Delete it']]);
+  assert.deepEqual(file.said, [''], 'one plain sentence');
+  await press(file.buttons[1]);
+  assert.equal(S.dialog, null);
+  assert.deepEqual([asked[0].method, asked[0].url], ['DELETE', '/api/projects/tank/files/js/game.js']);
+
+  // Nothing is lost by bringing a version back, so it is not crimson.
+  const back = shape({ kind: 'rollback', short: 'abc1234', sha: 'abc' });
+  assert.deepEqual(back.buttons.map((b) => b.className), ['quiet', 'filled']);
+  assert.deepEqual(back.said, ['', '']);
+  S.dialog = null;
+
+  // A hint is the small one, and the answer may be the caller's own.
+  let removed = 0;
+  const gone = shape({ kind: 'remove-achievement', name: 'Frog friend', players: 2, remove: () => { removed += 1; } });
+  // ⚠️ It said "2 players have have already earned" until 2026-12-29.
+  assert.match(textOf(gone.tree), /2 players have already earned this achievement\./);
+  assert.match(textOf(shape({ kind: 'remove-achievement', name: '', players: 1, remove() {} }).tree), /One player has already earned/);
+  await press(gone.buttons[1]);
+  assert.equal(removed, 1);
+  assert.equal(S.dialog, null);
+
+  // Archive asks the studio after the question has gone, so a second press
+  // has nothing to land on; refused, it says so and the game is as it was.
+  asked.length = 0;
+  const archive = shape({ kind: 'archive' });
+  assert.deepEqual(archive.said, ['', 'hint muted']);
+  globalThis.fetch = async (url, opts = {}) => {
+    asked.push({ method: opts.method, url });
+    return new Response(JSON.stringify({ error: 'a published game cannot be archived' }), {
+      status: 409, headers: { 'content-type': 'application/json' },
+    });
+  };
+  await press(archive.buttons[1]);
+  assert.deepEqual(asked, [{ method: 'POST', url: '/api/projects/tank/archive' }]);
+  assert.equal(S.dialog, null);
+  assert.match(S.banner.message, /published game cannot be archived/);
+  assert.notEqual(S.project.archived, true);
+});
+
+/* Naming a file -------------------------------------------------------------- */
+
+// Rename, Duplicate and Upload name a file the same way (`nameField`): the
+// name alone in the box, its folder before it and its ending after it shown
+// but fixed, and one link that opens the box up to the whole path.
+
+const inputs = (tree) => all(tree).filter((n) => n.tag === 'input');
+const fixed = (tree) => withClass(tree, 'fixed').map(textOf);
+const type = (input, text) => { input.value = text; input.handlers.get('input')?.(); };
+const link = (tree) => withClass(tree, 'link')[0];
+
+// A game with two files, and every request the dialog makes written down.
+function game() {
+  S.me = { id: 1, display_name: 'Dann' };
+  S.slug = 'tank';
+  S.project = { slug: 'tank', kind: 'game', name: 'Tank', can_edit: true };
+  S.projects = [];
+  S.files = [{ path: 'assets/hero.png' }, { path: 'js/game.js' }];
+  S.open = null;
+  const asked = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    asked.push({ method: opts.method ?? 'GET', url, body: typeof opts.body === 'string' ? JSON.parse(opts.body) : null });
+    return new Response(JSON.stringify({ files: S.files }), { status: 200, headers: { 'content-type': 'application/json', etag: '"1"' } });
+  };
+  return asked;
+}
+
+test('renaming a file asks for the name alone, its folder and its ending fixed around it', async () => {
+  const asked = game();
+  S.dialog = { kind: 'rename-file', path: 'assets/hero.png' };
+  const tree = dialogFor(S.dialog);
+  const [box] = inputs(tree);
+  const rename = button(tree, 'Rename it');
+  assert.equal(box.value, 'hero');
+  assert.deepEqual(fixed(tree), ['assets/', '.png']);
+  assert.equal(textOf(all(tree).find((n) => n.tag === 'label')), 'New name');
+  assert.equal(textOf(link(tree)), 'Change the folder or the ending too');
+  assert.equal(rename.disabled, true, 'the name it has is not a new one');
+
+  // The ending typed anyway is not doubled.
+  type(box, 'villain.PNG');
+  assert.equal(rename.disabled, false);
+  await press(rename);
+  assert.deepEqual(asked[0], {
+    method: 'POST', url: '/api/projects/tank/files/move', body: { from: 'assets/hero.png', to: 'assets/villain.png' },
+  });
+  assert.equal(S.dialog, null);
+});
+
+test('one link opens a name up to its whole path, and the name carries across both ways', () => {
+  game();
+  S.dialog = { kind: 'rename-file', path: 'assets/hero.png' };
+  const tree = dialogFor(S.dialog);
+  const [box] = inputs(tree);
+  type(box, 'villain');
+  press(link(tree));
+  assert.equal(box.value, 'assets/villain.png', 'the whole of it, as it stood');
+  assert.deepEqual(fixed(tree), ['', '']);
+  assert.equal(textOf(all(tree).find((n) => n.tag === 'label')), 'New name (use / for folders)');
+  assert.equal(textOf(link(tree)), 'Just the name');
+  assert.equal(box.focused, true);
+
+  // Somewhere else, with another ending: closed again, those are the fixed ones.
+  type(box, 'art/boss.gif');
+  press(link(tree));
+  assert.equal(box.value, 'boss');
+  assert.deepEqual(fixed(tree), ['art/', '.gif']);
+  assert.equal(textOf(link(tree)), 'Change the folder or the ending too');
+
+  // An empty box opened up is the name the file has.
+  type(box, '');
+  assert.equal(button(tree, 'Rename it').disabled, true, 'nothing typed is no name');
+  press(link(tree));
+  assert.equal(box.value, 'assets/hero.png');
+  S.dialog = null;
+});
+
+test('a duplicate starts on a name nothing has, and switching where it goes starts the name again', async () => {
+  const asked = game();
+  S.files.push({ path: 'assets/hero-copy.png' });
+  S.projects = [{ slug: 'kart', name: 'Kart', kind: 'game', can_edit: true }];
+  S.dialog = { kind: 'duplicate-file', path: 'assets/hero.png' };
+  const tree = dialogFor(S.dialog);
+  const [where] = all(tree).filter((n) => n.tag === 'select');
+  const box = inputs(tree).find((n) => n.attrs['aria-label'] === 'Name for the duplicate');
+  const make = button(tree, 'Duplicate it');
+  const label = () => textOf(all(tree).filter((n) => n.tag === 'label').find((n) => /^(Call it|Name it)/.test(textOf(n))));
+  assert.equal(box.value, 'hero-copy-2', 'counted past the copy already there');
+  assert.deepEqual(fixed(tree), ['assets/', '.png']);
+  assert.equal(label(), 'Call it');
+  assert.equal(make.disabled, false);
+
+  // Opened up, then sent somewhere else: the name is the file's own again,
+  // in pieces — a second game has no hero.png to collide with.
+  press(link(tree));
+  assert.equal(box.value, 'assets/hero-copy-2.png');
+  assert.equal(label(), 'Name it (use / for folders)');
+  where.value = 'game';
+  where.handlers.get('change')();
+  assert.equal(box.value, 'hero');
+  assert.deepEqual(fixed(tree), ['assets/', '.png']);
+  assert.equal(textOf(link(tree)), 'Change the folder or the ending too');
+  assert.equal(make.disabled, false, 'the same name is fine in another game');
+
+  // Back here, its own name is not a duplicate's.
+  where.value = 'here';
+  where.handlers.get('change')();
+  assert.equal(box.value, 'hero-copy-2');
+  type(box, 'hero');
+  assert.equal(make.disabled, true);
+  type(box, 'hero-two');
+  await press(make);
+  assert.deepEqual(asked[0], {
+    method: 'POST', url: '/api/projects/tank/files/duplicate', body: { from: 'assets/hero.png', to: 'assets/hero-two.png' },
+  });
+});
+
+test('an upload names every file the same way, and one link opens them all', async () => {
+  const asked = game();
+  const file = (name, type) => ({ name, type, size: 2048 });
+  S.dialog = {
+    kind: 'upload',
+    items: [
+      { file: file('My Hero!.PNG', 'image/png'), folder: 'assets' },
+      { file: file('boom.wav', 'audio/wav'), folder: 'assets/sounds' },
+    ],
+  };
+  const tree = dialogFor(S.dialog);
+  const [one, two] = inputs(tree);
+  assert.deepEqual([one.value, two.value], ['my-hero', 'boom'], 'each file’s own name, tidied');
+  assert.deepEqual(fixed(tree), ['assets/', '.png', 'assets/sounds/', '.wav']);
+  assert.equal(textOf(link(tree)), 'Change the folder or the ending too');
+
+  // Two files wanting one name: the second is not sent, and says why.
+  type(two, 'boom');
+  press(link(tree));
+  assert.deepEqual([one.value, two.value], ['assets/my-hero.png', 'assets/sounds/boom.wav']);
+  assert.deepEqual(fixed(tree), ['', '', '', '']);
+  assert.equal(textOf(link(tree)), 'Just the names');
+  type(two, 'assets/my-hero.png');
+  assert.match(textOf(withClass(tree, 'plan-row')[1]), /another one of these wants the same name/);
+
+  type(two, 'music/boom.wav');
+  press(link(tree));
+  assert.deepEqual([one.value, two.value], ['my-hero', 'boom']);
+  assert.deepEqual(fixed(tree), ['assets/', '.png', 'music/', '.wav']);
+
+  await press(button(tree, 'Add it'));
+  assert.deepEqual(asked.filter((a) => a.method === 'PUT').map((a) => a.url), [
+    '/api/projects/tank/files/assets/my-hero.png', '/api/projects/tank/files/music/boom.wav',
+  ]);
   S.dialog = null;
 });
