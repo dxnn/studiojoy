@@ -19,7 +19,7 @@ import { listTree } from '../files/tree.js';
 import { listErrors, errorPublic } from '../runtime.js';
 import {
   requireProject, projectDirFor, authorFor, requireString, optionalBool,
-  messagePublic, isArchived, hasTree, aKind,
+  messagePublic, isArchived, hasTree, aKind, projectUpdated,
 } from './helpers.js';
 import { startGallery, galleryPublic } from '../galleries.js';
 import { PROJECT_KINDS, tx } from '../db.js';
@@ -195,6 +195,18 @@ function projectPublic(ctx, row, user = null) {
   };
 }
 
+// The slug a new project gets. An explicit one wins; otherwise it is derived
+// from the name. Deriving can fail — a name of only punctuation has no slug —
+// so ask rather than invent. And nobody else's.
+function freeSlug(ctx, body, name) {
+  const checked = checkSlug(body.slug === undefined ? slugify(name) : body.slug);
+  if (!checked.ok) throw new HttpError(400, `${checked.reason} (pass an explicit slug)`);
+  if (ctx.db.prepare('SELECT 1 FROM projects WHERE slug = ?').get(checked.slug)) {
+    throw new HttpError(409, `the slug '${checked.slug}' is taken`);
+  }
+  return checked.slug;
+}
+
 export function projectRoutes(r) {
   r.get('/api/projects', (ctx) => {
     const user = requireAuth(ctx);
@@ -211,18 +223,7 @@ export function projectRoutes(r) {
       throw new HttpError(400, `kind must be one of ${PROJECT_KINDS.join(', ')}`);
     }
 
-    // An explicit slug wins; otherwise derive one. Deriving can fail — a name
-    // of only punctuation has no slug — so ask rather than invent.
-    const requested = body.slug === undefined ? slugify(name) : body.slug;
-    const checked = checkSlug(requested);
-    if (!checked.ok) {
-      throw new HttpError(400, `${checked.reason} (pass an explicit slug)`);
-    }
-    const slug = checked.slug;
-
-    if (ctx.db.prepare('SELECT 1 FROM projects WHERE slug = ?').get(slug)) {
-      throw new HttpError(409, `the slug '${slug}' is taken`);
-    }
+    const slug = freeSlug(ctx, body, name);
 
     // A starter tree rather than a blank page (spec.md §4). Checked before
     // anything touches the disk, so a typo creates nothing.
@@ -523,9 +524,7 @@ export function projectRoutes(r) {
 
     const row = ctx.db.prepare('SELECT * FROM projects WHERE id = ?').get(project.id);
     ctx.broker.broadcast('chats.changed', { project_slug: project.slug });
-    ctx.broker.broadcast('project.updated', {
-      slug: row.slug, name: row.name, type: row.type, archived: false,
-    });
+    projectUpdated(ctx, row, { type: row.type, archived: false });
     json(ctx.res, 200, {
       ...projectPublic(ctx, row, user),
       chats: listChats(ctx.db, row.id).map(chatPublic),
@@ -573,14 +572,7 @@ export function projectRoutes(r) {
     }
     const body = await readJson(ctx.req);
     const name = requireString(body.name, 'name', { max: MAX_PROJECT_NAME });
-
-    const requested = body.slug === undefined ? slugify(name) : body.slug;
-    const checked = checkSlug(requested);
-    if (!checked.ok) throw new HttpError(400, `${checked.reason} (pass an explicit slug)`);
-    const slug = checked.slug;
-    if (ctx.db.prepare('SELECT 1 FROM projects WHERE slug = ?').get(slug)) {
-      throw new HttpError(409, `the slug '${slug}' is taken`);
-    }
+    const slug = freeSlug(ctx, body, name);
 
     const srcDir = projectDirFor(ctx, source);
     const dstDir = projectDirFor(ctx, { slug });
@@ -648,9 +640,7 @@ export function projectRoutes(r) {
     if (!person) throw new HttpError(404, 'no such person');
 
     addAuthor(ctx.db, project.id, person.id, user.id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1,
-    });
+    projectUpdated(ctx, project);
     json(ctx.res, 201, { authors: listAuthors(ctx.db, project.id) });
   });
 
@@ -662,9 +652,7 @@ export function projectRoutes(r) {
     if (!Number.isInteger(id)) throw new HttpError(404, 'no such person');
 
     removeAuthor(ctx.db, project.id, id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1,
-    });
+    projectUpdated(ctx, project);
     json(ctx.res, 200, { authors: listAuthors(ctx.db, project.id) });
   });
 
@@ -679,9 +667,7 @@ export function projectRoutes(r) {
     if (open === undefined) throw new HttpError(400, 'open_edit is required');
 
     ctx.db.prepare('UPDATE projects SET open_edit = ? WHERE id = ?').run(open ? 1 : 0, project.id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1,
-    });
+    projectUpdated(ctx, project);
     json(ctx.res, 200, { open_edit: open });
   });
 
@@ -706,9 +692,7 @@ export function projectRoutes(r) {
         .run(published ? 1 : 0, project.id);
       if (published) settleJoy(ctx.db, { ...project, published: 1 });
     });
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1, published,
-    });
+    projectUpdated(ctx, project, { published });
     json(ctx.res, 200, { slug: project.slug, published });
   });
 
@@ -731,9 +715,7 @@ export function projectRoutes(r) {
       throw new HttpError(409, 'a stamp is earned or taken back one at a time');
     }
     ctx.db.prepare('UPDATE projects SET stage = ? WHERE id = ?').run(stage, project.id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1, stage,
-    });
+    projectUpdated(ctx, project, { stage });
     json(ctx.res, 200, { slug: project.slug, stage });
   });
 
@@ -770,9 +752,7 @@ export function projectRoutes(r) {
     // an archived game's Versions is complete the moment it is archived.
     await ctx.pending.settle(project.slug);
     ctx.db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(project.id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: true,
-    });
+    projectUpdated(ctx, project, { archived: true });
     json(ctx.res, 200, { slug: project.slug, archived: true });
   });
 
@@ -785,9 +765,7 @@ export function projectRoutes(r) {
     const project = originatorsProject(ctx, 'unarchive');
     if (!project.archived) throw new HttpError(409, 'project is not archived');
     ctx.db.prepare('UPDATE projects SET archived = 0 WHERE id = ?').run(project.id);
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: false,
-    });
+    projectUpdated(ctx, project, { archived: false });
     json(ctx.res, 200, { slug: project.slug, archived: false });
   });
 }

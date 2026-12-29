@@ -203,6 +203,19 @@ export function createDeepSeek({
 }) {
   if (!apiKey) throw new Error('createDeepSeek requires an apiKey');
 
+  // One request, opened. The caller's controller is what its idle timer
+  // stops, and what it says when this throws is the caller's own: only
+  // `complete` says the API did not answer in time.
+  const post = (body, controller, signal) => fetchImpl(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(body),
+    signal: stopsFor(controller, signal),
+  });
+
   // A whole request with a whole answer, for the studio's own small asks —
   // the fill and the stand-in maker (spec.md §6). No tools, no trace, no
   // events: they have nothing to show while they wait and nothing to do with
@@ -238,15 +251,7 @@ export function createDeepSeek({
 
     let res;
     try {
-      res = await fetchImpl(`${baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: stopsFor(controller, signal),
-      });
+      res = await post(body, controller, signal);
     } catch (err) {
       clearTimeout(timer);
       if (signal?.aborted) throw cancelled();
@@ -311,15 +316,7 @@ export function createDeepSeek({
 
       let res;
       try {
-        res = await fetchImpl(`${baseUrl}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify(body),
-          signal: stopsFor(controller, signal),
-        });
+        res = await post(body, controller, signal);
       } catch (err) {
         clearTimeout(timer);
         if (signal?.aborted) throw cancelled();

@@ -3,7 +3,9 @@ import { readJson } from '../http/body.js';
 import { requireAuth } from '../auth.js';
 import { tx } from '../db.js';
 import { THINKING_LEVELS, DEFAULT_THINKING } from '../llm/deepseek.js';
-import { requireProject, requireString, optionalBool } from './helpers.js';
+import {
+  requireProject, requireString, optionalBool, projectUpdated,
+} from './helpers.js';
 import { requireChat, assertBotsAllowed, MAX_AGENTS_PER_CHAT } from '../chats.js';
 
 const MAX_AGENT_NAME = 100;
@@ -165,9 +167,7 @@ export function agentRoutes(r) {
          VALUES (?, ?, ?, ?, ?)`,
       )
       .run(chat.id, agent.id, chatty ? 1 : 0, user.id, new Date().toISOString());
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1,
-    });
+    projectUpdated(ctx, project);
     json(ctx.res, 201, { agent_id: agent.id, name: agent.name, chatty, chat_id: chat.id });
   });
 
@@ -221,9 +221,7 @@ export function agentRoutes(r) {
       .prepare('DELETE FROM chat_agents WHERE chat_id = ? AND agent_id = ?')
       .run(chat.id, agentId).changes;
     if (changed === 0) throw new HttpError(404, 'not in this chat');
-    ctx.broker.broadcast('project.updated', {
-      slug: project.slug, name: project.name, archived: project.archived === 1,
-    });
+    projectUpdated(ctx, project);
     noContent(ctx.res);
   });
 }

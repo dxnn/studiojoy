@@ -81,12 +81,7 @@ function paint(ctx, px, st) {
   const { selected } = st;
   const model = st.model.levels[st.at];
   const c = planColours();
-  ctx.fillStyle = c.deep;
-  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= WORLD.width; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke(); }
-  for (let y = 0; y <= WORLD.height; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke(); }
+  paper(ctx, WORLD, c.deep);
 
   model.bodies.forEach((b, i) => {
     ctx.fillStyle = b.kind === 'target' ? c.accent : FILL[b.kind];

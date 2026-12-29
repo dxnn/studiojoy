@@ -70,6 +70,15 @@ export function projectDirFor(ctx, project) {
   return path.join(path.resolve(ctx.gamesDir), project.slug);
 }
 
+// Something about a project's row changed that every open studio shows: who
+// may change it, who is in its chats, whether it is published or archived.
+// `more` is what just changed, where the row handed in is from before it.
+export function projectUpdated(ctx, project, more = {}) {
+  ctx.broker.broadcast('project.updated', {
+    slug: project.slug, name: project.name, archived: project.archived === 1, ...more,
+  });
+}
+
 // Identity for a git commit made on a person's behalf.
 export function authorFor(user) {
   return { name: user.display_name, email: user.email };

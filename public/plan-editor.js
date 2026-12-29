@@ -134,6 +134,17 @@ export function planColours() {
   };
 }
 
+// What a plan is drawn on: the game's deep colour, ruled faintly every 60 of
+// the world's own units, so a drag has something to be judged against.
+export function paper(ctx, world, deep) {
+  ctx.fillStyle = deep;
+  ctx.fillRect(0, 0, world.width, world.height);
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= world.width; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, world.height); ctx.stroke(); }
+  for (let y = 0; y <= world.height; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(world.width, y); ctx.stroke(); }
+}
+
 /* Levels -------------------------------------------------------------------- */
 
 // The level being worked on, kept inside the list.

@@ -25,7 +25,7 @@ import { toggleNotify, notifyState } from './notify.js';
 import { createSound } from './sound-editor.js';
 import { pickToUpload } from './upload.js';
 import { showArc } from './arc-card.js';
-import { addMultiplayer, hasMultiplayer } from './overview.js';
+import { addMultiplayer, hasMultiplayer, copyLink } from './overview.js';
 
 /* Matching ------------------------------------------------------------------ */
 
@@ -220,15 +220,6 @@ function gameActions(p) {
     act('archive', 'overview', '', 'Put the game away', 'Out of sight, and you can bring it back',
       'archive delete bin trash remove hide throw away get rid destroy erase', choice('archive')?.onPick),
   ].filter(Boolean);
-}
-
-async function copyLink(p) {
-  try {
-    await navigator.clipboard.writeText(p.play_url);
-    say('Copied the link.');
-  } catch {
-    say(`The link is ${p.play_url}`);
-  }
 }
 
 // What is the studio's rather than a game's, and everything by its name.

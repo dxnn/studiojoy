@@ -74,7 +74,7 @@ function typeName(p) {
   return bare.charAt(0).toUpperCase() + bare.slice(1);
 }
 
-async function copyLink(p) {
+export async function copyLink(p) {
   try {
     await navigator.clipboard.writeText(p.play_url);
     say('Copied the link.');

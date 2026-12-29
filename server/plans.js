@@ -24,11 +24,14 @@ export function createPlan(db, {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     messageId, projectId, chatId, request,
-    JSON.stringify(pieces.map((p) => ({ ...p, status: 'todo', message_id: null, note: null }))),
+    JSON.stringify(pieces.map(fresh)),
     status, now, now, summary, JSON.stringify(assumptions), begun ? 1 : 0,
   );
   return planFor(db, messageId);
 }
+
+// A piece nobody has started: no reply of its own yet, nothing said about it.
+const fresh = (p) => ({ ...p, status: 'todo', message_id: null, note: null });
 
 const parse = (row) => (row ? {
   ...row,
@@ -41,27 +44,19 @@ export const planFor = (db, messageId) => parse(
   db.prepare('SELECT * FROM plans WHERE message_id = ?').get(messageId),
 );
 
-// The plan a new message in this chat would pick up: the newest paused one.
-export const pausedPlan = (db, chatId) => parse(
+// The newest plan in this chat that is in one state.
+const newestPlan = (db, chatId, status) => parse(
   db.prepare(
-    `SELECT * FROM plans WHERE chat_id = ? AND status = 'paused'
+    `SELECT * FROM plans WHERE chat_id = ? AND status = ?
       ORDER BY message_id DESC LIMIT 1`,
-  ).get(chatId),
+  ).get(chatId, status),
 );
 
+// The plan a new message in this chat would pick up: the newest paused one.
+export const pausedPlan = (db, chatId) => newestPlan(db, chatId, 'paused');
 // A plan waiting to be built, and one somebody just pressed Build on.
-export const draftPlan = (db, chatId) => parse(
-  db.prepare(
-    `SELECT * FROM plans WHERE chat_id = ? AND status = 'draft'
-      ORDER BY message_id DESC LIMIT 1`,
-  ).get(chatId),
-);
-export const queuedPlan = (db, chatId) => parse(
-  db.prepare(
-    `SELECT * FROM plans WHERE chat_id = ? AND status = 'queued'
-      ORDER BY message_id DESC LIMIT 1`,
-  ).get(chatId),
-);
+export const draftPlan = (db, chatId) => newestPlan(db, chatId, 'draft');
+export const queuedPlan = (db, chatId) => newestPlan(db, chatId, 'queued');
 
 export function setPlanStatus(db, messageId, status, now = new Date().toISOString()) {
   db.prepare('UPDATE plans SET status = ?, updated_at = ? WHERE message_id = ?')
@@ -89,7 +84,7 @@ export function editPlan(db, messageId, {
   const done = plan.pieces.filter((p) => p.status === 'done');
   const left = pieces === undefined
     ? plan.pieces.filter((p) => p.status !== 'done')
-    : pieces.map((p) => ({ ...p, status: 'todo', message_id: null, note: null }));
+    : pieces.map(fresh);
   db.prepare(
     `UPDATE plans SET summary = ?, assumptions = ?, pieces = ?, edited = 1, updated_at = ?
       WHERE message_id = ?`,
@@ -107,7 +102,7 @@ export function settlePieces(db, messageId, left, now = new Date().toISOString()
   if (!plan) return null;
   const done = plan.pieces.filter((p) => p.status === 'done');
   db.prepare('UPDATE plans SET pieces = ?, edited = 0, updated_at = ? WHERE message_id = ?').run(
-    JSON.stringify([...done, ...left.map((p) => ({ ...p, status: 'todo', message_id: null, note: null }))]),
+    JSON.stringify([...done, ...left.map(fresh)]),
     now, messageId,
   );
   return planFor(db, messageId);

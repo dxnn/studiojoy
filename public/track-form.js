@@ -26,7 +26,7 @@ import {
 } from './main.js';
 import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
-import { planEditor, planColours } from './plan-editor.js';
+import { planEditor, planColours, paper } from './plan-editor.js';
 
 export { TRACK_FILE };
 
@@ -87,13 +87,7 @@ function paint(ctx, px, st) {
   const { model, selected } = st;
   const { points, width, things } = model;
   const c = planColours();
-
-  ctx.fillStyle = c.deep;
-  ctx.fillRect(0, 0, WORLD.width, WORLD.height);
-  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= WORLD.width; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, WORLD.height); ctx.stroke(); }
-  for (let y = 0; y <= WORLD.height; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD.width, y); ctx.stroke(); }
+  paper(ctx, WORLD, c.deep);
 
   if (points.length >= 2) {
     const trace = () => {
