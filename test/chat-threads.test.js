@@ -418,8 +418,9 @@ test('a game keeps both of its chats through the upgrade', (t) => {
 // ⚠️ And a gallery is not a game either: its one room is its people's, and no
 // helper is ever in it (spec/ §12). Until 2026-12-29 every restart read a
 // gallery as a project still owed its `Building`, and gave it one that took
-// helpers — a room no button reached, and a door all the same.
-test('⚠️ a gallery keeps its one room through a restart, and takes no helper in one it was given', (t) => {
+// helpers — a room no button reached, and a door all the same. The room it
+// was given is folded back into its one (Dann, 2026-12-29), as a chat's is.
+test('⚠️ a gallery keeps its one room through a restart, and one it was given is folded into it', (t) => {
   const dir = scratchDir('gallery-one-room-db');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'db');
@@ -439,8 +440,16 @@ test('⚠️ a gallery keeps its one room through a restart, and takes no helper
       VALUES (7, 'Pip', 'be nice', 1, '2026-01-01T00:00:00.000Z');
     INSERT INTO chat_agents (chat_id, agent_id, attached_by, attached_at)
       VALUES (3, 7, 1, '2026-01-01T00:00:00.000Z');
-    INSERT INTO messages (project_id, chat_id, user_id, body, created_at)
-      VALUES (2, 3, 1, 'said in the room nobody could see', '2026-01-02T00:00:00.000Z');
+    INSERT INTO messages (id, project_id, chat_id, user_id, body, created_at)
+      VALUES (1, 2, 2, 1, 'said where everybody is', '2026-01-01T00:00:00.000Z'),
+             (2, 2, 3, 1, 'said in the room nobody could see', '2026-01-02T00:00:00.000Z'),
+             (3, 2, 3, NULL, 'a plan somebody asked for in there', '2026-01-03T00:00:00.000Z');
+    INSERT INTO mentions (message_id, user_id, chat_id, project_id, created_at)
+      VALUES (2, 1, 3, 2, '2026-01-02T00:00:00.000Z');
+    INSERT INTO chat_reads (user_id, chat_id, last_read_message_id)
+      VALUES (1, 2, 1), (1, 3, 2);
+    INSERT INTO plans (message_id, project_id, chat_id, request, pieces, status, created_at, updated_at)
+      VALUES (3, 2, 3, 'a thing', '[]', 'paused', '2026-01-03T00:00:00.000Z', '2026-01-03T00:00:00.000Z');
   `);
   first.close();
 
@@ -451,14 +460,28 @@ test('⚠️ a gallery keeps its one room through a restart, and takes no helper
       [['Humans only', 0]],
       `${boot} boot: no room is made`,
     );
-    // The one from before is shut and its helper let go. ⚠️ Nothing said in
-    // it is touched, and the room itself stays: taking it away is a choice.
+    // The one from before is gone, its helper let go, and the one that is
+    // left is as it was: its people's, by its own name, taking no helper.
     assert.deepEqual(
-      up.prepare('SELECT id, bots FROM chats WHERE project_id = 2 ORDER BY id').all().map((c) => [c.id, c.bots]),
-      [[2, 0], [3, 0]],
+      up.prepare('SELECT id, name, bots FROM chats WHERE project_id = 2').all().map((c) => [c.id, c.name, c.bots]),
+      [[2, 'Humans only', 0]],
+      `${boot} boot`,
     );
-    assert.equal(up.prepare('SELECT COUNT(*) c FROM chat_agents WHERE chat_id = 3').get().c, 0);
-    assert.equal(up.prepare('SELECT COUNT(*) c FROM messages WHERE chat_id = 3').get().c, 1);
+    assert.equal(up.prepare('SELECT COUNT(*) c FROM chat_agents').get().c, 0);
+    // ⚠️ Nothing said is lost: it reads on in the one room, in the order it
+    // was said, with everything that pointed at the room pointing there.
+    assert.deepEqual(
+      up.prepare('SELECT body FROM messages WHERE chat_id = 2 ORDER BY id').all().map((m) => m.body),
+      ['said where everybody is', 'said in the room nobody could see', 'a plan somebody asked for in there'],
+    );
+    assert.equal(up.prepare('SELECT chat_id FROM mentions WHERE message_id = 2').get().chat_id, 2);
+    assert.equal(up.prepare('SELECT chat_id FROM plans WHERE message_id = 3').get().chat_id, 2);
+    // Where they had read to in their own room stands, so what moved in
+    // reads as new, once.
+    assert.deepEqual(
+      up.prepare('SELECT chat_id, last_read_message_id AS at FROM chat_reads').all().map((r) => [r.chat_id, r.at]),
+      [[2, 1]],
+    );
     up.close();
   }
 });

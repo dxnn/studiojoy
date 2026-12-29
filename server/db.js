@@ -786,8 +786,9 @@ export function openDb(dbPath) {
   ).run();
   // ⚠️ The same for a gallery. Until 2026-12-29 intoChats read one as a
   // project still owed its `Building` and gave it one at its first restart —
-  // a room no button reached, that took helpers all the same. Shut, and any
-  // helper let go; the room and whatever was said in it are left alone.
+  // a room no button reached, that took helpers all the same. intoOneRoom
+  // has folded that room back by now; this is what holds the one that is
+  // left shut, whatever else ever opens it.
   db.prepare("UPDATE chats SET bots = 0 WHERE bots = 1 AND project_id IN (SELECT id FROM projects WHERE kind = 'gallery')").run();
   db.prepare(
     `DELETE FROM chat_agents WHERE chat_id IN
@@ -960,10 +961,16 @@ function filePieceRows(db) {
 // climb with time, so one chat's worth of rows reads back chronologically
 // whatever chat it came from. ⚠️ Nothing is deleted but empty rooms: the
 // messages, the marks and the helpers all move first.
+//
+// A gallery is one room too, and the same is done for it (Dann, 2026-12-29:
+// *fold*): the `Building` a restart gave it until that day goes back into its
+// people's room with whatever was said there. ⚠️ Its room stays as it was —
+// its own name, and no helper in it, ever (spec/ §12) — so a helper that was
+// in the other one is let go rather than moved.
 function intoOneRoom(db) {
   const projects = db.prepare(
-    `SELECT p.id, p.name FROM projects p
-      WHERE p.kind = 'chat'
+    `SELECT p.id, p.name, p.kind FROM projects p
+      WHERE p.kind IN ('chat', 'gallery')
         AND (SELECT COUNT(*) FROM chats c WHERE c.project_id = p.id) > 1`,
   ).all();
 
@@ -971,19 +978,26 @@ function intoOneRoom(db) {
     const [keep, ...rest] = db
       .prepare('SELECT id FROM chats WHERE project_id = ? ORDER BY id')
       .all(project.id);
-    // The front door never allowed helpers, and the room that is the whole
-    // project has to.
-    db.prepare('UPDATE chats SET bots = 1, name = ? WHERE id = ?').run(project.name, keep.id);
-    for (const chat of rest) {
-      db.prepare('UPDATE messages SET chat_id = ? WHERE chat_id = ?').run(keep.id, chat.id);
-      db.prepare('UPDATE mentions SET chat_id = ? WHERE chat_id = ?').run(keep.id, chat.id);
+    const chat = project.kind === 'chat';
+    // A chat's front door never allowed helpers, and the room that is the
+    // whole project has to.
+    if (chat) db.prepare('UPDATE chats SET bots = 1, name = ? WHERE id = ?').run(project.name, keep.id);
+    for (const room of rest) {
+      for (const table of ['messages', 'mentions', 'plans']) {
+        db.prepare(`UPDATE ${table} SET chat_id = ? WHERE chat_id = ?`).run(keep.id, room.id);
+      }
       // OR IGNORE for the one collision there is: a helper in both rooms.
       // The surviving row is the one already in the room being kept, which is
       // the honest answer — it is where they were listening.
-      db.prepare('UPDATE OR IGNORE chat_agents SET chat_id = ? WHERE chat_id = ?')
-        .run(keep.id, chat.id);
-      db.prepare('DELETE FROM chat_agents WHERE chat_id = ?').run(chat.id);
-      db.prepare('DELETE FROM chats WHERE id = ?').run(chat.id);
+      if (chat) {
+        db.prepare('UPDATE OR IGNORE chat_agents SET chat_id = ? WHERE chat_id = ?')
+          .run(keep.id, room.id);
+      }
+      db.prepare('DELETE FROM chat_agents WHERE chat_id = ?').run(room.id);
+      // Where somebody had read to in a room that is gone. What moved reads
+      // as new once, in the room it moved to, which is no lie.
+      db.prepare('DELETE FROM chat_reads WHERE chat_id = ?').run(room.id);
+      db.prepare('DELETE FROM chats WHERE id = ?').run(room.id);
     }
   }
 }
