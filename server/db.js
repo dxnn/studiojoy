@@ -759,13 +759,11 @@ export function openDb(dbPath) {
   // After the column, not with the other CREATEs: on a database written before
   // chats there is nothing to index until the line above has run.
   db.exec('CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages (chat_id, id)');
-  // The human-only chat used to be called "Just us". Renaming the rows rather
-  // than translating the name on the way out: it is a name somebody can change
-  // themselves, so there is nowhere else it could honestly live. Anything the
-  // studio's people have since renamed keeps its own name — this only moves
-  // rows still carrying the old default.
-  db.prepare('UPDATE chats SET name = ? WHERE name = ? AND bots = 0')
-    .run(HOME_CHAT, OLD_HOME_CHAT);
+  // ⚠️ No rename here any more. The human-only chat was called "Just us"
+  // until 2026-08-30, and a statement at this spot moved rows still carrying
+  // that name — at every boot, since it could not tell the old default from a
+  // name somebody chose: a room a person called "Just us" was renamed under
+  // them each restart. Every database from before then has long been through.
   // The studio's announcements: the one chat project with this set (spec/ §3,
   // server/announcements.js), made once there is an admin to have made it.
   // Before intoChats, which has to know which project it is.
@@ -856,8 +854,6 @@ export function openDb(dbPath) {
 // The name of the chat every project is born with, and the one no helper can
 // be put into. Exported because creation writes it and the client shows it.
 export const HOME_CHAT = 'Humans only';
-// What it was called before, kept for the one statement that renames it.
-const OLD_HOME_CHAT = 'Just us';
 // Where a project that predates chats has its conversation put: helpers were
 // in it, so it is the chat that allows them.
 const CARRIED_CHAT = 'Building';

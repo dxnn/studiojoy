@@ -241,8 +241,10 @@ test('a database from before chats comes forward with its history', (t) => {
 // The shape a studio was left in by the first version of the upgrade above: a
 // game that had never been talked in came forward with only its human-only
 // chat, so there was nowhere in it a helper could ever be put. Reopening the
-// database is what fixes it — there is no repair script.
-test('a game left without a chat that takes helpers gets one, and Just us is renamed', (t) => {
+// database is what fixes it — there is no repair script. ⚠️ Its one room keeps
+// the name it has: a statement here renamed every `Just us` at every boot,
+// the old default and a name somebody chose alike.
+test('a game left without a chat that takes helpers gets one, and its room keeps its name', (t) => {
   const dir = scratchDir('one-chat-db');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'db');
@@ -256,7 +258,7 @@ test('a game left without a chat that takes helpers gets one, and Just us is ren
     `INSERT INTO projects (id, slug, name, kind, created_by, created_at)
      VALUES (1, 'quiet', 'Never Used', 'game', 1, '2026-01-01T00:00:00.000Z')`,
   ).run();
-  // Exactly what the old upgrade left behind, old name and all.
+  // What the old upgrade left behind, under a name a person gave it.
   first.prepare(
     `INSERT INTO chats (project_id, name, bots, created_at)
      VALUES (1, 'Just us', 0, '2026-01-01T00:00:00.000Z')`,
@@ -267,7 +269,7 @@ test('a game left without a chat that takes helpers gets one, and Just us is ren
   const chats = up.prepare('SELECT name, bots FROM chats WHERE project_id = 1 ORDER BY id').all();
   assert.deepEqual(
     chats.map((c) => [c.name, c.bots]),
-    [['Humans only', 0], ['Building', 1]],
+    [['Just us', 0], ['Building', 1]],
   );
   up.close();
 
