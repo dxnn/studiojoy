@@ -4,7 +4,7 @@ import { requireAuth } from '../auth.js';
 import { tx } from '../db.js';
 import { checkProjectPath } from '../files/paths.js';
 import {
-  requireProject, messagePublic, requireString, hasTree,
+  requireProject, messagePublic, requireString, hasTree, aKind,
 } from './helpers.js';
 import { requireChat, homeChat, takesHelpers } from '../chats.js';
 import { canEdit } from '../authors.js';
@@ -69,7 +69,7 @@ export function messageRoutes(r) {
     }
     const contextPaths = normalizeContextPaths(body.context_paths);
     if (contextPaths.length > 0 && !hasTree(project)) {
-      throw new HttpError(400, 'a chat has no files to point at');
+      throw new HttpError(400, `${aKind(project.kind)} has no files to point at`);
     }
 
     const now = new Date().toISOString();

@@ -19,7 +19,7 @@ import { listTree } from '../files/tree.js';
 import { listErrors, errorPublic } from '../runtime.js';
 import {
   requireProject, projectDirFor, authorFor, requireString, optionalBool,
-  messagePublic, isArchived, hasTree,
+  messagePublic, isArchived, hasTree, aKind,
 } from './helpers.js';
 import { startGallery, galleryPublic } from '../galleries.js';
 import { PROJECT_KINDS, tx } from '../db.js';
@@ -231,7 +231,7 @@ export function projectRoutes(r) {
       ? null
       : String(body.template);
     if (template !== null) {
-      if (kind !== 'game') throw new HttpError(400, 'a chat cannot start from a template');
+      if (kind !== 'game') throw new HttpError(400, `${aKind(kind)} cannot start from a template`);
       if (!listTemplates(ctx.publicDir)[template]) {
         throw new HttpError(400, `no such template: ${template}`);
       }
@@ -254,7 +254,7 @@ export function projectRoutes(r) {
       ? null
       : String(body.scheme);
     if (scheme !== null) {
-      if (kind !== 'game') throw new HttpError(400, 'a chat has no controls');
+      if (kind !== 'game') throw new HttpError(400, `${aKind(kind)} has no controls`);
       if (!listSchemes(ctx.publicDir)[scheme]) {
         throw new HttpError(400, `no such control scheme: ${scheme}`);
       }
@@ -435,7 +435,7 @@ export function projectRoutes(r) {
 
   r.patch('/api/projects/:slug', async (ctx) => {
     requireAuth(ctx);
-    const project = requireProject(ctx, { write: true });
+    const project = requireProject(ctx, { write: true, archived: true });
     const body = await readJson(ctx.req);
     const name = body.name === undefined
       ? undefined
@@ -558,7 +558,7 @@ export function projectRoutes(r) {
   // off somebody's board is not a thing this studio does.
   r.delete('/api/projects/:slug/scores', (ctx) => {
     requireAuth(ctx);
-    const project = requireProject(ctx, { write: true });
+    const project = requireProject(ctx, { write: true, archived: true });
     ctx.db.prepare('DELETE FROM scores WHERE project_id = ?').run(project.id);
     noContent(ctx.res);
   });
@@ -570,7 +570,7 @@ export function projectRoutes(r) {
     const user = requireAuth(ctx);
     const source = requireProject(ctx);
     if (source.kind !== 'game') {
-      throw new HttpError(400, 'a chat has no files to fork');
+      throw new HttpError(400, `${aKind(source.kind)} has no files to fork`);
     }
     const body = await readJson(ctx.req);
     const name = requireString(body.name, 'name', { max: MAX_PROJECT_NAME });
@@ -693,7 +693,7 @@ export function projectRoutes(r) {
     requireAuth(ctx);
     const project = requireProject(ctx, { write: true });
     if (project.kind !== 'game') {
-      throw new HttpError(400, 'a chat has nothing to publish');
+      throw new HttpError(400, `${aKind(project.kind)} has nothing to publish`);
     }
     const body = await readJson(ctx.req);
     const published = body.published === undefined ? true : body.published;
@@ -721,7 +721,7 @@ export function projectRoutes(r) {
   r.post('/api/projects/:slug/stage', async (ctx) => {
     requireAuth(ctx);
     const project = requireProject(ctx, { write: true });
-    if (project.kind !== 'game') throw new HttpError(400, 'a chat has no arc');
+    if (project.kind !== 'game') throw new HttpError(400, `${aKind(project.kind)} has no arc`);
     const body = await readJson(ctx.req);
     const { stage } = body;
     const arc = arcFor(typeOf(ctx, project));

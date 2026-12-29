@@ -16,6 +16,10 @@ export const isArchived = (project) => project.archived === 1 && project.kind !=
 // game the day galleries came (ideas/galleries.md).
 export const hasTree = (project) => project.kind === 'game';
 
+// What a refusal calls a project that is not a game: a gallery was told it
+// was a chat in six of them.
+export const aKind = (kind) => (kind === 'gallery' ? 'a gallery' : 'a chat');
+
 const NO_TREE = {
   chat: 'that is a chat, not a game: it has no files',
   gallery: 'that is a gallery, not a game: its pictures are not files',
@@ -36,7 +40,14 @@ const NO_TREE = {
 // gallery has no working tree — no directory, no repo — so this is the one
 // place that keeps such a route from being handed a path that does not exist
 // (spec.md §12).
-export function requireProject(ctx, { write = false, files = false, anyone = false } = {}) {
+//
+// `archived: true` is for the two writes an archived game still takes — its
+// scoreboard's switch and Clear. It is still played and still takes scores,
+// so its board still needs moderating; both routes said so in a comment and
+// were refused here first, until 2026-12-29.
+export function requireProject(ctx, {
+  write = false, files = false, anyone = false, archived = false,
+} = {}) {
   const slug = requireSlug(ctx.params.slug);
   const project = ctx.db
     .prepare('SELECT * FROM projects WHERE slug = ?')
@@ -44,7 +55,7 @@ export function requireProject(ctx, { write = false, files = false, anyone = fal
   if (!project) throw new HttpError(404, 'no such project');
   // Read here once, so every route after it sees a chat as never archived.
   project.archived = isArchived(project) ? 1 : 0;
-  if (write && project.archived) throw new HttpError(409, 'project is archived');
+  if (write && project.archived && !archived) throw new HttpError(409, 'project is archived');
   if (write && !anyone) {
     const user = requireAuth(ctx);
     if (!canEdit(ctx.db, project, user)) {

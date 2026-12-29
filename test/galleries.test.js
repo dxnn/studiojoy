@@ -44,6 +44,10 @@ test('a gallery is a project with no tree and one room for its people', async ()
     assert.match(put.body.error, /gallery/);
     const room = await app.client.json('POST', '/api/projects/pics/chats', { body: { name: 'Two' } });
     assert.equal(room.status, 409);
+    // What only a game does is refused by its own name: it was "a chat".
+    const fork = await app.client.json('POST', '/api/projects/pics/fork', { body: { name: 'More' } });
+    assert.equal(fork.status, 400);
+    assert.equal(fork.body.error, 'a gallery has no files to fork');
 
     const games = await startGames(app);
     try {

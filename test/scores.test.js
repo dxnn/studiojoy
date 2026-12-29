@@ -221,6 +221,18 @@ test('an archived game still keeps score, because it is still playable', async (
 
   assert.equal((await post(games, { score: 7 })).status, 201);
   assert.deepEqual((await top(games)).body.scores, [{ name: 'Ace', score: 7 }]);
+
+  // So its board is still moderated: cleared, and switched off. Both routes
+  // said as much and were refused at the door for being a write to an
+  // archived game. ⚠️ Its name is still not changed.
+  assert.equal((await app.client.request('DELETE', '/api/projects/tank/scores')).status, 204);
+  assert.deepEqual((await top(games)).body.scores, []);
+  const off = await app.client.json('PATCH', '/api/projects/tank', { body: { scores_on: false } });
+  assert.equal(off.status, 200);
+  assert.equal(off.body.scores_on, false);
+  assert.equal((await post(games, { score: 9 })).status, 404, 'and an off board takes nothing');
+  const renamed = await app.client.json('PATCH', '/api/projects/tank', { body: { name: 'Tonk' } });
+  assert.equal(renamed.status, 409);
 });
 
 // Per player, not per address: two siblings on one wifi each get their own
