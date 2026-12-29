@@ -4,6 +4,7 @@
 
 import {
   S, api, render, say, urlAs, loadProjects, loadMe, setConnected, sizeText, openProject, inRoom,
+  loadPlaytimes, setPlaytimes,
 } from './main.js';
 import { dropArtIndex } from './story-guide.js';
 import { applyReactionDelta } from './chat.js';
@@ -38,10 +39,26 @@ const STREAM_EVENTS = [
   'playtimes.changed', 'playtime.soon',
 ];
 
+// The one stream, whichever it is now: asked for again by the studio itself
+// in the three cases below, where a browser would leave a dead one standing.
+let stream = null;
+let again = null;
+// Whether anything may have been missed, so the next open has to catch up.
+let dropped = false;
+let doubted = -Infinity;
+
+// How long before a stream the browser has given up on is asked for again,
+// and how long a stream that has just been doubted is left alone.
+export const AGAIN_MS = 3000;
+export const DOUBT_MS = 10_000;
+
 export function connectStream() {
-  const stream = new EventSource('/api/stream');
+  clearTimeout(again);
+  stream?.close();
+  const made = new EventSource('/api/stream');
+  stream = made;
   for (const name of STREAM_EVENTS) {
-    stream.addEventListener(name, (event) => {
+    made.addEventListener(name, (event) => {
       let data;
       try {
         data = JSON.parse(event.data);
@@ -57,17 +74,44 @@ export function connectStream() {
   // one: `error` fires on the drop and on every retry after it, `open` when the
   // studio is back and the missed events have been asked for. The first open
   // has missed nothing.
-  let dropped = false;
-  stream.addEventListener('open', () => {
+  made.addEventListener('open', () => {
+    if (made !== stream) return;
     setConnected(true);
     if (dropped) catchUp();
     dropped = false;
   });
-  stream.addEventListener('error', () => {
+  made.addEventListener('error', () => {
+    if (made !== stream) return;
     dropped = true;
     setConnected(false);
+    // ⚠️ A browser retries a stream that dropped, and gives up for good on
+    // one answered by something that is not the studio — a proxy's own page
+    // while the studio restarts, which is every deploy. *Trying again* was
+    // on screen then with nothing trying, until the page was reloaded.
+    if (made.readyState === EventSource.CLOSED) again = setTimeout(connectStream, AGAIN_MS);
   });
 }
+
+// A request that never arrived (main.js, send) asks whether there is a
+// connection at all, and the stream is what knows — but a stream can stand
+// open over a connection that has gone, and say nothing for minutes. So it is
+// asked for afresh: back at once if the studio is there, and an error, then
+// the note, if it is not. Whatever landed between the two is caught up on.
+// Not again for a while after: one lost request is one question.
+export function doubtStream() {
+  if (!stream || performance.now() - doubted < DOUBT_MS) return;
+  doubted = performance.now();
+  dropped = true;
+  connectStream();
+}
+
+// Back on screen, or the network back: a stream that is not open is asked for
+// now, not at the browser's next try — the three seconds the note waits out.
+function wake() {
+  if (stream && !document.hidden && stream.readyState !== EventSource.OPEN) connectStream();
+}
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('online', wake);
 
 // What the stream missed while it was down — a deploy restarts the studio,
 // and nothing replays the events of the gap (spec/ §9): the sidebar's marks,
@@ -76,7 +120,7 @@ export function connectStream() {
 // shows and its live row goes. A live row that hit a wall stays: coming
 // back should still say so. Exported for test/catch-up.test.js.
 export async function catchUp() {
-  await loadProjects();
+  await Promise.all([loadProjects(), loadPlaytimes()]);
   const slug = S.slug;
   const chat = S.chat?.id;
   if (slug) {
@@ -484,10 +528,10 @@ function onEvent(name, data) {
 
     // A playtime was set or called off: the game's whole list, for whoever
     // has that game open. And the reminder for one, for everybody.
+    // Any game's: the sidebar lists what is coming in all of them.
     case 'playtimes.changed':
-      if (!mine(data) || !S.project) return;
-      S.project.playtimes = data.playtimes;
-      if (S.mode === 'overview') render();
+      setPlaytimes(data.project_slug, data.playtimes);
+      render();
       return;
 
     case 'playtime.soon':

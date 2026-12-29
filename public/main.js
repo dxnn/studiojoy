@@ -23,7 +23,7 @@ import {
 } from './game-types.js';
 import { renderVersionsTab } from './versions.js';
 import { renderChat } from './chat.js';
-import { renderSidebar, wordmark } from './sidebar.js';
+import { renderSidebar, wordmark, stampOpened } from './sidebar.js';
 import { renderPlace, openPlace, isPlace } from './places.js';
 import { renderSearch } from './search.js';
 import { dialogFor } from './dialogs.js';
@@ -58,7 +58,9 @@ import { renderEdit } from './edit.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
 import { loadQuests } from './quests.js';
-import { connectStream, liveMapFor, pendingMapFor } from './stream.js';
+import {
+  connectStream, doubtStream, liveMapFor, pendingMapFor,
+} from './stream.js';
 import { listenForNotifications, renewPush } from './notify.js';
 
 const root = document.getElementById('root');
@@ -86,6 +88,8 @@ export const S = {
   agents: [],
   // The studio's people, for the Crew tab.
   people: [],
+  // Every playtime coming, whichever game's: the sidebar's rows (setPlaytimes).
+  playtimes: [],
   // Everything the admin panel shows, while it is open. Null until then: it
   // is the one part of the studio most accounts may not even read.
   admin: null,
@@ -452,10 +456,30 @@ export const NO_CONNECTION = 'Check your network connection or try again soon.';
 // dead connection without knowing it was one.
 // Only a change is worth a render: while the connection is down the stream
 // retries every few seconds and would otherwise rebuild the tree each time.
+//
+// ⚠️ And down is said only once it has lasted (DOWN_MS). A stream drops and
+// is back inside the three seconds a browser waits to retry — every time a
+// phone brings the studio to the front again, every time a laptop wakes —
+// and the note coming up each time said the studio was broken to somebody
+// who was plainly connected. A note is for how things are, not for a blip.
+export const DOWN_MS = 5000;
+let down = null;
+
 export function setConnected(on) {
-  if (S.connected === on) return;
-  S.connected = on;
-  render();
+  if (on) {
+    clearTimeout(down);
+    down = null;
+    if (!S.connected) {
+      S.connected = true;
+      render();
+    }
+  } else if (S.connected && down === null) {
+    down = setTimeout(() => {
+      down = null;
+      S.connected = false;
+      render();
+    }, DOWN_MS);
+  }
 }
 
 const UNREACHED = () => ({
@@ -478,9 +502,14 @@ export async function send(url, opts) {
     // The one place `fetch` is named. Everywhere else calls this.
     res = await fetch(url, opts);
   } catch {
-    // Evidence, not a guess: this request did not reach the studio. Clearing it
-    // again is the stream's job — it is the connection that knows.
-    setConnected(false);
+    // This request did not reach the studio — which is evidence about this
+    // request, and only a question about the connection. ⚠️ It used to raise
+    // the note itself, and nothing took the note down but the stream opening
+    // again: a browser that loses one request on a connection gone stale
+    // (Safari, the first after a quiet minute) said *Not connected* over a
+    // stream that had never dropped. So the stream is asked instead, and it
+    // is the stream that says (stream.js, doubtStream).
+    doubtStream();
     return UNREACHED();
   }
   // Not the studio either, but the stream is not told: a proxy timing out one
@@ -948,7 +977,7 @@ export async function start() {
   if (me.status === 0) S.authError = problem(me, 'Could not load the studio.');
   if (me.ok) {
     S.me = me.body;
-    await Promise.all([loadProjects(), loadAgents(), loadPeople()]);
+    await Promise.all([loadProjects(), loadAgents(), loadPeople(), loadPlaytimes()]);
     connectStream();
     // A notification pressed while the studio was already open arrives as a
     // message from the worker, and it has to be listened for before one can.
@@ -976,6 +1005,23 @@ export async function loadProjects() {
     S.projects = res.body;
     syncIcons();
   }
+}
+
+// Every playtime coming in the studio, soonest first (server/playtimes.js,
+// comingPlaytimes): what the sidebar lists, which is about you and not about
+// the game that is open.
+export async function loadPlaytimes() {
+  const res = await api('GET', '/api/playtimes');
+  if (res.ok) S.playtimes = res.body;
+}
+
+// One game's, replaced whole — by the answer to a press, or by the stream —
+// in the studio's list and, when it is the game open, on its Overview.
+export function setPlaytimes(slug, playtimes) {
+  const name = S.projects.find((p) => p.slug === slug)?.name ?? slug;
+  S.playtimes = [...S.playtimes.filter((x) => x.slug !== slug), ...playtimes.map((x) => ({ ...x, slug, name }))]
+    .sort((a, b) => a.at.localeCompare(b.at));
+  if (S.slug === slug && S.project) S.project.playtimes = playtimes;
 }
 
 export async function loadAgents() {
@@ -1006,7 +1052,11 @@ export function nearQuota() {
 
 // The address is render()'s to write — opening a game only sets the state.
 // Wrap the call in urlAs('replace', …) when it is not a navigation.
-export async function openProject(slug, { view = null } = {}) {
+// ⚠️ `paint: false` is for leaving a project on the way to a page that is not
+// a place's — your wardrobe, somebody's page, the tree: with nothing open the
+// centre is a place's cards, and painting them for the moment before the page
+// arrives was a menu flashing up on every press of your own face.
+export async function openProject(slug, { view = null, paint = true } = {}) {
   // Wherever this goes, it is out of the wardrobe — and a piece half drawn
   // there goes with it, before anything below asks the canvas to save. Out of
   // somebody's page too.
@@ -1059,7 +1109,7 @@ export async function openProject(slug, { view = null } = {}) {
     S.pending = new Map();
     S.receipt = null;
     S.pieceOpen = null;
-    render();
+    if (paint) render();
     return;
   }
   // Which conversation to open in: the one the address names, else the one
@@ -1075,11 +1125,8 @@ export async function openProject(slug, { view = null } = {}) {
   }
   S.slug = slug;
   S.project = res.body;
-  // Where the Games and Chats tabs come back to. One per list, because they
-  // are two lists and each remembers its own place — clicking Chats after an
-  // afternoon in a game should land in the conversation you left, not in the
-  // game you are already looking at. Keyed by the tab's own id.
-  prefs.set(`last-${TAB_OF[res.body.kind]}`, slug);
+  // Opened is been in: what keeps it in the sidebar's Lately (sidebar.js).
+  stampOpened(slug);
   S.chats = res.body.chats ?? [];
   S.chat = res.body.chat ?? null;
   if (S.chat) prefs.set(`chat-${slug}`, S.chat.id);

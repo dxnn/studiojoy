@@ -7,7 +7,7 @@ import { requireAuth } from '../auth.js';
 import { requireProject, projectDirFor } from './helpers.js';
 import { canEdit } from '../authors.js';
 import {
-  upcomingPlaytimes, setPlaytime, cancelPlaytime, goToPlaytime,
+  upcomingPlaytimes, comingPlaytimes, setPlaytime, cancelPlaytime, goToPlaytime,
 } from '../playtimes.js';
 import { LIBRARY_FILE } from '../rooms.js';
 
@@ -17,6 +17,13 @@ export function playtimeRoutes(r) {
     ctx.broker.broadcast('playtimes.changed', { project_slug: project.slug, playtimes });
     return playtimes;
   };
+
+  // Every playtime coming, whichever game's: everybody in the studio is asked
+  // to each, so everybody is told of each.
+  r.get('/api/playtimes', (ctx) => {
+    requireAuth(ctx);
+    json(ctx.res, 200, comingPlaytimes(ctx.db));
+  });
 
   // Anybody in the studio names a time: it asks people to a game and changes
   // nothing of it. Only for a game that can be played together.

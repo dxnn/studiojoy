@@ -12,7 +12,7 @@ import {
 } from './upload.js';
 import {
   S, api, say, send, render, urlAs, openProject, loadProjects, loadAgents, frozen, encodePath,
-  problem,
+  problem, setPlaytimes,
 } from './main.js';
 import {
   syncAttached, attachAgent,
@@ -211,7 +211,7 @@ export function dialogFor(d) {
           if (!res.ok) { say(problem(res, 'Could not set that playtime.'), true); return; }
           // ⚠️ From the answer, not only the stream: one that has dropped says
           // nothing, and a list still reading *None yet* gets set again.
-          if (S.slug === slug && S.project) S.project.playtimes = res.body.playtimes;
+          setPlaytimes(slug, res.body.playtimes);
           close();
         },
       })));

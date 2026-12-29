@@ -208,6 +208,25 @@ test('Test’s controls say what they are: Pause, the speeds, and a word under e
   S.player.paused = false;
 });
 
+// A thread never said when anything in it was said. Now each message does,
+// quietly, beside who said it — roughly, with the moment under the pointer.
+test('a message says when it was said, beside who said it', () => {
+  inGame({ mode: 'chat', room: true });
+  const hours = (n) => new Date(Date.now() - n * 60 * 60 * 1000).toISOString();
+  S.project.messages = [
+    { id: 1, kind: null, user_id: 1, agent_id: null, user_name: 'Dann', body: 'make it faster', created_at: hours(50), reactions: [] },
+    { id: 2, kind: null, user_id: 2, agent_id: null, user_name: 'Robin', body: 'and louder', created_at: hours(2.5), reactions: [] },
+    { id: 3, kind: null, user_id: 1, agent_id: null, user_name: 'Dann', body: 'yes', created_at: hours(0.1), reactions: [] },
+  ];
+  const when = withClass(renderChat(), 'msg').map((m) => withClass(m, 'when')[0]);
+  assert.deepEqual(when.map(textOf), ['2 days ago', '2 hours ago', 'recently']);
+  for (const node of when) {
+    assert.equal(node.parent ? hasClass(node.parent, 'from') : true, true);
+    assert.ok(node.attrs.title, 'the moment itself, under the pointer');
+  }
+  S.project.messages = [];
+});
+
 test('the tab you are on, pressed again, goes back to how it opens', async () => {
   inGame({ mode: 'code' });
   S.open = { path: 'js/game.js', dirty: false };

@@ -112,6 +112,14 @@ button.lately-row.on {
 .lately-row .lately-icon { object-fit: cover; image-rendering: pixelated; }
 .lately-row.marked .lately-sub { color: var(--text); }
 
+/* The playtimes coming, over Lately: a shorter row each, and beside it the
+   one thing to say about it. Two buttons side by side, never one in the
+   other. */
+.playtime-rows { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 0 12px; }
+.playtime-row { display: flex; align-items: center; gap: 8px; }
+.playtime-row button.lately-row { flex: 1; min-width: 0; width: auto; height: 58px; }
+.playtime-row > .pill, .playtime-row > button.tiny { flex: 0 0 auto; white-space: nowrap; }
+
 /* The decoration challenge, while the tree is up: dashed, because it comes
    and goes with the season. */
 button.tree-row {

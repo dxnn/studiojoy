@@ -15,6 +15,7 @@ import { openDecorations } from './decorations.js';
 import { needsDressing, questDot } from './quests.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 import { PLACES, openPlace, changedWhen } from './places.js';
+import { going, timeOf, LISTED_AFTER_MS } from './overview.js';
 
 /* Render: sidebar --------------------------------------------------------- */
 
@@ -29,27 +30,52 @@ export const wordmark = (first, second) => [
   h('span', { class: 'b2', text: second }),
 ];
 
-// How many things Lately holds: what fits over the foot on a laptop.
-const LATELY = 5;
+// How many things Lately holds; the list scrolls under the places.
+const LATELY = 10;
+// How many things this browser remembers having opened.
+const OPENED = 40;
 
 // When something last happened in a project: a write to its tree or a change
 // to its row, or the last thing said in it, whichever is later.
 const recency = (p) => Math.max(Date.parse(p.updated_at) || 0, Date.parse(p.last_message_at) || 0);
 
+// When you last opened each thing, in this browser: slug to time.
+function opened() {
+  try {
+    return JSON.parse(prefs.get('opened', '{}')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// Opening a thing is having been in it (main.js, openProject): the newest
+// few are kept.
+export function stampOpened(slug, now = Date.now()) {
+  const kept = Object.entries({ ...opened(), [slug]: now }).sort((a, b) => b[1] - a[1]).slice(0, OPENED);
+  prefs.set('opened', JSON.stringify(Object.fromEntries(kept)));
+}
+
 // Lately: the things you have a hand in — started, may change, helped — or
-// that hold something you have not read, the one that moved last first, and
-// the one on screen always among them. Never an archived one: that is what
-// putting it away means. The announcements head it on their own
-// (announcementsRow). Exported for test/sidebar.test.js.
+// have opened, or that hold something you have not read; whichever moved or
+// was opened last comes first. Never an archived one: that is what putting it
+// away means. The announcements head it while something in them is new, and
+// are one more thing in it otherwise.
+//
+// ⚠️ Looking at a thing never takes it, or anything else, off the list. It
+// did twice over: the thing on screen was put in the last row's place, and
+// one that was here for being unread left the moment it was read. Now opening
+// is what keeps it — a stamp (stampOpened), which counts as moving — so the
+// thing on screen is at the head, and ten newer things are what push one off.
+// Exported for test/places.test.js.
 export function lately() {
-  const yours = (p) => p.slug === S.slug || p.originator || p.mine || p.helped || marked(p);
-  const all = S.projects
-    .filter((p) => !p.archived && !p.announce && yours(p))
-    .sort((a, b) => recency(b) - recency(a));
-  const shown = all.slice(0, LATELY);
-  const open = all.find((p) => p.slug === S.slug);
-  if (open && !shown.includes(open)) shown[shown.length - 1] = open;
-  return shown;
+  const seen = opened();
+  const heads = (p) => Number(Boolean(p.announce && marked(p)));
+  const when = (p) => Math.max(recency(p), seen[p.slug] ?? 0);
+  const yours = (p) => p.originator || p.mine || p.helped || marked(p) || p.slug in seen;
+  return S.projects
+    .filter((p) => !p.archived && yours(p))
+    .sort((a, b) => heads(b) - heads(a) || when(b) - when(a))
+    .slice(0, LATELY);
 }
 
 // Within a list, the published games first and then the rest, and in each
@@ -83,8 +109,12 @@ const lineOf = (p) => (p.preview && (p.kind !== 'game' || Date.parse(p.last_mess
   ? lastSaid(p, '') : changedWhen(p.updated_at));
 
 // One thing in Lately: its icon, its name and one line, on its hero when it
-// has one. Pressed anywhere, it opens. ⚠️ Returned: it opens a place.
-function latelyRow(p, { glyph = KIND_ICON[p.kind], line = lineOf(p) } = {}) {
+// has one. Pressed anywhere, it opens. ⚠️ Returned: it opens a place. The
+// announcements wear the bell: the studio talking to everybody, not one more
+// conversation.
+function latelyRow(p) {
+  const glyph = p.announce ? 'bell' : KIND_ICON[p.kind];
+  const line = p.announce ? lastSaid(p, 'Nothing said yet') : lineOf(p);
   const hero = S.heroes.get(p.slug);
   return h('button', {
     class: `lately-row${p.slug === S.slug ? ' on' : ''}${hero ? ' has-hero' : ''}${marked(p) ? ' marked' : ''}`,
@@ -104,13 +134,42 @@ function latelyRow(p, { glyph = KIND_ICON[p.kind], line = lineOf(p) } = {}) {
   readMark(p));
 }
 
-// The studio's announcements (spec/ §6): over Lately while there is something
-// new in them, or while they are the room open — the studio talking to
-// everybody rather than one more conversation. They head the Chats page.
-function announcementsRow() {
-  const p = S.projects.find((x) => x.announce);
-  if (!p || !(marked(p) || p.slug === S.slug)) return null;
-  return latelyRow(p, { glyph: 'bell', line: lastSaid(p, 'Nothing said yet') });
+// How many playtimes the sidebar lists, the soonest first.
+const PLAYTIMES = 3;
+
+// The playtimes coming, whichever games they are for (spec/ §6): everybody
+// is asked to each, so each is here and not only on its game's Overview. A
+// row a playtime — the game, when, how many are in — opening that Overview,
+// with the one thing to say about it beside it: *I'm in*, or that you are.
+// ⚠️ The row is two buttons side by side, never one inside the other. The
+// first is returned: it opens a place.
+function playtimeRows() {
+  const coming = S.playtimes
+    .filter((x) => Date.parse(x.at) > Date.now() - LISTED_AFTER_MS)
+    .slice(0, PLAYTIMES);
+  if (!coming.length) return null;
+  return [
+    h('div', { class: 'section-label', text: 'Playtimes' }),
+    h('div', { class: 'playtime-rows' }, coming.map((x) => {
+      const started = Date.parse(x.at) <= Date.now();
+      const all = x.going ?? [];
+      return h('div', { class: 'playtime-row' },
+        h('button', {
+          class: 'lately-row',
+          title: `${x.name}: open its playtimes`,
+          onclick: () => { S.narrowPane = 'chat'; return openProject(x.slug, { view: { mode: 'overview' } }); },
+        },
+        S.icons.get(x.slug)
+          ? h('img', { class: 'lately-icon', src: S.icons.get(x.slug), alt: '' })
+          : tile('playtime'),
+        h('span', { class: 'lately-words' },
+          h('span', { class: 'lately-name', text: x.name }),
+          h('span', { class: 'lately-sub', text: `${started ? 'On now' : timeOf(x.at)} · ${all.length} in` }))),
+        all.some((g) => g.id === S.me.id)
+          ? h('span', { class: 'pill', text: 'You’re in' })
+          : h('button', { class: 'filled tiny', text: 'I’m in', onclick: () => going(x, true, x.slug) }));
+    })),
+  ];
 }
 
 // The decoration challenge (decorations.js): at the foot while the tree is
@@ -216,9 +275,9 @@ export function renderSidebar() {
       onclick: () => { S.dialog = { kind: 'new-project' }; render(); },
     }, icon('plus', 22), 'New game'),
     places(),
+    playtimeRows(),
     h('div', { class: 'section-label', text: 'Lately' }),
     h('div', { class: 'scroll lately', 'data-scroll': 'side-lately' },
-      announcementsRow(),
       things.length ? things.map((p) => latelyRow(p))
         : h('div', { class: 'pad muted', text: 'Nothing yet. Make a game!' })),
     treeRow(),

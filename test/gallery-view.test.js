@@ -149,6 +149,9 @@ test('somebody else’s reaction lands on the open gallery’s thing, and on no 
   const heard = new Map();
   globalThis.EventSource = class {
     addEventListener(name, fn) { heard.set(name, fn); }
+
+    // A request that fails later in this file asks for the stream afresh.
+    close() {}
   };
   connectStream();
   const say = (data) => heard.get('gallery.reaction')({ data: JSON.stringify(data) });

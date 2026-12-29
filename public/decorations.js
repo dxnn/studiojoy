@@ -21,11 +21,13 @@ const pictureOf = (id) => `/api/decorations/${id}/picture`;
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
 export async function openDecorations() {
-  await urlAs('hold', () => openProject(null));
+  await urlAs('hold', () => openProject(null, { paint: false }));
   S.decorations = { data: null, drawing: null };
   // The studio's own colours: the game just left keeps its four to itself.
   S.look = {};
   S.narrowPane = 'chat';
+  // The page at once, empty, and never the place's cards on the way to it.
+  render();
   await loadDecorations();
 }
 

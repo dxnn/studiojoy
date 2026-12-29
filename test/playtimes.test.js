@@ -116,6 +116,39 @@ test('anybody says they are in, and takes it back; it is told to everybody with 
   assert.equal(app.db.prepare('SELECT COUNT(*) AS c FROM playtime_goers').get().c, 0);
 });
 
+// The sidebar's list (public/sidebar.js): everybody is asked to every
+// playtime, so everybody is told of each, whichever game they have open.
+test('every playtime coming in the studio is one list, soonest first, with its game', async (t) => {
+  const { app, dann } = await studio(t);
+  await multiplayer(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Sky Hop', slug: 'hop' } });
+  await app.client.json('POST', '/api/projects/hop/libraries', { body: { name: 'multiplayer' } });
+  await set(app.client, at(3 * 60 * MINUTE));
+  await set(app.client, at(60 * MINUTE), 'hop');
+  await set(app.client, at(26 * 60 * MINUTE));
+
+  const robin = app.newClient();
+  await signIn(app, { email: 'robin@example.com', displayName: 'Robin', client: robin });
+  const coming = await robin.json('GET', '/api/playtimes');
+  assert.equal(coming.status, 200);
+  assert.deepEqual(
+    coming.body.map((p) => [p.slug, p.name, p.at, p.going.map((g) => g.id)]),
+    [
+      ['hop', 'Sky Hop', at(60 * MINUTE), [dann.id]],
+      ['tag', 'Tag', at(3 * 60 * MINUTE), [dann.id]],
+      ['tag', 'Tag', at(26 * 60 * MINUTE), [dann.id]],
+    ],
+  );
+  assert.equal(coming.body[0].room, roomOf(coming.body[0].id));
+  assert.equal((await app.newClient().json('GET', '/api/playtimes')).status, 401, 'signed in or nothing');
+
+  // Gone an hour after it began, as on its game; and never an archived game's.
+  t.mock.timers.setTime(NOW + 121 * MINUTE);
+  assert.deepEqual((await robin.json('GET', '/api/playtimes')).body.map((p) => p.slug), ['tag', 'tag']);
+  app.db.prepare("UPDATE projects SET archived = 1 WHERE slug = 'tag'").run();
+  assert.deepEqual((await robin.json('GET', '/api/playtimes')).body, []);
+});
+
 test('⚠️ two reminders a playtime, each said once: ten minutes ahead, and when it starts', async (t) => {
   const { app, dann } = await studio(t);
   await multiplayer(app);

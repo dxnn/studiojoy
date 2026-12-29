@@ -45,13 +45,15 @@ const DRAW_WORDS = {
 // ⚠️ Returned all the way up: it opens a place (spec/ §17).
 export async function openWardrobe() {
   // Leaving the game and arriving here are one step, so one Back undoes it.
-  await urlAs('hold', () => openProject(null));
+  await urlAs('hold', () => openProject(null, { paint: false }));
   S.wardrobe = {
     drawing: null, data: null, alias: null, looks: false,
   };
   S.narrowPane = 'chat';
   // Your page wears your colours, as somebody else's wears theirs.
   S.look = pageLook(S.me.look);
+  // The page at once, empty, and never the place's cards on the way to it.
+  render();
   await loadWardrobe();
 }
 

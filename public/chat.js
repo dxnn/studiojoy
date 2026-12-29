@@ -20,6 +20,7 @@ import { avatarHead, avatarOf } from './avatar.js';
 import { renderArcCard } from './arc-card.js';
 import { needsDressing, questDot } from './quests.js';
 import { lastSaid } from './sidebar.js';
+import { agoWhen } from './places.js';
 import { menuButton } from './person.js';
 import { searchButton, litTab } from './search.js';
 
@@ -346,6 +347,13 @@ export function reactionsRow(msg, on = onMessage(msg)) {
 // changed and its headline. The words over it are the body's first line, and
 // the list is the plan row, moved along by `plan.update`. A piece's own row
 // lives behind the card and opens in its line.
+// When a message was said, beside who said it: roughly, in words, and the
+// moment itself under the pointer. Not on a reply still arriving or a send
+// in flight, which are now.
+const saidWhen = (msg) => (msg.created_at ? h('span', {
+  class: 'when', title: new Date(msg.created_at).toLocaleString(), text: agoWhen(msg.created_at),
+}) : null);
+
 function renderPlanCard(msg) {
   const plan = msg.plan;
   const pieces = plan?.pieces ?? [];
@@ -365,7 +373,7 @@ function renderPlanCard(msg) {
   }[plan?.status] ?? '';
   const live = S.live.get(msg.agent_id);
   return h('div', { class: 'msg from-agent' },
-    h('div', { class: 'from', text: agentName(msg.agent_id) }),
+    h('div', { class: 'from' }, h('span', { text: agentName(msg.agent_id) }), saidWhen(msg)),
     h('div', { class: `pieces ${plan?.status ?? ''}` },
       h('div', { class: 'pieces-head', text: msg.body.split('\n')[0] }),
       planWords(msg, editable),
@@ -569,8 +577,8 @@ function renderMessage(msg) {
     // A person's avatar's head beside their name (avatar.js); a helper is
     // pink words, as it always was.
     isAgent
-      ? h('div', { class: 'from', text: who })
-      : h('div', { class: 'from' }, avatarHead(avatarOf(S, msg.user_id)), h('span', { text: who })),
+      ? h('div', { class: 'from' }, h('span', { text: who }), saidWhen(msg))
+      : h('div', { class: 'from' }, avatarHead(avatarOf(S, msg.user_id)), h('span', { text: who }), saidWhen(msg)),
     thinking,
     workingPanel(msg),
     msg.body && h('div', {

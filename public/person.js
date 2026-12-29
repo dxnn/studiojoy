@@ -17,9 +17,11 @@ import { searchButton } from './search.js';
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
 export async function openPerson(id) {
-  await urlAs('hold', () => openProject(null));
+  await urlAs('hold', () => openProject(null, { paint: false }));
   S.person = { id, data: null };
   S.narrowPane = 'chat';
+  // The page at once, empty, and never the place's cards on the way to it.
+  render();
   await loadPerson();
 }
 

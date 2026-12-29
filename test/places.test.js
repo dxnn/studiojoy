@@ -22,8 +22,10 @@ globalThis.localStorage = {
 };
 
 const { S } = await import('../public/main.js');
-const { renderSidebar, lastSaid, lately } = await import('../public/sidebar.js');
-const { renderPlace, changedWhen } = await import('../public/places.js');
+const {
+  renderSidebar, lastSaid, lately, stampOpened,
+} = await import('../public/sidebar.js');
+const { renderPlace, changedWhen, agoWhen } = await import('../public/places.js');
 
 const game = (slug, extra) => ({
   slug, name: slug, kind: 'game', mine: false, open_edit: false, archived: false,
@@ -214,6 +216,24 @@ test('when a thing changed is said as a person would', () => {
   assert.equal(changedWhen(undefined, now), '');
 });
 
+// A message says when it was said, roughly (chat.js): nothing counted under
+// an hour, because nothing redraws a thread as the minutes pass.
+test('how long ago something was said: recently, hours, days, then the date', () => {
+  const now = Date.parse('2026-12-28T15:00:00');
+  const ago = (minutes) => new Date(now - minutes * 60 * 1000).toISOString();
+  assert.equal(agoWhen(ago(0), now), 'recently');
+  assert.equal(agoWhen(ago(59), now), 'recently');
+  assert.equal(agoWhen(ago(60), now), '1 hour ago');
+  assert.equal(agoWhen(ago(2 * 60 + 40), now), '2 hours ago');
+  assert.equal(agoWhen(ago(23 * 60 + 59), now), '23 hours ago');
+  assert.equal(agoWhen(ago(24 * 60), now), '1 day ago');
+  assert.equal(agoWhen(ago(5 * 24 * 60), now), '5 days ago');
+  assert.match(agoWhen(ago(40 * 24 * 60), now), /Nov/);
+  assert.doesNotMatch(agoWhen(ago(40 * 24 * 60), now), /2026/, 'this year: no year');
+  assert.match(agoWhen(ago(400 * 24 * 60), now), /2025/);
+  assert.equal(agoWhen(undefined, now), '');
+});
+
 /* The sidebar ---------------------------------------------------------------- */
 
 test('the sidebar is New game, the four places, Lately and you — and lists nothing in full', () => {
@@ -304,29 +324,106 @@ test('Lately is the few things you were last in, the one that moved last first',
   assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['said', 'talk', 'helped', 'theirs-new', 'made']);
   for (const row of rows) assert.ok(pressable(row), 'a row that lights up opens');
 
-  // Five at most, and the one on screen always among them.
-  const many = Array.from({ length: 9 }, (_, i) => game(`g${i}`, { mine: true, updated_at: at(10 + i) }));
+  // Ten at most.
+  const many = Array.from({ length: 14 }, (_, i) => game(`g${i}`, { mine: true, updated_at: at(10 + i) }));
   studio({ projects: [...many, game('theirs', { updated_at: at(1) })] });
-  assert.equal(lately().length, 5);
-  S.slug = 'theirs';
-  assert.equal(lately().length, 5);
-  assert.equal(lately().at(-1).slug, 'theirs');
-  const on = withClass(renderSidebar(), 'lately-row').filter((r) => hasClass(r, 'on'));
-  assert.deepEqual(on.map((r) => textOf(withClass(r, 'lately-name')[0])), ['theirs']);
-  S.slug = null;
+  assert.equal(lately().length, 10);
+  assert.equal(lately()[0].slug, 'g13');
 });
 
-test('the announcements head Lately while something in them is new, and not otherwise', () => {
+// ⚠️ What a kid's father said of the first one: "when I go and look at
+// something it drops off the list." The thing on screen took the last row's
+// place, and one that was there for being unread left when it was read.
+test('looking at a thing takes nothing off Lately, and keeps the thing on it', () => {
+  store.clear();
+  const at = (day) => `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+  const many = Array.from({ length: 9 }, (_, i) => game(`g${i}`, { mine: true, updated_at: at(10 + i) }));
+  const theirs = game('theirs', { updated_at: at(1), last_message_at: at(12), unread: true });
+  studio({ projects: [...many, theirs] });
+  const before = lately().map((p) => p.slug);
+  assert.ok(before.includes('theirs'), 'here for holding something new');
+
+  // Opened, which reads it: at the head, and everything else as it was.
+  stampOpened('theirs', Date.parse(at(28)));
+  theirs.unread = false;
+  S.slug = 'theirs';
+  assert.deepEqual(lately().map((p) => p.slug), ['theirs', ...before.filter((s) => s !== 'theirs')]);
+  const on = withClass(renderSidebar(), 'lately-row').filter((r) => hasClass(r, 'on'));
+  assert.deepEqual(on.map((r) => textOf(withClass(r, 'lately-name')[0])), ['theirs']);
+
+  // Left again: still there, where it was.
+  S.slug = null;
+  assert.equal(lately()[0].slug, 'theirs');
+
+  // And the oldest of the list, looked at: nothing leaves.
+  stampOpened('g0', Date.parse(at(29)));
+  assert.deepEqual(new Set(lately().map((p) => p.slug)), new Set(before));
+  assert.equal(lately()[0].slug, 'g0');
+});
+
+test('the announcements head Lately while something in them is new', () => {
   store.clear();
   const news = game('news', {
     kind: 'chat', announce: true, name: 'Announcements', preview: 'Tag night on Friday', preview_from: { kind: null, user_id: 2, user_name: 'Robin', agent_id: null },
+    updated_at: '2026-01-01T12:00:00.000Z',
   });
-  studio({ projects: [news, game('tank', { mine: true })] });
-  const first = () => textOf(withClass(renderSidebar(), 'lately-row')[0]);
-  assert.equal(first(), 'tank', 'read: they are on the Chats page');
+  studio({ projects: [news, game('tank', { mine: true, updated_at: '2026-09-01T12:00:00.000Z' })] });
+  const rows = () => withClass(renderSidebar(), 'lately-row').map((r) => textOf(r));
+  assert.ok(!rows().some((r) => r.startsWith('Announcements')), 'read, and never opened here: they are on the Chats page');
   news.unread = true;
-  assert.equal(first(), 'AnnouncementsRobin: Tag night on Friday');
+  assert.equal(rows()[0], 'AnnouncementsRobin: Tag night on Friday', 'new: over everything, however old');
+  // Read by opening them: one more thing you were in, no longer the head.
   news.unread = false;
+  stampOpened('news', Date.parse('2026-06-01T12:00:00.000Z'));
+  assert.deepEqual(rows().map((r) => r.slice(0, 4)), ['tank', 'Anno']);
+});
+
+// Everybody is asked to every playtime, so each is in the sidebar whichever
+// game is open: the game, when, how many are in — and I'm in, until you are.
+test('the playtimes coming are over Lately, each with its one thing to say', async (t) => {
+  store.clear();
+  studio({ projects: [game('tag', { mine: true }), game('hop')] });
+  const soon = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+  S.playtimes = [
+    { id: 1, slug: 'tag', name: 'Tag', at: soon(2), going: [{ id: 2, name: 'Robin' }] },
+    { id: 2, slug: 'hop', name: 'Sky Hop', at: soon(30), going: [{ id: 1, name: 'Dann' }, { id: 2, name: 'Robin' }] },
+    { id: 3, slug: 'tag', name: 'Tag', at: soon(50), going: [] },
+    { id: 4, slug: 'tag', name: 'Tag', at: soon(70), going: [] },
+    { id: 5, slug: 'hop', name: 'Sky Hop', at: soon(-3), going: [] },
+  ];
+  t.after(() => { S.playtimes = []; });
+  const tree = renderSidebar();
+  assert.deepEqual(withClass(tree, 'section-label').map(textOf), ['Playtimes', 'Lately']);
+  const rows = withClass(tree, 'playtime-row');
+  assert.equal(rows.length, 3, 'the three soonest, and never one long over');
+  assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['Tag', 'Sky Hop', 'Tag']);
+  assert.match(textOf(withClass(rows[0], 'lately-sub')[0]), / · 1 in$/);
+  assert.equal(textOf(rows[0].children[1]), 'I’m in');
+  assert.equal(rows[0].children[1].tag, 'button');
+  assert.equal(textOf(rows[1].children[1]), 'You’re in');
+  assert.equal(rows[1].children[1].tag, 'span', 'a state, not a button');
+  for (const row of rows) assert.ok(pressable(row.children[0]), 'the row opens its game');
+  assert.deepEqual(conventionBreaks(tree), []);
+
+  // Pressed: said to the studio, and the row says so from the answer.
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const asked = [];
+  globalThis.fetch = async (url, opts) => {
+    asked.push(`${opts.method} ${url}`);
+    return new Response(JSON.stringify({ playtimes: [{ id: 1, at: soon(2), going: [{ id: 2, name: 'Robin' }, { id: 1, name: 'Dann' }] }] }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  };
+  await press(rows[0].children[1]);
+  assert.deepEqual(asked, ['PUT /api/projects/tag/playtimes/1/going']);
+  const after = withClass(renderSidebar(), 'playtime-row');
+  assert.equal(textOf(after[0].children[1]), 'You’re in');
+  assert.equal(after.length, 2, 'the game’s list is the answer’s: its two later ones were not in it');
+
+  // None coming: no heading for nothing.
+  S.playtimes = [];
+  assert.deepEqual(withClass(renderSidebar(), 'section-label').map(textOf), ['Lately']);
 });
 
 // Your face, your name and your two numbers at the foot are one button to

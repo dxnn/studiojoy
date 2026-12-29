@@ -14,7 +14,7 @@
 
 import { h, icon, tile } from './dom.js';
 import {
-  S, api, say, problem, more, render, openMode,
+  S, api, say, problem, more, render, openMode, setPlaytimes,
 } from './main.js';
 import { gameChoices } from './chat.js';
 import {
@@ -33,7 +33,7 @@ import { scoresOn, showScore } from './scoreboard.js';
 const ROWS = 3;
 // server/playtimes.js's, which decides what a fresh look is sent; and how
 // long before one its room is offered, which is when the first reminder goes.
-const LISTED_AFTER_MS = 60 * 60 * 1000;
+export const LISTED_AFTER_MS = 60 * 60 * 1000;
 const EARLY_MS = 10 * 60 * 1000;
 
 // A choice as a button, when it is one this person may make.
@@ -185,14 +185,13 @@ function goingWords(going) {
   return `${said(names)} ${names.length === 1 ? 'is' : 'are'} in`;
 }
 
-// Say you are in, or that you cannot make it after all. From the answer: the
-// stream says it too, when it is up.
-async function going(playtime, on) {
-  const slug = S.slug;
+// Say you are in, or that you cannot make it after all — of the open game's
+// playtime, or of any game's from the sidebar. From the answer: the stream
+// says it too, when it is up.
+export async function going(playtime, on, slug = S.slug) {
   const res = await api(on ? 'PUT' : 'DELETE', `/api/projects/${slug}/playtimes/${playtime.id}/going`);
   if (!res.ok) { say(problem(res, 'Could not change that.'), true); return; }
-  if (S.slug !== slug || !S.project) return;
-  S.project.playtimes = res.body.playtimes;
+  setPlaytimes(slug, res.body.playtimes);
   render();
 }
 
@@ -221,8 +220,7 @@ function playtimeRow(p, playtime) {
           const slug = S.slug;
           const res = await api('DELETE', `/api/projects/${slug}/playtimes/${playtime.id}`);
           if (!res.ok) { say(problem(res, 'Could not call it off.'), true); return; }
-          if (S.slug !== slug || !S.project) return;
-          S.project.playtimes = res.body.playtimes;
+          setPlaytimes(slug, res.body.playtimes);
           render();
         },
       }], { label: 'More about this playtime' }) : null),

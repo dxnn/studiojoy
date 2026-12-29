@@ -29,7 +29,7 @@ export const isPlace = (id) => PLACES.some((p) => p.id === id);
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
 export async function openPlace(id) {
-  await urlAs('hold', () => openProject(null));
+  await urlAs('hold', () => openProject(null, { paint: false }));
   S.place = isPlace(id) ? id : 'games';
   S.narrowPane = 'chat';
   render();
@@ -48,6 +48,26 @@ export function dayWhen(at, now = Date.now()) {
   if (days === 1) return 'yesterday';
   if (days < 7) return `${days} days ago`;
   return new Date(then).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+// How long ago something was said, roughly, which is all a conversation
+// needs: recently, then hours, then days, then the date. ⚠️ Nothing under an
+// hour is counted: a thread is not redrawn as the minutes pass, and "2
+// minutes ago" still on screen at ten past would be wrong where "recently"
+// is only vague.
+const HOUR = 60 * 60 * 1000;
+export function agoWhen(at, now = Date.now()) {
+  const then = Date.parse(at);
+  if (!then) return '';
+  const hours = Math.floor((now - then) / HOUR);
+  if (hours < 1) return 'recently';
+  if (hours < 24) return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return days === 1 ? '1 day ago' : `${days} days ago`;
+  const date = new Date(then);
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric', month: 'short', ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
+  });
 }
 
 // When a thing last changed, and when it was started.

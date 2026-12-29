@@ -69,6 +69,17 @@
 .msg { display: flex; flex-direction: column; gap: 7px; max-width: 62ch; }
 /* The name over a message: the small capitals (shell.css), in the game's colour. */
 .msg .from { color: color-mix(in oklab, var(--look-primary) 75%, white); }
+/* When it was said, beside who said it and quieter: plain small words, none
+   of the name's capitals or colour. */
+.msg .from .when {
+  margin-left: 8px;
+  font-family: var(--ui);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
 .msg .bubble {
   background: linear-gradient(135deg,
     color-mix(in oklab, var(--look-primary) 55%, transparent),

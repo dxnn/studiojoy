@@ -39,6 +39,16 @@ export function upcomingPlaytimes(db, projectId, now = new Date()) {
     .map((p) => ({ ...p, room: roomOf(p.id), going: going.all(p.id) }));
 }
 
+// What is coming in the whole studio, soonest first: every game's, each with
+// its game's slug and name — the sidebar's list, which is about you and not
+// about the game that is open. Never an archived game's.
+export function comingPlaytimes(db, now = new Date()) {
+  return db.prepare('SELECT id, slug, name FROM projects WHERE archived = 0 AND id IN (SELECT project_id FROM playtimes)')
+    .all()
+    .flatMap((p) => upcomingPlaytimes(db, p.id, now).map((x) => ({ ...x, slug: p.slug, name: p.name })))
+    .sort((a, b) => a.at.localeCompare(b.at));
+}
+
 // Somebody says they are in, or that they cannot make it after all. Said
 // twice it is still said once. Returns whether there is such a playtime.
 export function goToPlaytime(db, userId, projectId, id, going, now = new Date()) {
