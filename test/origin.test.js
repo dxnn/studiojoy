@@ -116,6 +116,54 @@ test('⚠️ a write from the games origin is refused, whatever it has for a bod
   assert.equal((await app.client.request('POST', '/api/projects/tank/unarchive')).status, 200);
 });
 
+// ⚠️ The strict rule (2026-12-29): where the browser says where a request
+// came from, a write comes from the studio's own origin or it is refused —
+// whatever its Origin reads as, and with no address of the studio's own
+// anywhere in the question, so a proxy that rewrites Host changes nothing.
+test('⚠️ a write is the studio\'s own page\'s, on the browser\'s word', async (t) => {
+  const app = await setup({ gamesUrl: 'https://games.example.com' });
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank' } });
+  const archived = async () => (await app.client.json('GET', '/api/projects/tank')).body.archived;
+  const from = (site, origin, path = 'archive') => app.client.request('POST', `/api/projects/tank/${path}`, {
+    headers: { 'sec-fetch-site': site, ...(origin ? { origin } : {}) },
+  });
+
+  // A game, the operator's other programs, and the rest of the web: all
+  // refused, the third origin of the same site included, which the narrow
+  // rule let by.
+  for (const [site, origin] of [
+    ['same-site', 'https://games.example.com'],
+    ['same-site', 'https://wiki.example.com'],
+    ['cross-site', 'https://elsewhere.example'],
+    ['cross-site', undefined],
+    ['same-site', app.base],
+  ]) {
+    const res = await from(site, origin);
+    assert.equal(res.status, 403, `${site} ${origin}`);
+    await res.text();
+    assert.equal(await archived(), false, 'and nothing happened');
+  }
+
+  // The studio's own page — whatever a proxy has made of its address — and a
+  // person rather than a page.
+  assert.equal((await from('same-origin', 'https://studio.example.com')).status, 200);
+  assert.equal(await archived(), true);
+  assert.equal((await from('none', undefined, 'unarchive')).status, 200);
+
+  // A read is never refused: an image or a link from anywhere still loads.
+  const read = await app.client.request('GET', '/api/projects/tank', { headers: { 'sec-fetch-site': 'cross-site' } });
+  assert.equal(read.status, 200);
+  await read.text();
+
+  // A browser that says nothing of the kind is held to the narrow rule: the
+  // games origin refused, a third origin let by.
+  const old = await app.client.request('POST', '/api/projects/tank/archive', { headers: { origin: 'https://wiki.example.com' } });
+  assert.equal(old.status, 200);
+  await old.text();
+});
+
 // With no games address configured the games origin is this hostname on the
 // games port, and it is held to the same thing.
 test('⚠️ the gate knows the games origin with none configured', async (t) => {

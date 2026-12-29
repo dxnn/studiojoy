@@ -40,20 +40,30 @@ export function gamesUrlFrom(req, gamesPort) {
 // a route that reads no body had nothing, and there were eleven: archive, a
 // gallery's new link, a signup approved, a plan built.
 //
-// So: a write that says it comes from the games origin is refused, and so is
-// one that says `null` — which is what a no-cors POST from a page sent with
-// `Referrer-Policy: no-referrer` says, and the games origin sends that. The
-// studio's own page never says either: everything it sends is a fetch, which
-// names its real origin.
+// Two rules, the strict one wherever it can be asked.
 //
-// ⚠️ Narrow on purpose. The whole answer is "an Origin that is not ours", and
-// the studio does not know its own address: behind a proxy that rewrites
-// `Host`, that rule would refuse every write there is, sign-in included. The
-// games origin it does know, exactly. What this leaves is a third origin of
-// the same site — the operator's own other programs — and no body-less route.
-// A request with no Origin at all is a script or a test, not a browser.
+// **Strict** (since 2026-12-29): a write has to come from the studio's own
+// origin, on the browser's word — `Sec-Fetch-Site`, which every current
+// browser sends (Safari from 16.4), no page's script can set or take off,
+// and a proxy passes on like any other header. `same-origin` is the studio's
+// own page; `none` is a person, not a page. `same-site` is a game, or any
+// other program on the operator's domain, and `cross-site` is everybody
+// else. ⚠️ This is why it is not "an Origin that equals our Host": the
+// studio does not know its own address, and behind a proxy that rewrites
+// `Host` that rule would refuse every write there is, sign-in included.
+//
+// **Narrow**, for a browser that says nothing of the kind — an iPad that
+// stopped at Safari 15: a write that says it comes from the games origin is
+// refused, and so is one that says `null`, which is what a no-cors POST from
+// a page sent with `Referrer-Policy: no-referrer` says, and the games origin
+// sends that. What that leaves, on such a browser alone, is a third origin
+// of the same site — the operator's own other programs.
+//
+// A request with neither header is a script or a test, not a browser.
 export function forgedWrite(req, gamesUrl) {
   if (req.method === 'GET' || req.method === 'HEAD') return false;
+  const site = req.headers['sec-fetch-site'];
+  if (site !== undefined) return site !== 'same-origin' && site !== 'none';
   const { origin } = req.headers;
   if (origin === undefined) return false;
   if (origin === 'null') return true;
