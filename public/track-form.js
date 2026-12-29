@@ -77,7 +77,6 @@ export const loadTrack = () => plan.load();
 export const parkTrack = () => plan.park();
 export const trackChanged = () => plan.changed();
 export const saveTrack = (opts) => plan.save(opts);
-export const discardTrack = () => plan.discard();
 const markUnsaved = () => plan.unsaved();
 
 /* Drawing ------------------------------------------------------------------- */

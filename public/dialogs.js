@@ -35,30 +35,11 @@ import { gearDialog } from './wardrobe.js';
 import { decorationDialog } from './decorations.js';
 import { clearScores } from './scoreboard.js';
 import { editorsFor } from './game-types.js';
-import { STORY_FILE, discardStory, saveStory } from './story-form.js';
-import { ADVENTURE_FILE, discardAdventure, saveAdventure } from './adventure-form.js';
-import { TRACK_FILE, discardTrack, saveTrack } from './track-form.js';
-import { WORLD_FILE, discardWorld, saveWorld } from './world-form.js';
-import { LEVEL_FILE, discardLevel, saveLevel } from './level-form.js';
+import { heldFile } from './editor-file.js';
 import { renderShelfDialog, artCredit, asPng } from './story-guide.js';
-import { ACHIEVEMENTS_FILE } from './achievements-editor.js';
 import { reloadGallery, shareLink } from './gallery.js';
-import { discardAchievements, saveAchievements } from './achievements-form.js';
 
 /* Render: dialogs -------------------------------------------------------- */
-
-// The editors of a whole game that can meet somebody else's save, by the
-// name editor-file.js puts on the conflict. A function rather than a table:
-// the modules it names import main.js, which imports this one, so their
-// bindings are only safe to read once a dialog is actually drawn.
-const editorConflict = (name) => ({
-  story: { file: STORY_FILE, noun: 'story', which: 'story', discard: discardStory, save: saveStory },
-  adventure: { file: ADVENTURE_FILE, noun: 'adventure', which: 'adventure', discard: discardAdventure, save: saveAdventure },
-  track: { file: TRACK_FILE, noun: 'track', which: 'track', discard: discardTrack, save: saveTrack },
-  world: { file: WORLD_FILE, noun: 'world', which: 'world', discard: discardWorld, save: saveWorld },
-  level: { file: LEVEL_FILE, noun: 'level', which: 'level', discard: discardLevel, save: saveLevel },
-  achievements: { file: ACHIEVEMENTS_FILE, noun: 'achievements', which: 'list', discard: discardAchievements, save: saveAchievements },
-})[name];
 
 const inLibrary = (path) => path === LIBRARY_DIR || path.startsWith(`${LIBRARY_DIR}/`);
 
@@ -1662,8 +1643,10 @@ export function dialogFor(d) {
   // question as a file's, asked about the story or the track rather than the
   // text, because nobody here has seen the text. Keep theirs re-reads the
   // file; Keep mine writes over it.
+  // The editor is whichever holds the file the conflict names (holdFile):
+  // a list of them here was six lines, one to forget with each new editor.
   if (d.kind === 'editor-conflict') {
-    const e = editorConflict(d.editor);
+    const e = heldFile(d.editor);
     if (!e) return null;
     return wrap(`The ${e.noun} changed while you were editing`,
       h('p', { text: `A helper saved ${e.file} after you started. Which ${e.which} do you want to keep?` }),

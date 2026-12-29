@@ -1,12 +1,11 @@
 // What the track, the world and the level editors are around their canvas
 // (ideas/level-editors.md, step 1). Each carried its own copy of this until
-// 2026-12-27, the same but for the nouns: the file read into `S[key]`, unsaved
-// work parked per game on the way out and put back while the file is still
-// the one it was made on, a change on disk met, an explicit Save, the note
-// that stands in when there is no plan to draw, the bar under one, and — for
-// a game that has levels — their rows. What is drawn, what a press picks up,
+// 2026-12-27, the same but for the nouns: the note that stands in when there
+// is no plan to draw, the bar under one with its explicit Save, and — for a
+// game that has levels — their rows. What is drawn, what a press picks up,
 // the checks and the side column's own sections stay each editor's; the
-// pointer is plan-canvas.js and the reading and writing editor-file.js.
+// pointer is plan-canvas.js, and the file — read into `S[key]`, parked,
+// met when it changes on disk, saved — is editor-file.js's holdFile.
 //
 //   const plan = planEditor({
 //     key: 'level',            // S.level, the conflict dialog's name, the bar's ids
@@ -25,87 +24,21 @@
 // main.js, which imports them (game-types.js).
 
 import { h } from './dom.js';
-import {
-  S, render, say, frozen, more,
-} from './main.js';
-import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
+import { S, frozen, more } from './main.js';
+import { chooseFile } from './files.js';
+import { holdFile, grownLine } from './editor-file.js';
 import { tryFrom } from './preview-player.js';
 
 export function planEditor({
   key, file, noun, verb, parse, write, fresh, keep = [], beside = null,
 }) {
-  const parked = new Map();
-
-  async function load() {
-    const slug = S.slug;
-    const [got, more_] = await Promise.all([readEditorFile(slug, file, parse), beside?.(slug)]);
-    if (!got) return;
-    if (got.state) {
-      S[key] = got.state;
-      return;
-    }
-    const kept = parked.get(slug);
-    parked.delete(slug);
-    const { text, etag, read } = got;
-    if (kept && kept.etag === etag) {
-      S[key] = { text, ...more_, ...kept, dirty: true };
-      return;
-    }
-    if (kept) say(`${file} changed since you were last here, so the edits you had not saved were dropped.`, true);
-    S[key] = {
-      text, etag, ...more_, dirty: false, ...fresh(read, S[key] ?? {}),
-    };
-  }
-
-  function park() {
-    const st = S[key];
-    if (!S.slug || !st?.model || !st.dirty) return;
-    parked.set(S.slug, {
-      model: st.model, etag: st.etag, ...Object.fromEntries(keep.map((k) => [k, st[k]])),
-    });
-  }
-
-  function changed() {
-    const st = S[key];
-    if (st?.saving) return;
-    if (st?.model && st.dirty) {
-      st.stale = true;
-      say(`${file} changed while you were working on it. What you have is still here — Save will ask which to keep.`);
-      render();
-      return;
-    }
-    load().then(render);
-  }
-
-  async function save({ force = false } = {}) {
-    const st = S[key];
-    if (!st?.model) return false;
-    const text = write(st.model);
-    st.saving = true;
-    const etag = await writeEditorFile(file, text, {
-      etag: st.etag, force, editor: key, noun,
-    });
-    st.saving = false;
-    if (etag === null) return false;
-    if (S[key] === st) {
-      st.etag = etag;
-      st.text = text;
-      st.dirty = false;
-      st.stale = false;
-    }
-    S.previewNonce += 1;
-    await refreshFiles();
-    say(`Saved ${file}.`);
-    render();
-    return true;
-  }
-
-  async function discard() {
-    if (S[key]) S[key].dirty = false;
-    await load();
-    render();
-  }
+  // The file itself — read, parked, met when it changes, saved — is
+  // editor-file.js's, the same for every editor of a whole game.
+  const {
+    load, park, changed, save, discard,
+  } = holdFile({
+    key, file, noun, parse, write, fresh, keep, beside,
+  });
 
   // An edit: the file will differ, and the bar says so in place — a render
   // here would replace the field or the slider under the finger. That is

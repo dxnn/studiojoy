@@ -62,7 +62,6 @@ export const loadWorld = () => plan.load();
 export const parkWorld = () => plan.park();
 export const worldChanged = () => plan.changed();
 export const saveWorld = (opts) => plan.save(opts);
-export const discardWorld = () => plan.discard();
 const markUnsaved = () => plan.unsaved();
 
 export const worldView = () => levelParam(S.world);

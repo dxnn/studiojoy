@@ -26,11 +26,11 @@ import {
 } from './achievements-editor.js';
 import { h, icon } from './dom.js';
 import {
-  S, render, send, say, api, frozen, encodePath, problem,
+  S, render, say, api, frozen, encodePath, problem,
 } from './main.js';
 import { momentsFor } from './telemetry.js';
-import { chooseFile, refreshFiles } from './files.js';
-import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
+import { chooseFile } from './files.js';
+import { holdFile, grownLine } from './editor-file.js';
 import { askForAchievements } from './chats.js';
 import { loadQuests, trophyWords } from './quests.js';
 import {
@@ -59,9 +59,6 @@ let joyNodes = new Map(); // id -> the gold span showing the joy it gives
 // The open row's own two, painted with the rest: what it gives as a bare
 // number, and the list of who holds it.
 let openNodes = null; // { id, joy, holders }
-// Unsaved edits, parked per game on the way out and put back on return while
-// the file is still the one they were made on — the story editor's bargain.
-const parked = new Map(); // slug -> { model, etag }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -77,113 +74,34 @@ const TROPHY_STEPS = [5, 10, 20];
 
 /* Loading and saving --------------------------------------------------------- */
 
-// Read the file off the disk into S.achievements. Run when the tab is first
-// opened and when the file changes underneath.
-export async function loadAchievements() {
-  const slug = S.slug;
-  if (!S.files.some((f) => f.path === ACHIEVEMENTS_FILE)) {
-    S.achievements = { grown: `${ACHIEVEMENTS_FILE} is not in this game`, missing: true };
-    return;
-  }
-  const kept = parked.get(slug);
-  parked.delete(slug);
-  const res = await send(`/api/projects/${slug}/files/${encodePath(ACHIEVEMENTS_FILE)}`);
-  if (S.slug !== slug) return;
-  if (!res.ok) {
-    S.achievements = unreadState(res, ACHIEVEMENTS_FILE);
-    return;
-  }
-  const text = await res.text();
-  if (S.slug !== slug) return;
-  const etag = res.headers.get('etag');
-  const read = achievementsModel(text);
-  if (!read.ok) {
-    S.achievements = { grown: read.reason };
-    return;
-  }
-  if (kept && kept.etag === etag) {
-    S.achievements = { text, etag, model: kept.model, dirty: true };
-    return;
-  }
-  if (kept) {
-    say(`${ACHIEVEMENTS_FILE} changed since you were last here, so the achievements you had not saved were dropped.`, true);
-  }
-  S.achievements = { text, etag, model: { entries: read.entries }, dirty: false };
-}
-
-// Called on the way out of a game, before the slug moves.
-export function parkAchievements() {
-  const st = S.achievements;
-  if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, { model: st.model, etag: st.etag });
-}
-
-// The file changed on disk — a helper's commit, a version brought back, a save
-// as text under Files. Re-read it, unless there is unsaved work here, in which
-// case the work stays and Save will ask before overwriting. Our own save's
-// commit arrives this way too, usually before the PUT answers: while a save is
-// in flight the answer to it is the truth, so the event is left alone.
-export function achievementsChanged() {
-  const st = S.achievements;
-  if (!st || st.saving) return;
-  if (st.model && st.dirty) {
-    st.stale = true;
-    say(`${ACHIEVEMENTS_FILE} changed while you were working on it. What you have is still here — Save will ask before overwriting.`);
-    render();
-    return;
-  }
-  loadAchievements().then(render);
-}
-
-// True when it landed. A 409 opens the conflict dialog, which comes back here
-// with force or through discardAchievements.
-export async function saveAchievements({ force = false } = {}) {
-  const st = S.achievements;
-  if (!st?.model) return false;
+// The file, as S.achievements (editor-file.js): read when the page is first
+// opened and when the file changes underneath, parked on the way out of a
+// game, saved by Save.
+const file = holdFile({
+  key: 'achievements',
+  file: ACHIEVEMENTS_FILE,
+  noun: 'achievements',
+  which: 'list',
+  parse: achievementsModel,
+  write: achievementsText,
+  fresh: (read) => ({ model: { entries: read.entries } }),
   // The words are kept as typed, spaces and all, until here. A new one's id
   // comes from its whole name, here too: taken as the name was typed, every
   // achievement would be called `c`, and ⚠️ Chrome blurs the field a render
   // takes away, so leaving the field is no sign the name is finished.
-  const { entries } = st.model;
-  for (const a of entries) {
-    a.name = a.name.trim();
-    a.how = a.how.trim();
-    a.icon = a.icon.trim();
-    if (!a.id && a.name) a.id = freshId(a.name, entries.filter((x) => x !== a));
-  }
-  const text = achievementsText(st.model);
-  // Typed and typed back: no commit that changes nothing.
-  if (text === st.text && !force) {
-    st.dirty = false;
-    render();
-    return true;
-  }
-  st.saving = true;
-  const etag = await writeEditorFile(ACHIEVEMENTS_FILE, text, {
-    etag: st.etag, force, editor: 'achievements', noun: 'achievements',
-  });
-  st.saving = false;
-  if (etag === null) return false;
-  // Only the tab that asked may finish the job: the commit is a files.changed,
-  // and the game may have changed under it since.
-  if (S.achievements === st) {
-    st.etag = etag;
-    st.text = text;
-    st.dirty = false;
-    st.stale = false;
-  }
-  S.previewNonce += 1;
-  await refreshFiles();
-  say(`Saved ${ACHIEVEMENTS_FILE}.`);
-  return true;
-}
-
-// Keep theirs: the unsaved work goes, and the file on disk is read again.
-export async function discardAchievements() {
-  if (S.achievements) S.achievements.dirty = false;
-  await loadAchievements();
-  render();
-}
+  before: ({ model: { entries } }) => {
+    for (const a of entries) {
+      a.name = a.name.trim();
+      a.how = a.how.trim();
+      a.icon = a.icon.trim();
+      if (!a.id && a.name) a.id = freshId(a.name, entries.filter((x) => x !== a));
+    }
+  },
+});
+export const loadAchievements = () => file.load();
+export const parkAchievements = () => file.park();
+export const achievementsChanged = () => file.changed();
+export const saveAchievements = (opts) => file.save(opts);
 
 /* The form ------------------------------------------------------------------- */
 

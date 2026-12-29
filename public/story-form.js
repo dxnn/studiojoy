@@ -13,12 +13,12 @@
 // status line — while anything that changes the shape renders, because a
 // render replaces the field under the fingers.
 //
-// Explicit Save, like every editor here: a save is a commit and a preview
-// reload, so autosave would be a commit a keystroke. Unsaved edits are parked
-// per game when the game is left and put back on return while the file is
-// still the one they were made on — the composer's words are the one other
-// thing git cannot recover, and a mis-click in the sidebar must not cost a
-// scene (spec.md §6).
+// It saves itself two seconds after an edit and sooner on the way out, into
+// the pending commit (spec.md §5). Edits that have not landed are parked per
+// game when the game is left and put back on return while the file is still
+// the one they were made on — the composer's words are the one other thing
+// git cannot recover, and a mis-click in the sidebar must not cost a scene
+// (spec.md §6). The file's side of all that is editor-file.js's holdFile.
 
 import {
   storyModel, storyText, storyChecks, storyShape, freshKey, renameScene, renameMood,
@@ -30,7 +30,7 @@ import {
   S, render, send, say, frozen, encodePath, commitNow, more, problem,
 } from './main.js';
 import { refreshFiles, chooseFile } from './files.js';
-import { writeEditorFile, unreadState, grownLine } from './editor-file.js';
+import { holdFile, grownLine } from './editor-file.js';
 import { createPictureAt } from './drawing.js';
 import { renderGuide, artCredit } from './story-guide.js';
 import { tryFrom } from './preview-player.js';
@@ -48,9 +48,8 @@ const portraitPath = (who, mood) => `${SPRITE_DIR}/${who}-${mood}.png`;
 
 /* State --------------------------------------------------------------------- */
 
-// Unsaved edits, parked when the game is left: the model as it stood, the etag
-// it was made on, and where the reader was.
-const parked = new Map();
+// How long after the last edit the story saves itself (spec.md §5).
+const AUTOSAVE_MS = 2000;
 
 // The stage's pictures as object URLs keyed by path — the reserved-images
 // pattern, because the file routes send no-store and a stage rebuilt by every
@@ -127,7 +126,8 @@ export function selectScene(key, step = 'scene') {
 // there is no title row, rather than a wrong one. Typed changes are kept over
 // a re-read, because a re-read happens when the file changed underneath and
 // Save has to be asked again.
-async function loadWords(slug, kept = null) {
+// The adventure's title screen is the same two lines, so both are here.
+export async function loadWords(slug, kept = null) {
   if (!S.files.some((f) => f.path === WORDS_FILE)) return null;
   const res = await send(`/api/projects/${slug}/files/${encodePath(WORDS_FILE)}`);
   if (!res.ok || S.slug !== slug) return null;
@@ -140,140 +140,14 @@ async function loadWords(slug, kept = null) {
   };
 }
 
-// Read the story off the disk into S.story. Run when the game opens and when
-// the file changes underneath; a reload keeps the reader's place when the
-// scene is still there. ⚠️ The story on screen stays put until the new one is
-// ready: a render landing mid-read — a save's own refresh does — would write
-// the address without its scene, as a new entry, and the reload would write
-// it back as another.
-export async function loadStory() {
-  const slug = S.slug;
-  const was = S.story;
-  if (!S.files.some((f) => f.path === STORY_FILE)) {
-    S.story = { grown: `${STORY_FILE} is not in this game`, missing: true };
-    return;
-  }
-  // Edits parked on the way out come back while the file is the one they were
-  // made on. Otherwise they are gone, and that is said rather than left to be
-  // discovered.
-  const kept = parked.get(slug);
-  parked.delete(slug);
-  const [res, words] = await Promise.all([
-    send(`/api/projects/${slug}/files/${encodePath(STORY_FILE)}`),
-    loadWords(slug, kept?.words),
-  ]);
-  if (S.slug !== slug) return;
-  if (!res.ok) {
-    S.story = unreadState(res, STORY_FILE);
-    return;
-  }
-  const text = await res.text();
-  if (S.slug !== slug) return;
-  const etag = res.headers.get('etag');
-  const read = storyModel(text);
-  if (!read.ok) {
-    S.story = { grown: read.reason };
-    return;
-  }
-
-  if (kept && kept.etag === etag) {
-    S.story = {
-      text, etag, model: kept.model, words, dirty: true, scene: null, step: 'scene', person: null,
-    };
-    selectScene(kept.scene, kept.step);
-    S.story.person = kept.person;
-    S.story.title = kept.title;
-    return;
-  }
-  if (kept) {
-    say(`${STORY_FILE} changed since you were last here, so the story edits you had not saved were dropped.`, true);
-  }
-  S.story = {
-    text, etag, model: { cast: read.cast, scenes: read.scenes }, words, dirty: Boolean(words?.dirty),
-    scene: null, step: 'scene', person: null,
-  };
-  selectScene(was?.scene ?? read.scenes[0]?.key, was?.scene ? was.step : 'scene');
-  S.story.title = Boolean(was?.title);
-  // The person being looked at stays, as the scene does: our own save's
-  // files.changed often lands after the PUT has answered, and the re-read
-  // closed their card mid-word.
-  if (read.cast.some((p) => p.key === was?.person)) S.story.person = was.person;
-}
-
-// Called on the way out of a game, before the slug moves.
-export function parkStory() {
-  const st = S.story;
-  if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, {
-    model: st.model, etag: st.etag, scene: st.scene, step: st.step, person: st.person,
-    words: st.words, title: st.title,
-  });
-}
-
-// The file changed on disk — a helper's commit, a save in the rail, a version
-// brought back. Re-read it, unless there is unsaved work here, in which case
-// the work stays and the next save asks before overwriting. Our own save's
-// write arrives this way too, usually before the PUT answers: while a save is
-// in flight the answer to it is the truth, so the event is left alone.
-export function storyChanged() {
-  const st = S.story;
-  if (st?.saving) return;
-  if (st?.model && st.dirty) {
-    st.stale = true;
-    say(`${STORY_FILE} changed while you were working on it. What you have is still here — the studio will ask which to keep when it saves.`);
-    render();
-    return;
-  }
-  loadStory().then(render);
-}
-
-// True when it landed. A 409 opens the conflict dialog, which comes back here
-// with force or through discardStory. The save is a write, not yet a version:
-// the commit follows on its own (spec.md §5). `keepalive` for the tab closing.
-export async function saveStory({ force = false, keepalive = false } = {}) {
-  const st = S.story;
-  if (!st?.model) return false;
-  // This is the save the timer was waiting to make.
-  clearTimeout(saveTimer);
-  saveTimer = null;
-  // The title screen first, when it changed: its own file, its own commit.
-  // A 409 here is not the story's conflict dialog — the file is re-read with
-  // the typed lines kept over it, and the next Save lands them.
-  if (st.words?.dirty && !(await saveWords(st))) return false;
-  const text = storyText(st.model);
-  // Nothing in the story itself changed — a title edit alone — so no commit
-  // that changes nothing.
-  if (text === st.text && !force) {
-    st.dirty = false;
-    S.previewNonce += 1;
-    await refreshFiles();
-    return true;
-  }
-  st.saving = true;
-  const etag = await writeEditorFile(STORY_FILE, text, {
-    etag: st.etag, force, keepalive, editor: 'story', noun: 'story',
-  });
-  st.saving = false;
-  if (etag === null) return false;
-  // Only the editor that asked may finish the job: the commit is a
-  // files.changed, and the game may have changed under it since.
-  if (S.story === st) {
-    st.etag = etag;
-    st.text = text;
-    // Typed during the save: the model is ahead of what landed, so it is
-    // still dirty and goes in at the next quiet moment.
-    st.dirty = storyText(st.model) !== text;
-    st.stale = false;
-    if (st.dirty) saveSoon();
-  }
-  S.previewNonce += 1;
-  await refreshFiles();
-  say(`Saved ${STORY_FILE}.`);
-  return true;
-}
-
-async function saveWords(st) {
+// The title screen ahead of a save, when it changed: its own file, its own
+// commit. False when it did not land, which stops the save. A 409 here is not
+// the editor's conflict dialog — the file is re-read with the typed lines
+// kept over it, and the next save lands them. `key` is the editor's, so only
+// the one that asked finishes the job.
+export async function saveWords(st, key) {
   const w = st.words;
+  if (!w?.dirty) return true;
   const text = withTitleWords(w.text, w);
   if (text === null) { say(`${WORDS_FILE} has changed shape, so the title could not be written.`, true); return false; }
   st.saving = true;
@@ -283,30 +157,60 @@ async function saveWords(st) {
   const body = await res.json().catch(() => null);
   st.saving = false;
   if (res.status === 409) {
-    if (S.story === st) st.words = await loadWords(S.slug, w);
+    if (S[key] === st) st.words = await loadWords(S.slug, w);
     say(`${WORDS_FILE} changed underneath — your title is still here, press Save again to keep it.`, true);
-    render();
     return false;
   }
   if (!res.ok) {
     say(problem(res, body?.error ?? `Could not save ${WORDS_FILE}.`), true);
     return false;
   }
-  if (S.story === st) {
+  if (S[key] === st) {
     w.text = text;
     w.etag = body.etag;
     w.dirty = false;
   }
+  // A write: the preview starts again on it, whether or not the story's own
+  // file has anything new to save after it.
+  S.previewNonce += 1;
+  await refreshFiles();
   say(`Saved ${WORDS_FILE}.`);
   return true;
 }
 
-// Keep theirs: the unsaved work goes, and the file on disk is read again.
-export async function discardStory() {
-  if (S.story) S.story.dirty = false;
-  await loadStory();
-  render();
-}
+// The file, as S.story (editor-file.js): read when the game opens and when
+// the file changes underneath, parked on the way out, saved two seconds
+// after an edit. A reload keeps the reader's place when the scene is still
+// there, and the person being looked at as the scene is: our own save's
+// files.changed often lands after the PUT has answered, and the re-read
+// closed their card mid-word.
+const file = holdFile({
+  key: 'story',
+  file: STORY_FILE,
+  noun: 'story',
+  parse: storyModel,
+  write: storyText,
+  autosave: AUTOSAVE_MS,
+  keep: ['scene', 'step', 'person', 'words', 'title'],
+  beside: async (slug, kept) => ({ words: await loadWords(slug, kept?.words) }),
+  before: (st) => saveWords(st, 'story'),
+  fresh: (read, was, { words }) => {
+    const at = read.scenes.some((s) => s.key === was.scene) ? was.scene : (read.scenes[0]?.key ?? null);
+    return {
+      model: { cast: read.cast, scenes: read.scenes },
+      dirty: Boolean(words?.dirty),
+      scene: at,
+      step: was.scene ? was.step : 'scene',
+      person: read.cast.some((p) => p.key === was.person) ? was.person : null,
+      title: Boolean(was.title),
+    };
+  },
+});
+export const loadStory = () => file.load();
+export const parkStory = () => file.park();
+export const storyChanged = () => file.changed();
+export const saveStory = (opts) => file.save(opts);
+const saveSoon = (delay) => file.saveSoon(delay);
 
 /* Repainting in place -------------------------------------------------------- */
 
@@ -321,9 +225,6 @@ let stageNodes = null;
 // button. The guide's answers come through it too, as storyEdited.
 export { touched as storyEdited };
 
-const AUTOSAVE_MS = 2000;
-let saveTimer = null;
-
 function touched() {
   const st = S.story;
   st.dirty = true;
@@ -331,15 +232,6 @@ function touched() {
   if (status) status.textContent = 'Saving…';
   paintStage();
   saveSoon();
-}
-
-// A save after `delay` of quiet; another edit pushes it back.
-export function saveSoon(delay = AUTOSAVE_MS) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    if (S.story?.dirty && !frozen()) saveStory();
-  }, delay);
 }
 
 // A person on the stage: their portrait at the selected mood, and their name.

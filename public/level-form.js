@@ -103,7 +103,6 @@ export const loadLevel = () => plan.load();
 export const parkLevel = () => plan.park();
 export const levelChanged = () => plan.changed();
 export const saveLevel = (opts) => plan.save(opts);
-export const discardLevel = () => plan.discard();
 const markUnsaved = () => plan.unsaved();
 
 export const levelView = () => levelParam(S.level);

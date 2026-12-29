@@ -24,13 +24,13 @@ import {
   addScene, duplicateScene, startAt, addSpot, moveSpot, leadingTo, itemsOf, switchesOf,
   emptyAdventure, spotLabel, spotAt, nextQuestion, itemPath, KINDS, ADVENTURE_FILE,
 } from './adventure-editor.js';
-import { titleWords, withTitleWords, WORDS_FILE } from './story-editor.js';
+import { WORDS_FILE } from './story-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
 import {
-  S, render, send, say, frozen, encodePath, commitNow, more, problem, prefs,
+  S, render, send, say, frozen, commitNow, more, problem, prefs,
 } from './main.js';
-import { refreshFiles, chooseFile } from './files.js';
-import { readEditorFile, writeEditorFile, grownLine } from './editor-file.js';
+import { chooseFile } from './files.js';
+import { holdFile, grownLine } from './editor-file.js';
 import { createPictureAt } from './drawing.js';
 import { tryFrom } from './preview-player.js';
 import {
@@ -38,7 +38,9 @@ import {
 } from './story-guide.js';
 import { writeFiles, IMAGE_DIR, SOUND_DIR } from './upload.js';
 import { typedField } from './typed.js';
-import { pictureInto, cachedFileUrl } from './story-form.js';
+import {
+  pictureInto, cachedFileUrl, loadWords, saveWords,
+} from './story-form.js';
 
 export { ADVENTURE_FILE };
 
@@ -50,9 +52,6 @@ const UPLOAD_FITS = { item: [128, 128], backdrop: [960, 540] };
 const ART = '/story-art';
 
 /* State --------------------------------------------------------------------- */
-
-// Unsaved edits, parked when the game is left.
-const parked = new Map();
 
 // What the editor has learned of the pictures it has drawn — path to
 // {width, height} — so a box can be drawn in the picture's own pixels and a
@@ -75,149 +74,41 @@ export function selectAdventureScene(key, spot = 'scene') {
 
 /* Loading and saving --------------------------------------------------------- */
 
-async function loadWords(slug, kept = null) {
-  if (!S.files.some((f) => f.path === WORDS_FILE)) return null;
-  const res = await send(`/api/projects/${slug}/files/${encodePath(WORDS_FILE)}`);
-  if (!res.ok || S.slug !== slug) return null;
-  const text = await res.text();
-  const read = titleWords(text);
-  if (!read) return null;
-  return {
-    text, etag: res.headers.get('etag'), ...read,
-    ...(kept?.dirty ? { title: kept.title, tagline: kept.tagline, dirty: true } : { dirty: false }),
-  };
-}
-
-export async function loadAdventure() {
-  const slug = S.slug;
-  const was = S.adventure;
-  const kept = parked.get(slug);
-  const [got, words] = await Promise.all([
-    readEditorFile(slug, ADVENTURE_FILE, adventureModel),
-    loadWords(slug, kept?.words),
-  ]);
-  if (!got) return;
-  if (got.state) {
-    S.adventure = got.state;
-    return;
-  }
-  parked.delete(slug);
-  const { text, etag, read } = got;
-  if (kept && kept.etag === etag) {
-    S.adventure = {
-      text, etag, model: kept.model, words, dirty: true, scene: null, spot: 'scene', item: null, title: false,
-    };
-    selectAdventureScene(kept.scene, kept.spot);
-    S.adventure.item = kept.item;
-    S.adventure.title = kept.title;
-    return;
-  }
-  if (kept) {
-    say(`${ADVENTURE_FILE} changed since you were last here, so the edits you had not saved were dropped.`, true);
-  }
-  S.adventure = {
-    text, etag, model: { scenes: read.scenes }, words, dirty: Boolean(words?.dirty),
-    scene: null, spot: 'scene', item: null, title: false,
-  };
-  selectAdventureScene(was?.scene ?? read.scenes[0]?.key, was?.scene ? was.spot : 'scene');
-}
-
-export function parkAdventure() {
-  const st = S.adventure;
-  if (!S.slug || !st?.model || !st.dirty) return;
-  parked.set(S.slug, {
-    model: st.model, etag: st.etag, scene: st.scene, spot: st.spot, item: st.item, words: st.words, title: st.title,
-  });
-}
+// The file, as S.adventure (editor-file.js), the story's way: read when the
+// game opens and when the file changes underneath, parked on the way out,
+// saved two seconds after an edit, the title screen's words read beside it
+// and saved ahead of it. A reload keeps the reader's scene when it is still
+// there.
+const file = holdFile({
+  key: 'adventure',
+  file: ADVENTURE_FILE,
+  noun: 'adventure',
+  parse: adventureModel,
+  write: adventureText,
+  autosave: 2000,
+  keep: ['scene', 'spot', 'item', 'words', 'title'],
+  beside: async (slug, kept) => ({ words: await loadWords(slug, kept?.words) }),
+  before: (st) => saveWords(st, 'adventure'),
+  fresh: (read, was, { words }) => ({
+    model: { scenes: read.scenes },
+    dirty: Boolean(words?.dirty),
+    scene: read.scenes.some((s) => s.key === was.scene) ? was.scene : (read.scenes[0]?.key ?? null),
+    spot: was.scene ? was.spot : 'scene',
+    item: null,
+    title: false,
+  }),
+});
+export const loadAdventure = () => file.load();
+export const parkAdventure = () => file.park();
+export const adventureChanged = () => file.changed();
+export const saveAdventure = (opts) => file.save(opts);
+const saveSoon = (delay) => file.saveSoon(delay);
 
 export function dropAdventureSizes() {
   sizes.clear();
 }
 
-// The file changed on disk. Re-read it, unless there is unsaved work here.
-export function adventureChanged() {
-  const st = S.adventure;
-  if (st?.saving) return;
-  if (st?.model && st.dirty) {
-    st.stale = true;
-    say(`${ADVENTURE_FILE} changed while you were working on it. What you have is still here — the studio will ask which to keep when it saves.`);
-    render();
-    return;
-  }
-  loadAdventure().then(render);
-}
-
-export async function saveAdventure({ force = false, keepalive = false } = {}) {
-  const st = S.adventure;
-  if (!st?.model) return false;
-  clearTimeout(saveTimer);
-  saveTimer = null;
-  if (st.words?.dirty && !(await saveWords(st))) return false;
-  const text = adventureText(st.model);
-  if (text === st.text && !force) {
-    st.dirty = false;
-    S.previewNonce += 1;
-    await refreshFiles();
-    return true;
-  }
-  st.saving = true;
-  const etag = await writeEditorFile(ADVENTURE_FILE, text, {
-    etag: st.etag, force, keepalive, editor: 'adventure', noun: 'adventure',
-  });
-  st.saving = false;
-  if (etag === null) return false;
-  if (S.adventure === st) {
-    st.etag = etag;
-    st.text = text;
-    st.dirty = adventureText(st.model) !== text;
-    st.stale = false;
-    if (st.dirty) saveSoon();
-  }
-  S.previewNonce += 1;
-  await refreshFiles();
-  say(`Saved ${ADVENTURE_FILE}.`);
-  return true;
-}
-
-async function saveWords(st) {
-  const w = st.words;
-  const text = withTitleWords(w.text, w);
-  if (text === null) { say(`${WORDS_FILE} has changed shape, so the title could not be written.`, true); return false; }
-  st.saving = true;
-  const res = await send(`/api/projects/${S.slug}/files/${encodePath(WORDS_FILE)}`, {
-    method: 'PUT', headers: { 'content-type': 'text/plain', 'if-match': w.etag }, body: text,
-  });
-  const body = await res.json().catch(() => null);
-  st.saving = false;
-  if (res.status === 409) {
-    if (S.adventure === st) st.words = await loadWords(S.slug, w);
-    say(`${WORDS_FILE} changed underneath — your title is still here, press Save again to keep it.`, true);
-    render();
-    return false;
-  }
-  if (!res.ok) {
-    say(problem(res, body?.error ?? `Could not save ${WORDS_FILE}.`), true);
-    return false;
-  }
-  if (S.adventure === st) {
-    w.text = text;
-    w.etag = body.etag;
-    w.dirty = false;
-  }
-  say(`Saved ${WORDS_FILE}.`);
-  return true;
-}
-
-export async function discardAdventure() {
-  if (S.adventure) S.adventure.dirty = false;
-  await loadAdventure();
-  render();
-}
-
 /* Repainting in place -------------------------------------------------------- */
-
-const AUTOSAVE_MS = 2000;
-let saveTimer = null;
 
 // Every edit comes through here: the model changed, the status says so, and
 // the save follows on its own.
@@ -229,14 +120,6 @@ function touched() {
   saveSoon();
 }
 export { touched as adventureEdited };
-
-export function saveSoon(delay = AUTOSAVE_MS) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    if (S.adventure?.dirty && !frozen()) saveAdventure();
-  }, delay);
-}
 
 /* Controls ------------------------------------------------------------------- */
 

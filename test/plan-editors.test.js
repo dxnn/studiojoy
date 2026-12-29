@@ -18,6 +18,7 @@ globalThis.requestAnimationFrame = () => {};
 const { S } = await import('../public/main.js');
 const { h } = await import('../public/dom.js');
 const { planEditor } = await import('../public/plan-editor.js');
+const { heldFile } = await import('../public/editor-file.js');
 const level = await import('../public/level-form.js');
 const world = await import('../public/world-form.js');
 const track = await import('../public/track-form.js');
@@ -28,20 +29,23 @@ const EDITORS = [
   {
     key: 'level', type: 'rollball', file: 'config/level.js', text: template('rollball/config/level.js'),
     load: level.loadLevel, park: level.parkLevel, changed: level.levelChanged, save: level.saveLevel,
-    discard: level.discardLevel, render: level.renderLevelEditor,
+    render: level.renderLevelEditor,
     gone: /There is no config\/level\.js in this game, so there is no level to paint here\./,
+    edit: (m) => { m.levels[0].rows[1][2] = 'o'; },
   },
   {
     key: 'world', type: 'knockdown', file: 'config/bodies.js', text: template('knockdown/config/bodies.js'),
     load: world.loadWorld, park: world.parkWorld, changed: world.worldChanged, save: world.saveWorld,
-    discard: world.discardWorld, render: world.renderWorldEditor,
+    render: world.renderWorldEditor,
     gone: /There is no config\/bodies\.js in this game, so there is no world to build here\./,
+    edit: (m) => { m.levels[0].sling[0] += 10; },
   },
   {
     key: 'track', type: 'racing', file: 'config/track.js', text: template('racing/config/track.js'),
     load: track.loadTrack, park: track.parkTrack, changed: track.trackChanged, save: track.saveTrack,
-    discard: track.discardTrack, render: track.renderTrackEditor,
+    render: track.renderTrackEditor,
     gone: /There is no config\/track\.js in this game, so there is no track to draw here\./,
+    edit: (m) => { m.width += 10; },
   },
 ];
 
@@ -169,6 +173,7 @@ for (const e of EDITORS) {
     // Unsaved work is parked on the way out, and is back while the file is
     // the one it was made on.
     st.dirty = true;
+    e.edit(st.model);
     st.model.marked = 'mine';
     e.park();
     S[e.key] = null;
@@ -201,8 +206,30 @@ for (const e of EDITORS) {
     await e.load();
     assert.equal(JSON.stringify(S[e.key].model), model);
 
-    // Parked on a file that has since changed: dropped, and said.
+    // Save with nothing different in it writes nothing: no version that
+    // changes nothing.
     S[e.key].dirty = true;
+    asked.length = 0;
+    assert.equal(await e.save(), true);
+    assert.equal(asked.some((a) => a.method === 'PUT'), false);
+    assert.equal(S[e.key].dirty, false);
+
+    // Parked work outlives a read that fails — the connection, as often as
+    // not — and is back at the next one that does not.
+    S[e.key].dirty = true;
+    S[e.key].model.marked = 'kept';
+    e.park();
+    const saved = files[e.file];
+    delete files[e.file];
+    S[e.key] = null;
+    await e.load();
+    assert.equal(S[e.key].unread, true);
+    files[e.file] = saved;
+    await e.load();
+    assert.equal(S[e.key].dirty, true);
+    assert.equal(S[e.key].model.marked, 'kept');
+
+    // Parked on a file that has since changed: dropped, and said.
     e.park();
     files[e.file] = { text: files[e.file].text, etag: '"somebody-else"' };
     S[e.key] = null;
@@ -210,9 +237,10 @@ for (const e of EDITORS) {
     assert.equal(S[e.key].dirty, false);
     assert.match(S.banner.message, /changed since you were last here/);
 
-    // Keep theirs, from the conflict dialog: read again, nothing unsaved.
+    // Keep theirs, from the conflict dialog, which finds the editor by its
+    // key: read again, nothing unsaved.
     S[e.key].dirty = true;
-    await e.discard();
+    await heldFile(e.key).discard();
     assert.equal(S[e.key].dirty, false);
   });
 }
