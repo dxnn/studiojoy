@@ -6,7 +6,9 @@ import { readJson } from '../http/body.js';
 import { requireAuth } from '../auth.js';
 import { requireProject, projectDirFor } from './helpers.js';
 import { canEdit } from '../authors.js';
-import { upcomingPlaytimes, setPlaytime, cancelPlaytime } from '../playtimes.js';
+import {
+  upcomingPlaytimes, setPlaytime, cancelPlaytime, goToPlaytime,
+} from '../playtimes.js';
 import { LIBRARY_FILE } from '../rooms.js';
 
 export function playtimeRoutes(r) {
@@ -28,6 +30,19 @@ export function playtimeRoutes(r) {
     setPlaytime(ctx.db, user.id, project.id, body.at);
     json(ctx.res, 201, { playtimes: changed(ctx, project) });
   });
+
+  // Anybody says they are in, and anybody takes it back: it is about them
+  // and changes nothing of the game. PUT is in, DELETE is out.
+  const going = (on) => (ctx) => {
+    const user = requireAuth(ctx);
+    const project = requireProject(ctx);
+    if (!goToPlaytime(ctx.db, user.id, project.id, Number(ctx.params.id), on)) {
+      throw new HttpError(404, 'no such playtime');
+    }
+    json(ctx.res, 200, { playtimes: changed(ctx, project) });
+  };
+  r.put('/api/projects/:slug/playtimes/:id/going', going(true));
+  r.delete('/api/projects/:slug/playtimes/:id/going', going(false));
 
   // Whoever named it calls it off, or anybody who may change the game.
   r.delete('/api/projects/:slug/playtimes/:id', (ctx) => {

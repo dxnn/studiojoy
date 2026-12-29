@@ -545,6 +545,14 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_playtimes_at ON playtimes (at)`,
+  // Who has said they are in for a playtime. Nobody is kept out by it —
+  // everybody is still asked, and reminded — it is only who said yes.
+  `CREATE TABLE IF NOT EXISTS playtime_goers (
+    playtime_id INTEGER NOT NULL REFERENCES playtimes ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (playtime_id, user_id)
+  )`,
 ];
 
 export function openDb(dbPath) {

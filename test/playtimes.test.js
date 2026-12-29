@@ -44,6 +44,8 @@ test('a playtime is a time for a game that can be played together', async (t) =>
   const [playtime] = made.body.playtimes;
   assert.deepEqual(playtime, {
     id: playtime.id, at: at(3 * 60 * MINUTE), made_by: dann.id, maker: 'Dann', room: roomOf(playtime.id),
+    // Whoever names a time is in for it.
+    going: [{ id: dann.id, name: 'Dann' }],
   });
   const told = await stream.waitFor((e) => e.event === 'playtimes.changed');
   assert.deepEqual(told.data, { project_slug: 'tag', playtimes: [playtime] });
@@ -81,6 +83,37 @@ test('anybody sets a playtime; whoever set it, or an editor, calls it off', asyn
 
   const again = (await set(robin, at(60 * MINUTE))).body.playtimes[0];
   assert.equal((await app.client.json('DELETE', `/api/projects/tag/playtimes/${again.id}`)).status, 200, 'the game\'s editor');
+});
+
+test('anybody says they are in, and takes it back; it is told to everybody with the game open', async (t) => {
+  const { app, dann } = await studio(t);
+  await multiplayer(app);
+  // Dann's game, editors only: being in for a playtime changes nothing of it.
+  await app.client.json('POST', '/api/projects/tag/open', { body: { open_edit: false } });
+  const robin = app.newClient();
+  const robinIs = await signIn(app, { email: 'robin@example.com', displayName: 'Robin', client: robin });
+  const [playtime] = (await set(app.client, at(60 * MINUTE))).body.playtimes;
+  const going = (client, method, id = playtime.id) => client.json(method, `/api/projects/tag/playtimes/${id}/going`);
+  const who = (res) => res.body.playtimes[0].going.map((g) => g.name);
+
+  const stream = await openStream(app.client);
+  t.after(() => stream.close());
+  const said = await going(robin, 'PUT');
+  assert.equal(said.status, 200);
+  assert.deepEqual(who(said), ['Dann', 'Robin'], 'in the order they said so');
+  const told = await stream.waitFor((e) => e.event === 'playtimes.changed');
+  assert.deepEqual(told.data.playtimes[0].going, [{ id: dann.id, name: 'Dann' }, { id: robinIs.id, name: 'Robin' }]);
+
+  assert.deepEqual(who(await going(robin, 'PUT')), ['Dann', 'Robin'], 'said twice is said once');
+  assert.deepEqual(who(await going(robin, 'DELETE')), ['Dann']);
+  assert.deepEqual(who(await going(app.client, 'DELETE')), [], 'whoever set it may be out of it too');
+  assert.equal((await going(robin, 'PUT', 999)).status, 404);
+  assert.equal((await app.newClient().json('PUT', `/api/projects/tag/playtimes/${playtime.id}/going`)).status, 401);
+
+  // Called off, it takes who was going with it.
+  await going(robin, 'PUT');
+  await app.client.json('DELETE', `/api/projects/tag/playtimes/${playtime.id}`);
+  assert.equal(app.db.prepare('SELECT COUNT(*) AS c FROM playtime_goers').get().c, 0);
 });
 
 test('⚠️ two reminders a playtime, each said once: ten minutes ahead, and when it starts', async (t) => {

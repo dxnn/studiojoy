@@ -22,14 +22,35 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const roomOf = (id) => `play-${id}`;
 
-// What is coming for one game, soonest first.
+// What is coming for one game, soonest first, each with who has said they
+// are in (`going`), in the order they said it. Studio names: this is asked
+// by the studio and never by the games origin.
 export function upcomingPlaytimes(db, projectId, now = new Date()) {
+  const going = db.prepare(
+    `SELECT u.id, u.display_name AS name
+       FROM playtime_goers g JOIN users u ON u.id = g.user_id
+      WHERE g.playtime_id = ? AND u.deleted = 0 ORDER BY g.created_at, u.id`,
+  );
   return db.prepare(
     `SELECT s.id, s.at, s.made_by, u.display_name AS maker
        FROM playtimes s JOIN users u ON u.id = s.made_by
       WHERE s.project_id = ? AND s.at > ? ORDER BY s.at`,
   ).all(projectId, new Date(now.getTime() - LISTED_AFTER_MS).toISOString())
-    .map((p) => ({ ...p, room: roomOf(p.id) }));
+    .map((p) => ({ ...p, room: roomOf(p.id), going: going.all(p.id) }));
+}
+
+// Somebody says they are in, or that they cannot make it after all. Said
+// twice it is still said once. Returns whether there is such a playtime.
+export function goToPlaytime(db, userId, projectId, id, going, now = new Date()) {
+  const playtime = db.prepare('SELECT id FROM playtimes WHERE id = ? AND project_id = ?').get(id, projectId);
+  if (!playtime) return false;
+  if (going) {
+    db.prepare('INSERT OR IGNORE INTO playtime_goers (playtime_id, user_id, created_at) VALUES (?, ?, ?)')
+      .run(id, userId, now.toISOString());
+  } else {
+    db.prepare('DELETE FROM playtime_goers WHERE playtime_id = ? AND user_id = ?').run(id, userId);
+  }
+  return true;
 }
 
 export function setPlaytime(db, userId, projectId, at, now = new Date()) {
@@ -45,6 +66,8 @@ export function setPlaytime(db, userId, projectId, at, now = new Date()) {
   const { lastInsertRowid } = db.prepare(
     'INSERT INTO playtimes (project_id, at, made_by, created_at) VALUES (?, ?, ?, ?)',
   ).run(projectId, new Date(when).toISOString(), userId, now.toISOString());
+  // Whoever names a time is in for it.
+  goToPlaytime(db, userId, projectId, Number(lastInsertRowid), true, now);
   return Number(lastInsertRowid);
 }
 
