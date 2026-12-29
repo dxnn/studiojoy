@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { createRouter } from './http/router.js';
 import { serveFile } from './http/static.js';
-import { HttpError } from './http/respond.js';
-import { gamesUrlFrom } from './http/origin.js';
+import { HttpError, json } from './http/respond.js';
+import { gamesUrlFrom, forgedWrite } from './http/origin.js';
 import { resolveInside } from './files/paths.js';
 import { createBroker } from './broker.js';
 import { createMutex } from './files/mutex.js';
@@ -172,9 +172,9 @@ export function createApp({
     // (separate hostnames in production), and without one the games origin is
     // this request's own hostname on the games port — so the studio answers
     // correctly at every name it can be reached by, with none configured.
-    return r.handle(req, res, {
-      ...base,
-      gamesUrl: gamesUrl ?? gamesUrlFrom(req, gamesPort),
-    });
+    const games = gamesUrl ?? gamesUrlFrom(req, gamesPort);
+    // ⚠️ Before any route, so a new one cannot forget it (http/origin.js).
+    if (forgedWrite(req, games)) return json(res, 403, { error: 'that cannot be done from here' });
+    return r.handle(req, res, { ...base, gamesUrl: games });
   };
 }

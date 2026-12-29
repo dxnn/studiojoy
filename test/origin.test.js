@@ -74,3 +74,58 @@ test('with no games url configured the play link follows the request host', asyn
   const me = await app.client.json('GET', '/api/me');
   assert.equal(me.body.games_url, 'http://127.0.0.1:8101');
 });
+
+// ⚠️ The gate against a forged write (spec/ §7). A game's page is the same
+// *site* as the studio — another port, or a sibling hostname — so a POST from
+// it carries the studio's cookie, SameSite or not. A body has to say it is
+// JSON, which needs a preflight the studio never grants; a route that reads
+// no body had nothing. Eleven of them: archive, a gallery's new link, a
+// signup approved, a plan built. This is the request a game would send.
+test('⚠️ a write from the games origin is refused, whatever it has for a body', async (t) => {
+  const app = await setup({ gamesUrl: 'https://games.example.com' });
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank' } });
+  const archived = async () => (await app.client.json('GET', '/api/projects/tank')).body.archived;
+  const forge = (origin, method = 'POST') => app.client.request(method, '/api/projects/tank/archive', {
+    headers: origin === undefined ? {} : { origin },
+  });
+
+  for (const origin of ['https://games.example.com', 'null']) {
+    const res = await forge(origin);
+    assert.equal(res.status, 403, origin);
+    assert.match((await res.json()).error, /from here/);
+    assert.equal(await archived(), false, 'and nothing happened');
+  }
+  // With a body that says it is JSON too: the preflight is the browser's to
+  // refuse, and this is the studio not counting on it.
+  const typed = await app.client.request('PATCH', '/api/projects/tank', {
+    body: { name: 'Sunk' }, headers: { origin: 'https://games.example.com' },
+  });
+  assert.equal(typed.status, 403);
+
+  // A read is not a write: the browser keeps its answer from the page that
+  // asked, and nothing changes by it.
+  const read = await app.client.request('GET', '/api/projects/tank', { headers: { origin: 'https://games.example.com' } });
+  assert.equal(read.status, 200);
+  await read.text();
+
+  // The studio's own page, and a script that says no origin at all, as ever.
+  assert.equal((await forge(app.base)).status, 200);
+  assert.equal(await archived(), true);
+  assert.equal((await app.client.request('POST', '/api/projects/tank/unarchive')).status, 200);
+});
+
+// With no games address configured the games origin is this hostname on the
+// games port, and it is held to the same thing.
+test('⚠️ the gate knows the games origin with none configured', async (t) => {
+  const app = await setup({ gamesUrl: null });
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank' } });
+  const res = await app.client.request('POST', '/api/projects/tank/archive', {
+    headers: { origin: 'http://127.0.0.1:8101' },
+  });
+  assert.equal(res.status, 403);
+  await res.text();
+});
