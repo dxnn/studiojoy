@@ -12,7 +12,7 @@ import {
 } from './upload.js';
 import {
   S, api, say, send, render, urlAs, openProject, loadProjects, loadAgents, frozen, encodePath,
-  problem, setPlaytimes,
+  problem, setPlaytimes, hasTree,
 } from './main.js';
 import {
   syncAttached, attachAgent,
@@ -20,8 +20,11 @@ import {
 import {
   openFile, afterClose, saveOpenFile, saveAndClose, createFile, renameFile, duplicateFile,
   deleteFile, setAuthors, setOpenEdit, setPublished, copyFileTo, addLibrary, LIBRARY_DIR,
-  shareArt, unshareArt, RESERVED_IMAGES, DRESSING,
+  shareArt, unshareArt,
 } from './files.js';
+import {
+  SLOTS, DRESSING, fileOf, wears, wear, takeOff,
+} from './dressing.js';
 import { restore, rollback } from './history.js';
 import {
   createPicture, createPictureAt, pictureBlob, loadPalette,
@@ -611,41 +614,48 @@ export function dialogFor(d) {
       h('div', { class: 'actions' }, cancel));
   }
 
-  // The three pictures a game wears in the studio (spec.md §6). They are the
-  // one kind of file whose *name* is what makes it work, so a dialog is the
-  // only honest way to offer them: nothing in Pics or Code could tell you that
-  // a file called hero.png would end up behind the game's name.
+  // The pictures a project wears in the studio (spec.md §6, dressing.js): a
+  // game, a chat or a gallery alike, and one dialog for all of them. For a
+  // game they are the one kind of file whose *name* is what makes it work,
+  // so a dialog is the only honest way to offer them: nothing under Pictures
+  // or Files could tell you that a file called hero.png would end up behind
+  // the game's name.
   if (d.kind === 'add-dressing') {
+    const p = S.project;
     return wrap('Studio dressing',
       h('p', {
         class: 'hint muted',
-        text: 'Three pictures dress a game in the studio. Each one is optional, '
-          + 'and the studio knows what each is for by its name.',
+        text: `Three pictures dress a ${p.kind} in the studio. Each one is optional.`,
       }),
-      h('div', { class: 'choices' }, RESERVED_IMAGES.map((path) => choice(
-        DRESSING[path].name,
-        S.files.some((f) => f.path === path)
-          ? `${DRESSING[path].hint} There is one already — this replaces it.`
-          : DRESSING[path].hint,
-        () => { S.dialog = { kind: 'dressing', path }; render(); },
+      h('div', { class: 'choices' }, SLOTS.map((slot) => choice(
+        DRESSING[slot].name,
+        wears(p, slot)
+          ? `${DRESSING[slot].hint} There is one already — this replaces it.`
+          : DRESSING[slot].hint,
+        () => { S.dialog = { kind: 'dressing', slot }; render(); },
       ))),
       h('div', { class: 'actions' }, cancel));
   }
 
   // The second half of that question: drawn here, from this device, or off
   // the shelf. A picture from either of the last two is made a .png whatever
-  // it arrived as — the studio looks for these three by name, and a JPEG
-  // called hero.png would be a lie the browser happens to forgive — and lands
-  // under the reserved name rather than its own, which is the one thing that
-  // sets this apart from every other way onto the shelf.
+  // it arrived as — a game's is looked for by name, and a JPEG called
+  // hero.png would be a lie the browser happens to forgive.
+  //
+  // ⚠️ Drawing one is a game's alone for now: the pixel editor opens a file
+  // of a tree, and a chat and a gallery have none. Taking one off is theirs
+  // alone, for the other half of the same reason: a game's is a file, and is
+  // deleted as one under Pictures.
   if (d.kind === 'dressing') {
-    const info = DRESSING[d.path];
+    const p = S.project;
+    const tree = hasTree();
+    const info = DRESSING[d.slot];
     const [width, height] = info.draw;
-    const wear = async (body, said) => {
-      const { failure } = await writeFiles([{ path: d.path, body }]);
-      if (failure) { say(failure, true); return; }
-      say(said);
+    const put = async (body, said) => {
+      const failure = await wear(p, d.slot, body);
+      say(failure ?? said, Boolean(failure));
     };
+    const saved = tree ? `Saved ${fileOf(d.slot)}. The game wears it now.` : `The ${p.kind} wears it now.`;
     const picker = h('input', {
       type: 'file', hidden: true, accept: 'image/*',
       onchange: async (e) => {
@@ -655,20 +665,23 @@ export function dialogFor(d) {
         const body = await asPng(file, info.fit);
         if (!body) { say('The studio could not read that picture.', true); return; }
         close();
-        await wear(body, `Saved ${d.path}. The game wears it now.`);
+        await put(body, saved);
       },
     });
     return wrap(info.name,
-      h('p', { class: 'hint muted', text: `${info.hint} It is called ${d.path}, at the top of the game's files.` }),
+      h('p', {
+        class: 'hint muted',
+        text: tree ? `${info.hint} It is called ${fileOf(d.slot)}, at the top of the game's files.` : info.hint,
+      }),
       h('div', { class: 'choices' },
-        choice('+ Draw it', `A blank ${width} × ${height} canvas, ready to draw on.`,
-          async () => { close(); await createPictureAt(d.path, width, height); }),
-        choice('+ Upload one', 'A picture from this device, saved under that name.',
+        tree ? choice('+ Draw it', `A blank ${width} × ${height} canvas, ready to draw on.`,
+          async () => { close(); await createPictureAt(fileOf(d.slot), width, height); }) : null,
+        choice('+ Upload one', 'A picture from this device.',
           () => picker.click()),
-        // Every kind at once, as under Pics: a tile, a banner and a little
-        // square are three shelves to nobody. The shelf closes itself before
-        // it places, so there is nothing to close here.
-        choice('+ Add from the studio', `A picture from the studio's shelf, saved under that name.`,
+        // Every kind at once, as under Pictures: a tile, a banner and a
+        // little square are three shelves to nobody. The shelf closes itself
+        // before it places, so there is nothing to close here.
+        choice('+ Add from the studio', 'A picture from the studio\u2019s shelf.',
           () => {
             S.dialog = {
               kind: 'pick-picture',
@@ -676,11 +689,17 @@ export function dialogFor(d) {
               place: async (a, bytes) => {
                 const body = await asPng(bytes, info.fit);
                 if (!body) { say(`Could not read ${a.name}.`, true); return; }
-                await wear(body, artCredit(a, d.path));
+                await put(body, tree ? artCredit(a, fileOf(d.slot)) : saved);
               },
             };
             render();
-          })),
+          }),
+        !tree && wears(p, d.slot) ? choice('Take it off', `The ${p.kind} goes back to the studio\u2019s own look there.`,
+          async () => {
+            close();
+            const failure = await takeOff(p, d.slot);
+            if (failure) say(failure, true);
+          }) : null),
       picker,
       h('div', { class: 'actions' }, cancel));
   }
@@ -695,16 +714,16 @@ export function dialogFor(d) {
     const bytes = () => new Blob([Uint8Array.from(atob(d.data.slice(d.data.indexOf(',') + 1)), (c) => c.charCodeAt(0))]);
     return wrap('Where does the game wear it?',
       h('img', { class: 'shot-taken', src: d.data, alt: '' }),
-      h('div', { class: 'choices' }, RESERVED_IMAGES.map((path) => choice(
-        cap(DRESSING[path].what),
-        S.files.some((f) => f.path === path) ? 'Replaces the one it has.' : '',
+      h('div', { class: 'choices' }, SLOTS.map((slot) => choice(
+        cap(DRESSING[slot].what),
+        wears(S.project, slot) ? 'Replaces the one it has.' : '',
         async () => {
           let body = null;
-          try { body = await asPng(bytes(), DRESSING[path].fit); } catch { /* not a picture */ }
+          try { body = await asPng(bytes(), DRESSING[slot].fit); } catch { /* not a picture */ }
           if (!body) { say('The studio could not read that picture.', true); return; }
           close();
-          const { failure } = await writeFiles([{ path, body }]);
-          say(failure ?? `Saved ${path}. The game wears it now.`, Boolean(failure));
+          const failure = await wear(S.project, slot, body);
+          say(failure ?? `Saved ${fileOf(slot)}. The game wears it now.`, Boolean(failure));
         },
       ))),
       h('div', { class: 'actions' }, cancel));

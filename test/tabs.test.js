@@ -27,7 +27,7 @@ function inGame({ mode = 'overview', project = GAME, mentions = 0, room = false,
   S.project = {
     slug: 'tale', name: 'A Tale', can_edit: true, archived: false, open_edit: 1,
     published: false, mine: true, originator: true, agents: [], messages: [], mentions, unread,
-    has_hero: true, has_icon: true, plan: null, playtimes: [], authors: [],
+    dressing: { hero: true, icon: true }, plan: null, playtimes: [], authors: [],
     ...project,
   };
   S.projects = [S.project];
@@ -39,7 +39,7 @@ function inGame({ mode = 'overview', project = GAME, mentions = 0, room = false,
   S.chat = S.chats[0];
   S.files = [];
   S.history = [];
-  S.images = {};
+  S.worn = new Map();
   S.open = null;
   S.find = null;
   S.menu = null;

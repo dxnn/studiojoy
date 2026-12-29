@@ -58,8 +58,7 @@ function game(extra = {}) {
     { path: 'assets/sprites/shell.png', mime: 'image/png' },
     { path: 'assets/sounds/boom.wav', mime: 'audio/wav' },
   ];
-  S.icons = new Map();
-  S.images = { hero: null, chat: null };
+  S.worn = new Map();
   S.scores = [];
   S.history = [];
   S.historyTotal = 0;

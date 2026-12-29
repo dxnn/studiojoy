@@ -7,7 +7,8 @@ import { MAX_SIDE } from './pixel-editor.js';
 import {
   S, send, say, render, sizeText, encodePath, problem,
 } from './main.js';
-import { refreshFiles, openFile, RESERVED_IMAGES } from './files.js';
+import { refreshFiles, openFile } from './files.js';
+import { RESERVED_IMAGES } from './dressing.js';
 
 /* Uploads ----------------------------------------------------------------- */
 

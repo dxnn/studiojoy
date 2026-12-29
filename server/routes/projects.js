@@ -36,6 +36,7 @@ import { settleJoy } from '../joy.js';
 import { planGlance } from '../plans.js';
 import { upcomingPlaytimes } from '../playtimes.js';
 import { chosenTweaks } from './tweaks.js';
+import { wears } from '../dressing.js';
 
 const MAX_PROJECT_NAME = 200;
 const RECENT_MESSAGES = 100;
@@ -150,16 +151,11 @@ function projectPublic(ctx, row, user = null) {
     archived: isArchived(row),
     published: row.published === 1,
     scores_on: row.scores_on === 1,
-    // Whether icon.png is at the root of the game's tree — a reserved image,
-    // the one of the three the client needs for games it has not opened: the
-    // sidebar wears every game's icon. The other two are the open game's and
-    // come out of its own file list.
-    has_icon: row.kind === 'game'
-      && fs.existsSync(path.join(projectDirFor(ctx, row), 'icon.png')),
-    // …and whether it wears its hero as well, so the sidebar can mark a game
-    // you started that is not dressed yet (server/quests.js, `isDressed`).
-    has_hero: row.kind === 'game'
-      && fs.existsSync(path.join(projectDirFor(ctx, row), 'hero.png')),
+    // What it wears in the studio, a flag a slot (server/dressing.js) — a
+    // game, a chat or a gallery alike. On every project in the list: its
+    // card and its row wear its hero and its icon before it is ever opened,
+    // and a game you started is marked while it lacks either.
+    dressing: wears(db, projectDirFor(ctx, row), row),
     // Who may change it, and whether you are one of them. `authors` is on
     // every project in the list, not only the open one: the sidebar sorts
     // games into yours, open and everyone else's, and needs to know which is

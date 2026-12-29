@@ -28,9 +28,9 @@ import { renderPlace, openPlace, isPlace } from './places.js';
 import { renderSearch } from './search.js';
 import { dialogFor } from './dialogs.js';
 import {
-  setReservedImages, loadReservedImages, chooseFile, closeOpenFile, openFile,
-  openControls, openQuiz, syncIcons,
+  chooseFile, closeOpenFile, openFile, openControls, openQuiz,
 } from './files.js';
+import { syncDressing } from './dressing.js';
 import {
   loadPalette, flushPalette, lookFileWith, LOOK_FILE, LOOK_ROLES,
 } from './drawing.js';
@@ -178,14 +178,10 @@ export const S = {
   // Empty for a game that names none of them, which is a game wearing the
   // studio's own.
   look: {},
-  // The open game's chat.png and hero.png, and every game's icon.png for the
-  // sidebar, keyed by slug — reserved images, as object URLs. See the
-  // "reserved images" section for why they are held rather than pointed at.
-  images: { chat: null, hero: null },
-  icons: new Map(),
-  // And every unarchived game's hero, the same way: its card and its row in
-  // Lately wear it (places.js, sidebar.js).
-  heroes: new Map(),
+  // What every project wears, as object URLs: slug to { chat, hero, icon },
+  // each there only while held (dressing.js, which is the one thing that
+  // writes this and the one thing to ask).
+  worn: new Map(),
   // Why a picture is not open for drawing on, or a sound not open for
   // changing, when they are not.
   drawRefused: null,
@@ -1003,7 +999,7 @@ export async function loadProjects() {
   const res = await api('GET', '/api/projects');
   if (res.ok) {
     S.projects = res.body;
-    syncIcons();
+    syncDressing();
   }
 }
 
@@ -1104,7 +1100,8 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
     S.errors = [];
     S.open = null;
     S.palette = null;
-    setReservedImages({ chat: null, hero: null });
+    // The picture behind the conversation just left is let go.
+    syncDressing();
     S.live = new Map();
     S.pending = new Map();
     S.receipt = null;
@@ -1177,9 +1174,10 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
   // The last project's colours off too: a game puts its own back from
   // config/look.js below, a gallery from its row, and a chat wears none.
   S.look = {};
-  // Off with the last game's dressing before the first paint, like the
-  // palette: this game's own arrives with its colours below.
-  setReservedImages({ chat: null, hero: null });
+  // What this one wears where only an open project is seen — the picture
+  // behind its conversation, an archived one's hero — is asked for, and the
+  // last one's let go (dressing.js). Its card's and its row's it has already.
+  syncDressing();
   // An open receipt belongs to a message in the game being left, and so
   // does an open piece on a plan card.
   S.receipt = null;
@@ -1200,7 +1198,6 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
     await loadScores();
     if (!S.achievements || S.achievements.grown) await loadAchievements();
     await loadPalette();
-    await loadReservedImages();
     // And the story, when this game has the editor for it — before applyView,
     // so ?edit= and ?scene= have something to land on.
     for (const e of editorsFor(S.project?.type)) await e.load?.();

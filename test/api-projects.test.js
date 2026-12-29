@@ -505,22 +505,23 @@ test('the list is newest first and carries a preview', async (t) => {
   assert.equal(games[0].preview, '');
 });
 
-test('the list says which games hold an icon.png', async (t) => {
+test('the list says what each project wears, a flag a slot', async (t) => {
   const app = await studio(t);
   await app.client.json('POST', '/api/projects', { body: { name: 'Tank' } });
   await app.client.json('POST', '/api/projects', { body: { name: 'Plain' } });
   await app.client.json('POST', '/api/projects', { body: { name: 'Room', kind: 'chat' } });
 
   const before = await app.client.json('GET', '/api/projects');
-  assert.ok(before.body.every((p) => p.has_icon === false), 'no icons yet');
+  const bare = { chat: false, hero: false, icon: false };
+  assert.ok(before.body.every((p) => JSON.stringify(p.dressing) === JSON.stringify(bare)), 'nothing worn yet');
 
   // A reserved image at the root, where an upload puts it.
   fs.writeFileSync(path.join(app.gamesDir, 'tank', 'icon.png'), 'png bytes');
   const after = await app.client.json('GET', '/api/projects');
-  const bySlug = Object.fromEntries(after.body.map((p) => [p.slug, p.has_icon]));
-  assert.equal(bySlug.tank, true);
-  assert.equal(bySlug.plain, false);
-  assert.equal(bySlug.room, false, 'a chat has no tree and never an icon');
+  const bySlug = Object.fromEntries(after.body.map((p) => [p.slug, p.dressing]));
+  assert.deepEqual(bySlug.tank, { ...bare, icon: true });
+  assert.deepEqual(bySlug.plain, bare);
+  assert.deepEqual(bySlug.room, bare, 'a chat wears nothing until it is dressed (test/dressing.test.js)');
 });
 
 test('project detail carries the play url, agents, files, and messages', async (t) => {

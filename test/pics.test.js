@@ -28,7 +28,8 @@ const { renderPicsMode, renderHearMode } = await import('../public/pics-hear.js'
 const { renderOpenFile } = await import('../public/files-tab.js');
 const { dialogFor } = await import('../public/dialogs.js');
 const { renderPlayerControls } = await import('../public/preview-player.js');
-const { RESERVED_IMAGES, DRESSING, HERO_IMAGE } = await import('../public/files.js');
+const { SLOTS, DRESSING } = await import('../public/dressing.js');
+const HERO_IMAGE = 'hero.png';
 
 const picture = (path, size = 900) => ({
   path, mime: 'image/png', size, text: false,
@@ -37,8 +38,11 @@ const picture = (path, size = 900) => ({
 // A game open on Pics with these files in it, and nothing open.
 function pics(files, { canEdit = true } = {}) {
   S.project = {
-    slug: 'tank', can_edit: canEdit, archived: false, type: null, agents: [],
+    slug: 'tank', kind: 'game', can_edit: canEdit, archived: false, type: null, agents: [],
+    // What the studio's list says it wears: its reserved images, as files.
+    dressing: Object.fromEntries(SLOTS.map((slot) => [slot, files.some((f) => f.path === `${slot}.png`)])),
   };
+  S.projects = [S.project];
   S.slug = 'tank';
   S.mode = 'pics';
   S.files = files;
@@ -91,20 +95,20 @@ test('nothing is offered where it could not be taken up', () => {
 
 test('the dressing a game already wears says what it dresses', () => {
   const tree = pics([picture(HERO_IMAGE)]);
-  assert.ok(texts(tree).includes(DRESSING[HERO_IMAGE].what));
+  assert.ok(texts(tree).includes(DRESSING.hero.what));
 });
 
 test('the dressing dialog names all three and says what each is for', () => {
-  S.files = [];
+  pics([]);
   const dialog = dialogFor({ kind: 'add-dressing' });
   const choices = withClass(dialog, 'choice');
-  assert.equal(choices.length, RESERVED_IMAGES.length);
+  assert.equal(choices.length, SLOTS.length);
   for (const choice of choices) assert.ok(pressable(choice));
   const names = withClass(dialog, 'cname').map((n) => n.textContent);
   const said = withClass(dialog, 'cwhat').map((n) => n.textContent);
-  for (const path of RESERVED_IMAGES) {
-    assert.ok(names.includes(DRESSING[path].name), `${path} is named`);
-    assert.ok(said.some((s) => s.includes(DRESSING[path].hint)), `${path} says what it is for`);
+  for (const slot of SLOTS) {
+    assert.ok(names.includes(DRESSING[slot].name), `${slot} is named`);
+    assert.ok(said.some((s) => s.includes(DRESSING[slot].hint)), `${slot} says what it is for`);
   }
 });
 
@@ -119,14 +123,15 @@ test('a dialog’s box is a named scroller, so a background render does not send
 });
 
 test('a dressing already there says so before it is replaced', () => {
-  S.files = [picture(HERO_IMAGE)];
+  pics([picture(HERO_IMAGE)]);
   const dialog = dialogFor({ kind: 'add-dressing' });
   const said = withClass(dialog, 'cwhat').map((n) => n.textContent);
   assert.equal(said.filter((s) => s.includes('replaces it')).length, 1);
 });
 
 test('a dressing is drawn here, brought from the device, or picked off the shelf', () => {
-  const dialog = dialogFor({ kind: 'dressing', path: HERO_IMAGE });
+  pics([]);
+  const dialog = dialogFor({ kind: 'dressing', slot: 'hero' });
   const choices = withClass(dialog, 'choice');
   assert.equal(choices.length, 3);
   for (const choice of choices) assert.ok(pressable(choice));
@@ -169,15 +174,15 @@ test('a game with no picture to take says so, and asks nothing', async () => {
 });
 
 test('a picture taken under Play asks which of the three it is, in the cards’ own words', () => {
-  S.files = [picture(HERO_IMAGE)];
+  pics([picture(HERO_IMAGE)]);
   const data = 'data:image/png;base64,AAAA';
   const dialog = dialogFor({ kind: 'shot', data });
   assert.equal(all(dialog).find((n) => n.tag === 'img')?.attrs.src, data, 'the picture is shown first');
   const choices = withClass(dialog, 'choice');
-  assert.equal(choices.length, RESERVED_IMAGES.length);
+  assert.equal(choices.length, SLOTS.length);
   for (const choice of choices) assert.ok(pressable(choice));
   const names = withClass(dialog, 'cname').map((n) => n.textContent.toLowerCase());
-  for (const path of RESERVED_IMAGES) assert.ok(names.includes(DRESSING[path].what), `${path} is said`);
+  for (const slot of SLOTS) assert.ok(names.includes(DRESSING[slot].what), `${slot} is said`);
   const said = withClass(dialog, 'cwhat').map((n) => n.textContent).filter(Boolean);
   assert.deepEqual(said, ['Replaces the one it has.'], 'only the one already worn says so');
   // The studio's own words on it: a question, three answers and a way out.
@@ -193,7 +198,7 @@ test('an open dressing says what it dresses, under its bar', () => {
   S.draw = null;
   const said = texts(renderOpenFile()).join(' ');
   assert.ok(said.includes(HERO_IMAGE));
-  assert.ok(said.includes(DRESSING[HERO_IMAGE].what));
+  assert.ok(said.includes(DRESSING.hero.what));
   S.open = null;
 });
 

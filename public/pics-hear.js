@@ -12,9 +12,8 @@ import { itemsOf, itemPath } from './adventure-editor.js';
 import {
   S, frozen, sizeText, render, hasEditor,
 } from './main.js';
-import {
-  chooseFile, closeOpenFile, RESERVED_IMAGES, DRESSING,
-} from './files.js';
+import { chooseFile, closeOpenFile } from './files.js';
+import { RESERVED_IMAGES, DRESSING, slotOf } from './dressing.js';
 import { fileMore, renderOpenFile, renderMedia } from './files-tab.js';
 import { renderSoundEditor, createSound } from './sound-editor.js';
 import { plural } from './history.js';
@@ -77,7 +76,7 @@ function personCard(person) {
 function dressingSection(pictures, take) {
   const cards = pictures.filter((f) => RESERVED_IMAGES.includes(f.path))
     .map((f) => pictureCard({
-      path: take(f).path, name: baseName(f.path), sub: DRESSING[f.path].what,
+      path: take(f).path, name: baseName(f.path), sub: DRESSING[slotOf(f.path)].what,
     }));
   // On a game nobody here may change, an empty section is an offer that cannot
   // be taken up.

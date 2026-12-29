@@ -13,6 +13,7 @@ import { avatarFigure, gearSrc } from './avatar.js';
 import { pageLook } from './look.js';
 import { trophyCase } from './quests.js';
 import { searchButton } from './search.js';
+import { worn } from './dressing.js';
 
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
@@ -54,7 +55,7 @@ export function publishedBy(userId) {
 
 export const gameLinks = (games) => h('div', { class: 'person-games' }, ...games.map((p) => h('a', {
   class: 'person-game', href: `${S.me.games_url}/${p.slug}/`, target: '_blank', rel: 'noreferrer',
-}, S.icons.get(p.slug) ? h('img', { class: 'item-icon', src: S.icons.get(p.slug), alt: '' }) : null,
+}, worn(p.slug, 'icon') ? h('img', { class: 'item-icon', src: worn(p.slug, 'icon'), alt: '' }) : null,
 h('span', { text: p.name }))));
 
 export const gearGrid = (gear) => h('div', { class: 'gear-grid' }, ...gear.map((g) => h('div', { class: 'gear-piece' },

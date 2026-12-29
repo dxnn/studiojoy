@@ -29,6 +29,7 @@ import { planRoutes } from './routes/plans.js';
 import { playtimeRoutes } from './routes/playtimes.js';
 import { tweakRoutes } from './routes/tweaks.js';
 import { galleryRoutes } from './routes/galleries.js';
+import { dressingRoutes } from './routes/dressing.js';
 import { tell } from './notify.js';
 import { ensureAnnouncements } from './announcements.js';
 import { settleAllJoy } from './joy.js';
@@ -118,6 +119,7 @@ export function createApp({
   playtimeRoutes(r);
   tweakRoutes(r);
   galleryRoutes(r);
+  dressingRoutes(r);
 
   // Unknown /api paths are 404 for every method. Without this the static
   // catch-all below would claim them, and a POST to a nonexistent endpoint

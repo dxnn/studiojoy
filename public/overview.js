@@ -28,6 +28,7 @@ import { typeTitle } from './game-design-form.js';
 import { pagesIn } from './game-types.js';
 import { changedWhen, startedWhen, dayWhen } from './places.js';
 import { scoresOn, showScore } from './scoreboard.js';
+import { worn } from './dressing.js';
 
 // How many rows a card shows of what its page holds in full.
 const ROWS = 3;
@@ -86,7 +87,8 @@ async function copyLink(p) {
 // find it — green to put it on the games page and red to take it off, the
 // dialog behind either saying what that means.
 function top(p, choices) {
-  const pic = S.images.hero ?? S.icons.get(p.slug);
+  const hero = worn(p.slug, 'hero');
+  const pic = hero ?? worn(p.slug, 'icon');
   const facts = [
     typeName(p), hasMultiplayer() ? 'Played together' : null,
     startedWhen(p.created_at),
@@ -94,7 +96,7 @@ function top(p, choices) {
   ].filter(Boolean);
   const publish = choices.find((c) => c.kind === 'publish');
   return h('div', { class: 'panel overview-top' },
-    pic ? h('img', { class: S.images.hero ? 'overview-hero' : 'overview-icon', src: pic, alt: '' }) : null,
+    pic ? h('img', { class: hero ? 'overview-hero' : 'overview-icon', src: pic, alt: '' }) : null,
     h('div', { class: 'overview-about' },
       // What the game says it is, in its own words (its SPEC.md, read by the
       // server): the game's, so nothing is here when it has said nothing.

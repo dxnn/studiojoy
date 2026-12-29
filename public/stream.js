@@ -16,9 +16,9 @@ import { loadQuests } from './quests.js';
 import { achievementsChanged } from './achievements-form.js';
 import { stickToBottom, readChat } from './chats.js';
 import {
-  refreshFiles, ICON_IMAGE, CHAT_IMAGE, HERO_IMAGE, refreshIcon, refreshHero,
-  loadReservedImages, openFile, countVersions, saving,
+  refreshFiles, openFile, countVersions, saving,
 } from './files.js';
+import { slotOf, dressingChanged } from './dressing.js';
 import { LOOK_FILE, loadPalette } from './drawing.js';
 import { loadHistory } from './history.js';
 import { problemPanelLive, paintProblems } from './telemetry.js';
@@ -36,7 +36,7 @@ const STREAM_EVENTS = [
   'agent.stream.start', 'agent.stream.reasoning', 'agent.stream.chunk',
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
   'collection.changed', 'plan.update', 'gallery.changed', 'gallery.reaction',
-  'playtimes.changed', 'playtime.soon',
+  'playtimes.changed', 'playtime.soon', 'dressing.changed',
 ];
 
 // The one stream, whichever it is now: asked for again by the studio itself
@@ -538,6 +538,16 @@ function onEvent(name, data) {
       notifyPlaytime(data);
       return;
 
+    // A chat or a gallery was dressed, or undressed — theirs are not files,
+    // so no files.changed says so. Any project's: its card and its row.
+    case 'dressing.changed': {
+      const row = S.projects.find((p) => p.slug === data.project_slug);
+      if (row) row.dressing = data.dressing;
+      dressingChanged(data.project_slug, data.slot);
+      render();
+      return;
+    }
+
     case 'game.errors': {
       if (!mine(data)) return;
       // The server sends the whole current list, so there is nothing to merge.
@@ -581,11 +591,11 @@ function onEvent(name, data) {
     }
 
     case 'files.changed': {
-      // Any game's icon: the sidebar wears them all, so this one is looked at
-      // before the guard that keeps the rest to the open game.
-      if (data.paths.includes(ICON_IMAGE)) refreshIcon(data.project_slug);
-      // And its hero, which its card and its row in Lately wear.
-      if (data.paths.includes(HERO_IMAGE)) refreshHero(data.project_slug);
+      // Any game's dressing — its three are files at the root of its tree
+      // (dressing.js): its card and its row wear two of them, so this is
+      // looked at before the guard that keeps the rest to the open game.
+      const redressed = data.paths.map(slotOf).filter(Boolean);
+      for (const slot of redressed) dressingChanged(data.project_slug, slot);
       // Any game's row moves up its group: the tree changed, which is what the
       // list sorts on (sidebar.js). This tab's clock, and now is newest.
       const row = S.projects.find((p) => p.slug === data.project_slug);
@@ -593,18 +603,13 @@ function onEvent(name, data) {
       // A game you started was dressed, or undressed: its dot follows the
       // list's flags (quests.js), and dressing one is a quest, so both are
       // asked for again. files.changed does not say which way a file went.
-      if (row?.originator && (data.paths.includes(ICON_IMAGE) || data.paths.includes(HERO_IMAGE))) {
+      if (row?.originator && redressed.length) {
         loadProjects().then(() => { render(); loadQuests(); });
       }
       if (!mine(data)) { render(); return; }
-      // A new wallpaper or hero redresses the studio, and the loader reads
-      // S.files for what exists — so the tree has to land first. The story
-      // editor reads it the same way, and its stage drops the pictures that
-      // moved so the next paint fetches them again.
+      // The story editor reads S.files for what exists, and its stage drops
+      // the pictures that moved so the next paint fetches them again.
       const tree = refreshFiles();
-      if (data.paths.includes(CHAT_IMAGE) || data.paths.includes(HERO_IMAGE)) {
-        tree.then(loadReservedImages).then(render);
-      }
       // Asked once the tree has landed: a library in it can bring an editor
       // (game-types.js), and the file under that one came in the same write.
       const slug = S.slug;

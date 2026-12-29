@@ -46,8 +46,7 @@ function studio({ place = 'games', projects = GAMES } = {}) {
     id: 1, display_name: 'Dann', admin: false, joy: 12, stash: 7,
   };
   S.projects = projects;
-  S.icons = new Map();
-  S.heroes = new Map();
+  S.worn = new Map();
   S.people = [];
   S.agents = [];
   S.place = place;
@@ -193,7 +192,7 @@ test('a card is its hero or its own colour and initials, its name and one line; 
       game('pong', { mine: true, authors: [{ id: 1, display_name: 'Dann' }, { id: 2, display_name: 'Robin' }] }),
     ],
   });
-  S.heroes.set('kart', 'blob:hero');
+  S.worn.set('kart', { hero: 'blob:hero' });
   const [tank, pong, kart] = withClass(renderPlace(), 'thing-card');
   assert.equal(tank.tag, 'button');
   assert.ok(pressable(tank));

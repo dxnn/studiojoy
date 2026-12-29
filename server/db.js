@@ -561,6 +561,17 @@ const MIGRATIONS = [
     chosen TEXT NOT NULL,
     PRIMARY KEY (user_id, project_id)
   )`,
+  // What a project with no tree wears in the studio (server/dressing.js): a
+  // PNG a slot. A game's are files in its tree and have no rows here. Bytes
+  // in the row, so the backup covers them and taking one off removes it.
+  `CREATE TABLE IF NOT EXISTS dressing (
+    project_id INTEGER NOT NULL REFERENCES projects ON DELETE CASCADE,
+    slot TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    set_by INTEGER REFERENCES users,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, slot)
+  )`,
 ];
 
 export function openDb(dbPath) {

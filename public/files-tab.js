@@ -18,8 +18,9 @@ import {
   S, render, frozen, sizeText, more, EDITOR_AREA, showMode, encodePath,
 } from './main.js';
 import {
-  chooseFile, closeOpenFile, closeBack, saveOpenFile, RESERVED_IMAGES, DRESSING,
+  chooseFile, closeOpenFile, closeBack, saveOpenFile,
 } from './files.js';
+import { DRESSING, slotOf } from './dressing.js';
 import { loadHistory } from './history.js';
 import { renderDrawing } from './drawing.js';
 import { renderSoundEditor } from './sound-editor.js';
@@ -357,8 +358,8 @@ export function renderOpenFile() {
       const refused = S.drawRefused ?? S.soundRefused;
       // A picture the studio wears says what it dresses, since its name alone
       // — hero.png — does not.
-      const dresses = RESERVED_IMAGES.includes(S.open.path)
-        ? h('div', { class: 'pad hint muted dresses', text: `Studio dressing: ${DRESSING[S.open.path].what}` })
+      const dresses = slotOf(S.open.path)
+        ? h('div', { class: 'pad hint muted dresses', text: `Studio dressing: ${DRESSING[slotOf(S.open.path)].what}` })
         : null;
       return h('div', { class: 'editor' }, bar, dresses,
         S.draw ? renderDrawing() : S.sound ? renderSoundEditor() : renderMedia(S.open),

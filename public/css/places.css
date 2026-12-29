@@ -55,7 +55,14 @@ button.panel.thing-card { display: flex; flex-direction: column; padding: 0; ove
 /* A chat, and a helper: a row a thing, the whole width of the page. */
 .card-rows { display: flex; flex-direction: column; gap: 10px; max-width: 860px; }
 button.panel.chat-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; }
-.chat-card .tile { width: 46px; height: 46px; border-radius: 13px; }
+.chat-card .tile, .chat-card .lately-icon { width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0; }
+.chat-card .lately-icon { object-fit: cover; image-rendering: pixelated; }
+/* Its hero, behind its words and clear of them: Lately's own fade. */
+button.panel.chat-card.has-hero {
+  background:
+    linear-gradient(90deg, oklch(0.2 0.06 290 / 0.97) 0%, oklch(0.2 0.06 290 / 0.92) 62%, oklch(0.2 0.06 290 / 0.4) 100%),
+    var(--hero-image) right center / cover no-repeat;
+}
 .chat-card.marked .lately-sub { color: var(--text); }
 
 /* The crew lined up: everybody's whole figure over their names. */

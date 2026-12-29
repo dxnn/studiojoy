@@ -21,6 +21,7 @@ import { renderArcCard } from './arc-card.js';
 import { needsDressing, questDot } from './quests.js';
 import { lastSaid } from './sidebar.js';
 import { agoWhen } from './places.js';
+import { worn } from './dressing.js';
 import { menuButton } from './person.js';
 import { searchButton, litTab } from './search.js';
 
@@ -758,6 +759,12 @@ export function gameChoices(p) {
     rooms && !p.archived && item('Fork…', 'fork', {
       title: 'Start a new game from a copy of this one',
     }),
+    // What it wears in the studio (dressing.js). A game's way in is under
+    // Pictures, where its three are files; a chat and a gallery have no
+    // files, so theirs is here.
+    !rooms && !frozen() && item('Dressing…', 'add-dressing', {
+      title: `The pictures this ${p.kind} wears in the studio`,
+    }),
     owned && yours && item('Editors…', 'authors', {
       title: `Who can change this ${what}, and whether the whole studio can`,
     }),
@@ -835,11 +842,13 @@ function gameBar(p) {
   // opens, which is where its meaning is explained.
   // A gallery starts closed, so on one a lock would be no news at all.
   const locked = hasTree() && !p.open_edit;
-  // hero.png, when the game has one, backs the bar under a dark wash so the
-  // name stays readable. An object URL, so nothing user-typed is in the style.
+  // Its hero, when it wears one (dressing.js), backs the bar under a dark
+  // wash so the name stays readable — a game's, a chat's or a gallery's. An
+  // object URL, so nothing user-typed is in the style.
+  const hero = worn(p.slug, 'hero');
   return h('div', {
-    class: `bar game-bar${S.images.hero ? ' has-hero-image' : ''}`,
-    style: S.images.hero ? `--hero-image:url(${S.images.hero})` : null,
+    class: `bar game-bar${hero ? ' has-hero-image' : ''}`,
+    style: hero ? `--hero-image:url(${hero})` : null,
   },
     menuButton(),
     // A status, not a control: it does not light up and it does not click.
@@ -1044,11 +1053,13 @@ export function renderChat() {
   for (const [agentId, entry] of S.live) if (!entry.placed) items.push(renderLive(agentId, entry));
   for (const [localId, entry] of S.pending) items.push(renderPending(localId, entry));
 
-  // chat.png, when the game has one, tiles behind the thread — on the
-  // scroller rather than the messages, so it stays put while they move.
+  // The picture behind the conversation, when it wears one (dressing.js),
+  // tiles behind the thread — on the scroller rather than the messages, so
+  // it stays put while they move.
+  const wallpaper = worn(S.slug, 'chat');
   const scroller = h('div', {
-    class: `scroll${S.images.chat ? ' has-chat-image' : ''}`,
-    style: S.images.chat ? `--chat-image:url(${S.images.chat})` : null,
+    class: `scroll${wallpaper ? ' has-chat-image' : ''}`,
+    style: wallpaper ? `--chat-image:url(${wallpaper})` : null,
     'data-scroll': 'chat',
     onscroll: (e) => {
       const el = e.currentTarget;

@@ -16,6 +16,7 @@ import { needsDressing, questDot } from './quests.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 import { PLACES, openPlace, changedWhen } from './places.js';
 import { going, timeOf, LISTED_AFTER_MS } from './overview.js';
+import { worn } from './dressing.js';
 
 /* Render: sidebar --------------------------------------------------------- */
 
@@ -115,15 +116,15 @@ const lineOf = (p) => (p.preview && (p.kind !== 'game' || Date.parse(p.last_mess
 function latelyRow(p) {
   const glyph = p.announce ? 'bell' : KIND_ICON[p.kind];
   const line = p.announce ? lastSaid(p, 'Nothing said yet') : lineOf(p);
-  const hero = S.heroes.get(p.slug);
+  const hero = worn(p.slug, 'hero');
   return h('button', {
     class: `lately-row${p.slug === S.slug ? ' on' : ''}${hero ? ' has-hero' : ''}${marked(p) ? ' marked' : ''}`,
     style: hero ? `--hero-image:url(${hero})` : null,
     title: p.name,
     onclick: () => { S.narrowPane = 'chat'; return openProject(p.slug); },
   },
-  S.icons.get(p.slug)
-    ? h('img', { class: 'lately-icon', src: S.icons.get(p.slug), alt: '' })
+  worn(p.slug, 'icon')
+    ? h('img', { class: 'lately-icon', src: worn(p.slug, 'icon'), alt: '' })
     : tile(glyph, { tint: p.kind === 'chat' ? 'chat' : null }),
   h('span', { class: 'lately-words' },
     h('span', { class: 'lately-name', text: p.name }),
@@ -159,8 +160,8 @@ function playtimeRows() {
           title: `${x.name}: open its playtimes`,
           onclick: () => { S.narrowPane = 'chat'; return openProject(x.slug, { view: { mode: 'overview' } }); },
         },
-        S.icons.get(x.slug)
-          ? h('img', { class: 'lately-icon', src: S.icons.get(x.slug), alt: '' })
+        worn(x.slug, 'icon')
+          ? h('img', { class: 'lately-icon', src: worn(x.slug, 'icon'), alt: '' })
           : tile('playtime'),
         h('span', { class: 'lately-words' },
           h('span', { class: 'lately-name', text: x.name }),

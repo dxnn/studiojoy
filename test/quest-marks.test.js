@@ -27,27 +27,27 @@ const {
 
 const game = (slug, extra) => ({
   slug, name: slug, kind: 'game', type: null, mine: true, originator: true, open_edit: false, archived: false,
-  authors: [], preview: '', unread: false, mentions: 0, has_hero: false, has_icon: false, ...extra,
+  authors: [], preview: '', unread: false, mentions: 0, dressing: {}, ...extra,
 });
 
 test('the dot is for a game you started that is not dressed, and no other', () => {
   S.slug = null;
   S.files = [];
+  S.projects = [];
   assert.equal(needsDressing(game('bare')), true);
-  assert.equal(needsDressing(game('half', { has_icon: true })), true, 'a hero and an icon, both');
-  assert.equal(needsDressing(game('dressed', { has_hero: true, has_icon: true })), false);
+  assert.equal(needsDressing(game('half', { dressing: { icon: true } })), true, 'a hero and an icon, both');
+  assert.equal(needsDressing(game('dressed', { dressing: { hero: true, icon: true } })), false);
   assert.equal(needsDressing(game('theirs', { originator: false })), false, 'only games you started');
   assert.equal(needsDressing(game('away', { archived: true })), false);
   assert.equal(needsDressing(game('idea', { type: 'design' })), false, 'not while it is still being designed');
   assert.equal(needsDressing(game('talk', { kind: 'chat' })), false);
   assert.equal(needsDressing(game('pics', { kind: 'gallery' })), false);
 
-  // The open game is read from its own files, which a save changes at once.
-  S.slug = 'bare';
-  S.files = [{ path: 'hero.png' }, { path: 'icon.png' }, { path: 'index.html' }];
-  assert.equal(needsDressing(game('bare')), false, 'the list is a moment behind');
-  S.slug = null;
-  S.files = [];
+  // What it wears is the studio's list to say, whatever copy of the game is
+  // asked about: the list is what a change to its files keeps current.
+  S.projects = [game('bare', { dressing: { hero: true, icon: true } })];
+  assert.equal(needsDressing(game('bare')), false);
+  S.projects = [];
 });
 
 // The trail's first step, wherever the game is listed: its row in Lately and
@@ -57,7 +57,7 @@ test('the sidebar and the Games page wear the dot on that game alone, in the stu
     me: { id: 1, display_name: 'Dann', admin: false },
     projects: [
       game('bare'),
-      game('dressed', { has_hero: true, has_icon: true }),
+      game('dressed', { dressing: { hero: true, icon: true } }),
       game('theirs', { originator: false, mine: false, helped: true }),
     ],
     icons: new Map(), heroes: new Map(), people: [], agents: [], place: 'games',
@@ -79,7 +79,7 @@ test('the sidebar and the Games page wear the dot on that game alone, in the stu
 test('Edit carries the dot while you are somewhere else in the game, and then Pictures’ card does', () => {
   const p = { ...game('bare'), can_edit: true, chats: [] };
   Object.assign(S, {
-    slug: 'bare', project: p, files: [{ path: 'index.html' }], chats: [], mode: 'chat', room: false, find: null,
+    slug: 'bare', project: p, projects: [p], files: [{ path: 'index.html' }], chats: [], mode: 'chat', room: false, find: null,
   });
   const tab = (label) => withClass(renderTabs(p), 'tab').find((n) => textOf(n).startsWith(label));
   assert.equal(withClass(tab('Edit'), 'quest-dot').length, 1);
@@ -91,11 +91,15 @@ test('Edit carries the dot while you are somewhere else in the game, and then Pi
   S.mode = 'pics';
   assert.equal(withClass(tab('Edit'), 'quest-dot').length, 0, 'you are looking at it');
   S.mode = 'chat';
-  S.files = [{ path: 'hero.png' }, { path: 'icon.png' }];
+  // Dressed: what the studio's list says it wears, which its files keep
+  // current (dressing.js).
+  p.dressing = { hero: true, icon: true };
   assert.equal(withClass(tab('Edit'), 'quest-dot').length, 0, 'dressed');
   S.mode = 'edit';
   assert.equal(cards().length, 0);
-  Object.assign(S, { slug: null, project: null, files: [] });
+  Object.assign(S, {
+    slug: null, project: null, projects: [], files: [],
+  });
 });
 
 const quest = (id, have, need, extra) => ({

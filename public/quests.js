@@ -16,19 +16,14 @@ import { h } from './dom.js';
 import {
   S, api, say, render, openProject,
 } from './main.js';
+import { wears } from './dressing.js';
 
-const HERO = 'hero.png';
-const ICON = 'icon.png';
-
-// Whether a game is one its dot belongs on. The open game is read from its
-// own files, which a save changes at once; any other from the list's flags.
+// Whether a game is one its dot belongs on: one you started that lacks the
+// two pictures the games page shows it in. What it wears is the list's to
+// say, kept current as its files change (dressing.js).
 export function needsDressing(p) {
   if (!p || p.kind !== 'game' || !p.originator || p.archived || p.type === 'design') return false;
-  if (p.slug === S.slug && S.files?.length) {
-    const has = (path) => S.files.some((f) => f.path === path);
-    return !(has(HERO) && has(ICON));
-  }
-  return !(p.has_hero && p.has_icon);
+  return !(wears(p, 'hero') && wears(p, 'icon'));
 }
 
 export const questDot = (title) => h('span', {

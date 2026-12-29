@@ -15,6 +15,7 @@ import { avatarFigure } from './avatar.js';
 import { openWardrobe } from './wardrobe.js';
 import { openPerson, pageBar } from './person.js';
 import { needsDressing, questDot } from './quests.js';
+import { worn } from './dressing.js';
 import { byUpdated, lastSaid } from './sidebar.js';
 
 export const PLACES = [
@@ -124,8 +125,8 @@ function cardLine(p) {
 // One game or gallery: its hero, or its own colour and initials; its icon,
 // its name and one line. Pressed anywhere, it opens. ⚠️ Returned.
 function card(p) {
-  const hero = S.heroes.get(p.slug);
-  const pic = S.icons.get(p.slug);
+  const hero = worn(p.slug, 'hero');
+  const pic = worn(p.slug, 'icon');
   return h('button', {
     class: `panel thing-card${p.archived ? ' archived' : ''}${marked(p) ? ' marked' : ''}`,
     title: p.name,
@@ -197,15 +198,22 @@ function chatsPage(place) {
   const chats = S.projects.filter((p) => p.kind === 'chat')
     .sort((a, b) => Number(Boolean(b.announce)) - Number(Boolean(a.announce)) || said(b) - said(a));
   return page(place, { label: 'New chat', dialog: { kind: 'new-project', chat: true } },
-    chats.length ? h('div', { class: 'card-rows' }, chats.map((p) => h('button', {
-      class: `panel chat-card${marked(p) ? ' marked' : ''}`,
-      title: p.announce ? `${p.name} — what the studio says to everybody` : p.name,
-      onclick: () => { S.narrowPane = 'chat'; return openProject(p.slug); },
-    }, tile(p.announce ? 'bell' : 'chat', { tint: 'chat' }),
-    h('span', { class: 'lately-words' },
-      h('span', { class: 'lately-name', text: p.name }),
-      h('span', { class: 'lately-sub', text: lastSaid(p, 'Nothing said yet') })),
-    readMark(p))))
+    // Dressed as a row of Lately is (dressing.js): its icon for the tile, its
+    // hero behind its words.
+    chats.length ? h('div', { class: 'card-rows' }, chats.map((p) => {
+      const hero = worn(p.slug, 'hero');
+      const pic = worn(p.slug, 'icon');
+      return h('button', {
+        class: `panel chat-card${hero ? ' has-hero' : ''}${marked(p) ? ' marked' : ''}`,
+        style: hero ? `--hero-image:url(${hero})` : null,
+        title: p.announce ? `${p.name} — what the studio says to everybody` : p.name,
+        onclick: () => { S.narrowPane = 'chat'; return openProject(p.slug); },
+      }, pic ? h('img', { class: 'lately-icon', src: pic, alt: '' }) : tile(p.announce ? 'bell' : 'chat', { tint: 'chat' }),
+      h('span', { class: 'lately-words' },
+        h('span', { class: 'lately-name', text: p.name }),
+        h('span', { class: 'lately-sub', text: lastSaid(p, 'Nothing said yet') })),
+      readMark(p));
+    }))
       : h('p', { class: 'muted', text: 'No chats yet.' }));
 }
 

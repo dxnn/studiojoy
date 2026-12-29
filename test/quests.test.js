@@ -75,14 +75,14 @@ test('a quest is done by doing it, paid once, and then asks for more', async (t)
   const { app, dann } = await studio(t);
   await game(app, 'Tank', 'tank');
   let list = (await app.client.json('GET', '/api/projects')).body;
-  assert.deepEqual([list[0].has_hero, list[0].has_icon], [false, false]);
+  assert.deepEqual([list[0].dressing.hero, list[0].dressing.icon], [false, false]);
 
   // One of the two pictures is not dressed.
   assert.equal((await write(app, 'tank', 'hero.png', PNG)).status, 201);
   assert.equal(quest(await quests(app), 'dressed').have, 0);
   assert.equal((await write(app, 'tank', 'icon.png', PNG)).status, 201);
   list = (await app.client.json('GET', '/api/projects')).body;
-  assert.deepEqual([list[0].has_hero, list[0].has_icon], [true, true]);
+  assert.deepEqual([list[0].dressing.hero, list[0].dressing.icon], [true, true]);
 
   const body = await quests(app);
   assert.deepEqual(body.fresh, [{

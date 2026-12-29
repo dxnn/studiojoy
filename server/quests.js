@@ -20,9 +20,9 @@
 // watches for a quest being done, so nothing can miss one. The first time
 // anybody asks, everything they had already done is paid at once.
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { tx } from './db.js';
+import { isDressed, wears } from './dressing.js';
 import { readFileAt } from './files/tree.js';
 import { parseConfigFile } from '../public/config-file.js';
 import {
@@ -93,14 +93,13 @@ async function listed(dir, rel, name) {
   return node?.kind === 'array' ? node.items.length : node?.kind === 'object' ? node.props.length : 0;
 }
 
-// Whether a game wears the two pictures the catalog shows it in. ⚠️ Pictures,
+// `dressed` is whether a game wears the two pictures the catalog shows it
+// in, asked of the one place that knows (server/dressing.js). ⚠️ Pictures,
 // which no helper's write_file can make (server/agents/tools.js): a person
 // drew, uploaded or took them.
-export const isDressed = (dir) => fs.existsSync(path.join(dir, 'hero.png')) && fs.existsSync(path.join(dir, 'icon.png'));
-
 async function gameFacts(dir) {
   const facts = {
-    dressed: isDressed(dir), rules: 0, questions: 0, levels: 0, scenes: 0,
+    dressed: isDressed(wears(null, dir, { kind: 'game' })), rules: 0, questions: 0, levels: 0, scenes: 0,
   };
   for (const [key, rel, name] of LISTS) facts[key] = Math.max(facts[key], await listed(dir, rel, name));
   return facts;
