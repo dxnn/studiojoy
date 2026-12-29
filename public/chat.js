@@ -443,33 +443,87 @@ async function buildPlan(msg) {
   if (!res.ok) say(problem(res, 'Could not start building.'), true);
 }
 
-// One line of the card. Done: the tick, the title, the files it changed, its
-// headline, and `Details`, which opens the piece's own row in place — one at
-// a time, the same link closing it. Running: the live reply, here rather than
-// at the foot of the thread, so the entry is marked as placed and the thread
-// leaves it out. To do on a plan the person may change: fields for the title
-// and the words, and a ··· to move or remove it — Move up, Move down and
-// Remove left out when they may not be pressed. To do otherwise: the title
-// and the files it is to touch.
+// How much of a piece's headline its line shows: its first sentence, or as
+// far as its first dash, or fifteen words — whichever is least. `cut` says
+// something was left off, which the line marks with an ellipsis. Exported
+// for test/plan-line.test.js.
+const PREVIEW_WORDS = 15;
+export function previewOf(note) {
+  const whole = String(note ?? '').trim();
+  // A full stop inside a name — config/play.js — ends nothing: a sentence
+  // ends where space or the end follows.
+  let text = whole.match(/^[\s\S]*?[.!?](?=\s|$)/)?.[0] ?? whole;
+  const dash = text.search(/—|\s[–-]\s/);
+  if (dash > 0) text = text.slice(0, dash);
+  const words = text.trim().split(/\s+/);
+  if (words.length > PREVIEW_WORDS) text = words.slice(0, PREVIEW_WORDS).join(' ');
+  text = text.trim();
+  const cut = text.length < whole.length;
+  // The ellipsis takes the place of whatever the cut ended on.
+  return { text: cut ? `${text.replace(/[.,;:]+$/, '')}…` : text, cut };
+}
+
+// To what a version changed, in its own row of Versions. The list has to be
+// there for the row to open in — arriving from a chip used to skip loading
+// it entirely. Getting there is one move however many steps it takes, so it
+// is one entry in the history and it ends on the row it opened. ⚠️ Returned:
+// it opens a place.
+const seeChange = (sha) => async () => {
+  await urlAs('hold', async () => {
+    showMode('versions');
+    render();
+    if (historyNeedsLoad(null)) await loadHistory(null);
+  });
+  await loadDiff(sha, { goTo: true });
+};
+
+// One line of the card. Done: the tick, the title, the files it changed —
+// each a link to what changed, and said this once — and the start of its
+// headline (previewOf), with `more` after it only when there is more: the
+// rest of the headline, or anything else its row says. `more` opens the
+// whole of it in place of the start, one at a time, and is `less` while it
+// is open. Running: the live reply, here rather than at the foot of the
+// thread, so the entry is marked as placed and the thread leaves it out. To
+// do on a plan the person may change: fields for the title and the words,
+// and a ··· to move or remove it — Move up, Move down and Remove left out
+// when they may not be pressed. To do otherwise: the title and the files it
+// is to touch.
 function renderPiece(card, p, live, editable) {
   if (editable && p.status !== 'done') return renderPieceFields(card, p);
-  const open = S.pieceOpen?.id === p.message_id ? S.pieceOpen.msg : null;
   const running = p.status === 'running' && live ? live : null;
   if (running) running.placed = true;
   const files = p.writes?.length ? p.writes : (p.files ?? []);
+  const changed = p.writes?.length && p.version ? seeChange(p.version) : null;
   return h('li', { class: `piece ${p.status}` },
     h('span', { class: `piece-mark${running ? ' dots' : ''}`, text: p.status === 'done' ? '✓' : (running ? '' : '○') }),
-    h('span', { class: 'piece-title' },
-      h('span', { text: p.title }),
-      p.message_id ? h('button', {
-        class: 'link piece-open',
-        text: S.pieceOpen?.id === p.message_id ? 'Hide' : 'Details',
-        onclick: () => openPiece(p.message_id),
-      }) : null),
-    files.length ? h('span', { class: 'piece-files muted', text: files.join(', ') }) : null,
-    p.note ? h('div', { class: 'piece-note', text: p.note }) : null,
-    running ? h('div', { class: 'piece-live' }, renderLive(card.agent_id, running)) : null,
-    open ? h('div', { class: 'piece-detail' }, renderMessage(open)) : null);
+    h('span', { class: 'piece-title', text: p.title }),
+    files.length ? h('span', { class: 'piece-files muted' }, changed
+      ? files.flatMap((path, i) => [
+        i ? ', ' : null,
+        h('button', { class: 'link', text: path, title: 'See what changed', onclick: changed }),
+      ])
+      : files.join(', ')) : null,
+    pieceNote(p),
+    running ? h('div', { class: 'piece-live' }, renderLive(card.agent_id, running)) : null);
+}
+
+// What a done piece says for itself, and the one control on it.
+function pieceNote(p) {
+  if (!p.note) return null;
+  const start = previewOf(p.note);
+  const openable = Boolean(p.message_id) && (start.cut || p.more);
+  const isOpen = openable && S.pieceOpen?.id === p.message_id;
+  // Until its row has arrived the start stays where it is.
+  const row = isOpen ? S.pieceOpen.msg : null;
+  return h('div', { class: 'piece-note' },
+    h('span', { class: row ? 'piece-whole' : null, text: row ? row.body : start.text }),
+    openable ? h('button', {
+      class: 'link piece-open',
+      text: isOpen ? 'less' : 'more',
+      'aria-expanded': String(isOpen),
+      onclick: () => openPiece(p.message_id),
+    }) : null,
+    row ? workingPanel(row) : null);
 }
 
 function renderPieceFields(card, p) {
@@ -547,18 +601,7 @@ function renderMessage(msg) {
       class: `chip ${w.action}`,
       text: `${marks[w.action] ?? ''} ${w.path}`,
       title: 'See what changed',
-      // The changes open inside their own row in the list, so the list has to
-      // be there — arriving here from a chip used to skip loading it entirely.
-      // Getting there is one move however many steps it takes, so it is one
-      // entry in the history and it ends on the row it opened.
-      onclick: async () => {
-        await urlAs('hold', async () => {
-          showMode('versions');
-          render();
-          if (historyNeedsLoad(null)) await loadHistory(null);
-        });
-        await loadDiff(w.commit_sha, { goTo: true });
-      },
+      onclick: seeChange(w.commit_sha),
     }));
   }
 

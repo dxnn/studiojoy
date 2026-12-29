@@ -454,6 +454,11 @@ test('one change is a plan of one piece, run at once behind its card', async (t)
   // The headline is the closing paragraph; the card's body carries it and the file.
   assert.equal(done.data.plan.pieces[0].note, 'Try a lap and see if it feels right.');
   assert.deepEqual(done.data.plan.pieces[0].writes, ['config/play.js']);
+  // Two more, for the card alone: the version those files changed in, which
+  // makes each a link to what changed, and that the piece's row says more
+  // than its headline does — here, the paragraph before it.
+  assert.match(done.data.plan.pieces[0].version, /^[0-9a-f]{40}$/);
+  assert.equal(done.data.plan.pieces[0].more, true);
   assert.equal(done.data.body, 'Done:\n1. Faster tanks — config/play.js\n   Try a lap and see if it feels right.');
   assert.equal(llm.calls.length, 2);
   assert.equal(llm.calls[0].thinking, 'low', 'no plan thought for it, so the builder\'s own level');

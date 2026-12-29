@@ -136,10 +136,23 @@ export function pauseRunningPlans(db, now = new Date().toISOString()) {
 // plan's words, and per piece its status — todo, running, done — its headline
 // (`note`, the closing paragraph of its reply), the files it changed, and the
 // id of its row, which lives behind the card and is opened from it.
-const pieceWrites = (db, messageId) => db
-  .prepare('SELECT path FROM message_writes WHERE message_id = ? ORDER BY path')
-  .all(messageId)
-  .map((w) => w.path);
+//
+// Two more for the card alone. `version` is the commit the piece's files were
+// changed in — a piece commits once, at its end — which is what makes each of
+// those files a link to what changed. `more` is whether its row says anything
+// the headline does not: earlier paragraphs, or what earlier turns said. A
+// card with nothing behind a line offers nothing to open.
+function pieceRow(db, messageId, note) {
+  const writes = db
+    .prepare('SELECT path, commit_sha FROM message_writes WHERE message_id = ? ORDER BY path')
+    .all(messageId);
+  const said = db.prepare('SELECT body, working FROM messages WHERE id = ?').get(messageId);
+  return {
+    writes: writes.map((w) => w.path),
+    version: writes[0]?.commit_sha ?? null,
+    more: Boolean(said && (said.working || said.body.trim() !== (note ?? '').trim())),
+  };
+}
 
 export const planPublic = (db, plan) => (plan ? {
   status: plan.status,
@@ -153,7 +166,7 @@ export const planPublic = (db, plan) => (plan ? {
     status: p.status,
     message_id: p.message_id,
     note: p.note ?? null,
-    writes: p.message_id ? pieceWrites(db, p.message_id) : [],
+    ...(p.message_id ? pieceRow(db, p.message_id, p.note) : { writes: [], version: null, more: false }),
   })),
 } : null);
 
