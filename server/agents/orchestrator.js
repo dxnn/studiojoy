@@ -1259,12 +1259,29 @@ export function createOrchestrator({
   // `subject` heads the commit. Answers the row's id — null when nothing was
   // worth a row — and `nothing` when the loop died with nothing to show,
   // which is the one end that leaves no word behind.
+  // The studio saying something in a fire's chat, beside its helper's name.
+  const sayIn = ({ project, chat, agent }, body) => postSystemMessage(db, broker, {
+    project, chat, agentId: agent.id, body,
+  });
+  // What a fire spent: off the studio's day and off whoever asked, and never
+  // one without the other.
+  const charge = (asker, tokens) => {
+    consumeBudget(db, tokens);
+    chargeUser(db, asker?.id, tokens);
+  };
+  // What a fire of the builder's works with: the game's own tree, the picture
+  // the preview last took, and the one refusal a write can meet — taking away
+  // an achievement that has joy on it (server/achievements.js).
+  const toolsFor = ({ dir, row }) => createToolset({
+    dir, mutex, slug: row.slug, pending, shot: () => latestShot(db, row.project_id),
+    keeps: (rel, before, after) => joyRefusal(db, row.project_id, rel, before, after),
+  });
+
   async function persistReply({
     row, project, chat, agent, dir, asker, context, emit, state, snapshot, toolset, outcome,
     subject, body = outcome.reply, kind = null, planMessageId = null,
   }) {
-    consumeBudget(db, outcome.charged);
-    chargeUser(db, asker?.id, outcome.charged);
+    charge(asker, outcome.charged);
 
     const changed = toolset ? toolset.changedPaths() : [];
     if (outcome.streamFailed && !body && changed.length === 0) {
@@ -1374,13 +1391,8 @@ export function createOrchestrator({
       // matters to the person: the game really did change, and Versions is
       // the part that is missing.
       broker.broadcast('files.changed', { project_slug: row.slug, paths: changed });
-      postSystemMessage(db, broker, {
-        project,
-        chat,
-        agentId: row.agent_id,
-        body: `${row.agent_name}'s changes are saved and the game is running them, `
-          + 'but the studio could not add them to Versions. Nothing is lost.',
-      });
+      sayIn({ project, chat, agent }, `${row.agent_name}'s changes are saved and the game is running them, `
+        + 'but the studio could not add them to Versions. Nothing is lost.');
     }
     return { messageId, commitSha, changed, nothing: false };
   }
@@ -1394,8 +1406,7 @@ export function createOrchestrator({
     const {
       row, project, chat, agent, asker, emit, state,
     } = fire;
-    consumeBudget(db, charged);
-    chargeUser(db, asker?.id, charged);
+    charge(asker, charged);
     const { paths, kept } = toolset ? await toolset.putBack() : { paths: [], kept: [] };
     if (state.live) {
       emit('agent.stream.end');
@@ -1409,12 +1420,9 @@ export function createOrchestrator({
     const stays = kept.length === 0 ? ''
       : ` ${names} ${kept.length === 1 ? 'was' : 'were'} saved while ${row.agent_name} worked, `
         + `so ${kept.length === 1 ? 'it stays' : 'they stay'} as saved.`;
-    postSystemMessage(db, broker, {
-      project, chat, agentId: agent.id,
-      body: (body ?? (others
-        ? `Cancelled — everything${stays ? ' else' : ''} ${row.agent_name} changed is back how it was.`
-        : 'Cancelled.')) + stays,
-    });
+    sayIn(fire, (body ?? (others
+      ? `Cancelled — everything${stays ? ' else' : ''} ${row.agent_name} changed is back how it was.`
+      : 'Cancelled.')) + stays);
   }
 
   // Re-arm the agent to pick up where it stopped, if it still may: a fresh
@@ -1429,10 +1437,7 @@ export function createOrchestrator({
         || !hasBudget(db, studioLimit(db, dailyTokenBudget))
         || !userHasBudget(db, asker)) return false;
     continued.set(row.id, used + 1);
-    postSystemMessage(db, broker, {
-      project, chat, agentId: agent.id,
-      body: `${row.agent_name} is not finished yet — carrying on from where they stopped.`,
-    });
+    sayIn({ project, chat, agent }, `${row.agent_name} is not finished yet — carrying on from where they stopped.`);
     db.prepare('UPDATE chat_agents SET response_pending = 1 WHERE id = ?').run(row.id);
     return true;
   }
@@ -1444,10 +1449,7 @@ export function createOrchestrator({
       tool: `stopped after ${limits.tools} tool calls in one turn`,
       turn: `stopped after ${limits.turns} turns without finishing`,
     }[hitLimit];
-    postSystemMessage(db, broker, {
-      project, chat, agentId: agent.id,
-      body: `${row.agent_name} ${why}. Ask them to keep going if you want more.`,
-    });
+    sayIn({ project, chat, agent }, `${row.agent_name} ${why}. Ask them to keep going if you want more.`);
   }
 
   // The banners: how the reply was produced and how the loop stopped, said
@@ -1462,9 +1464,7 @@ export function createOrchestrator({
       cappedThinking, streamFailed, hitLength, reply, lastReasoning, lastOut,
       pendingCut, hitLimit,
     } = outcome;
-    const banner = (body) => postSystemMessage(db, broker, {
-      project, chat, agentId: agent.id, body,
-    });
+    const banner = (body) => sayIn({ project, chat, agent }, body);
 
     // Said on its own rather than as another branch of the chain below:
     // this is about how the reply was produced, not about how the loop
@@ -1608,8 +1608,7 @@ export function createOrchestrator({
         const resized = again ? parseSizing(again.text) : null;
         if (resized) { messages = asked; answer = again; sized = resized; }
       }
-      consumeBudget(db, charged);
-      chargeUser(db, asker?.id, charged);
+      charge(asker, charged);
       // Kept for the fire that follows: it extends this exchange (below). The
       // notes are a trace, so the receipt masks them like a handed one.
       fire.exchange = {
@@ -1619,8 +1618,7 @@ export function createOrchestrator({
     } catch (err) {
       if (stopped(fire)) {
         const floor = promptFloor(promptText(context.system, messages));
-        consumeBudget(db, floor);
-        chargeUser(db, asker?.id, floor);
+        charge(asker, floor);
       } else console.error('sizing failed', err);
       return { size: 'small', resume: true };
     }
@@ -1660,18 +1658,12 @@ export function createOrchestrator({
 
   function pausePlan(fire, plan, body) {
     announcePlan(fire, setPlanStatus(db, plan.message_id, 'paused'));
-    postSystemMessage(db, broker, {
-      project: fire.project, chat: fire.chat, agentId: fire.agent.id, body,
-    });
+    sayIn(fire, body);
   }
 
   function dropPlan(fire, plan, body = null) {
     announcePlan(fire, setPlanStatus(db, plan.message_id, 'dropped'));
-    if (body) {
-      postSystemMessage(db, broker, {
-        project: fire.project, chat: fire.chat, agentId: fire.agent.id, body,
-      });
-    }
+    if (body) sayIn(fire, body);
   }
 
   // The builder's room (spec.md §8; ideas/planner.md): size first, then a
@@ -1717,10 +1709,7 @@ export function createOrchestrator({
       return;
     }
 
-    const toolset = createToolset({
-      dir, mutex, slug: row.slug, pending, shot: () => latestShot(db, row.project_id),
-      keeps: (rel, before, after) => joyRefusal(db, row.project_id, rel, before, after),
-    });
+    const toolset = toolsFor({ dir, row });
     let messages = extended(fire, GO_AHEAD);
     let outcome = await runLoop({
       agent, system: context.system, messages, toolset, masked: fire.exchange?.masked,
@@ -1734,8 +1723,7 @@ export function createOrchestrator({
         return;
       }
       if (sized.size === 'pieces') {
-        consumeBudget(db, abandoned);
-        chargeUser(db, asker?.id, abandoned);
+        charge(asker, abandoned);
         replacePlans();
         await runPlan(fire, { request, ...sized });
         return;
@@ -1975,10 +1963,7 @@ export function createOrchestrator({
       announcePlan(fire, current);
       emit('agent.stream.start');
       state.live = true;
-      const toolset = createToolset({
-        dir, mutex, slug: row.slug, pending, shot: () => latestShot(db, row.project_id),
-        keeps: (rel, before, after) => joyRefusal(db, row.project_id, rel, before, after),
-      });
+      const toolset = toolsFor({ dir, row });
       const turn = pieceTurn({
         request: current.request, pieces: current.pieces, index: i,
         summary: current.summary, assumptions: current.assumptions,
@@ -2046,6 +2031,8 @@ export function createOrchestrator({
       type: row.type, scores_on: row.scores_on, stage: row.stage,
     };
     const chat = { id: row.chat_id, name: row.chat_name };
+    // Said before there is a fire to say it in, and after one has failed.
+    const tell = (body) => sayIn({ project, chat, agent: { id: row.agent_id } }, body);
     const clearPending = () => db
       .prepare('UPDATE chat_agents SET response_pending = 0 WHERE id = ?')
       .run(row.id);
@@ -2117,23 +2104,13 @@ export function createOrchestrator({
 
       if (!hasBudget(db, studioLimit(db, dailyTokenBudget))) {
         unpress();
-        postSystemMessage(db, broker, {
-          project,
-          chat,
-          agentId: row.agent_id,
-          body: `${row.agent_name} could not reply: the studio is out of tokens for today.`,
-        });
+        tell(`${row.agent_name} could not reply: the studio is out of tokens for today.`);
         return;
       }
       // One person's day running out stops their helpers and nobody else's.
       if (!userHasBudget(db, asker)) {
         unpress();
-        postSystemMessage(db, broker, {
-          project,
-          chat,
-          agentId: row.agent_id,
-          body: `${row.agent_name} could not reply: ${asker.display_name} has used up today's tokens. It starts again tomorrow.`,
-        });
+        tell(`${row.agent_name} could not reply: ${asker.display_name} has used up today's tokens. It starts again tomorrow.`);
         return;
       }
 
@@ -2193,12 +2170,7 @@ export function createOrchestrator({
         state.live = false;
       }
       try {
-        postSystemMessage(db, broker, {
-          project,
-          chat,
-          agentId: row.agent_id,
-          body: `${row.agent_name} stopped: the studio ran into a problem. Anything already saved is kept.`,
-        });
+        tell(`${row.agent_name} stopped: the studio ran into a problem. Anything already saved is kept.`);
       } catch (second) {
         // Said as plainly as it can be: the database is a candidate for what
         // failed in the first place, and a throw here would be the fault
