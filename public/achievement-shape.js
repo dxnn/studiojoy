@@ -16,7 +16,6 @@ export const MAX_ACHIEVEMENT_NAME = 60;
 export const MAX_ACHIEVEMENT_HOW = 200;
 // The reaction cap: one emoji, however many code points it takes.
 export const MAX_ACHIEVEMENT_ICON_BYTES = 32;
-export const ACHIEVEMENT_TESTS = ['atLeast', 'atMost', 'is', 'times'];
 
 const SLUG = /^[a-z0-9-]{1,40}$/;
 

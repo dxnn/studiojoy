@@ -72,7 +72,6 @@ export const MAX_SIDE = 32;
 // letter so it can be the key in SQUARES as written, and reads as itself in
 // a row. A file may name any one character.
 const SQUARE_CHARS = [...'abcdefghijklmnpqrstuvwxyzABCDEFHIJKLMNOPQRTUVWXYZ'];
-export const isSquareChar = (ch) => SQUARE_CHARS.includes(ch);
 const isKindChar = (ch) => [...ch].length === 1 && ch >= ' ';
 export const MAX_NAME = 30;
 // The most of one kind a level can be held to.

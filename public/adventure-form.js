@@ -22,7 +22,7 @@
 import {
   adventureModel, adventureText, adventureChecks, adventureShape, freshKey, renameScene,
   addScene, duplicateScene, startAt, addSpot, moveSpot, leadingTo, itemsOf, switchesOf,
-  emptyAdventure, spotLabel, spotAt, nextQuestion, itemPath, KINDS, ADVENTURE_FILE,
+  emptyAdventure, spotLabel, spotAt, nextQuestion, itemPath, ADVENTURE_FILE,
 } from './adventure-editor.js';
 import { WORDS_FILE } from './story-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
@@ -39,7 +39,7 @@ import {
 import { writeFiles, IMAGE_DIR, SOUND_DIR } from './upload.js';
 import { typedField } from './typed.js';
 import {
-  pictureInto, cachedFileUrl, loadWords, saveWords,
+  pictureInto, loadWords, saveWords,
 } from './story-form.js';
 
 export { ADVENTURE_FILE };
@@ -900,7 +900,3 @@ function adventureFields() {
       scene.picture && !has.has(scene.picture) ? h('span', { class: 'hint warn', text: 'not in this game' }) : null,
       size ? h('span', { class: 'hint muted', text: `${size.width} by ${size.height} pixels — the spots are boxes on it` }) : null));
 }
-
-// For the preview's ?scene= and the address: the scene the reader is on.
-export const adventureSceneNow = () => S.adventure?.scene ?? null;
-export { cachedFileUrl };

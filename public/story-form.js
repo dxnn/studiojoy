@@ -350,7 +350,7 @@ const go = (key) => { selectScene(key); render(); };
 // the paths a files.changed names, wholesale with the game — and the same
 // way to hear a file.
 export {
-  setPicture as pictureInto, imageUrl as cachedFileUrl, play as playButton, thumb as pictureThumb,
+  setPicture as pictureInto, play as playButton, thumb as pictureThumb,
 };
 
 /* The editor ----------------------------------------------------------------- */

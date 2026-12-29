@@ -239,7 +239,6 @@ in the studio, and a `PATCH` naming a removed id is a 404.
 
 | method | path | body | effect |
 |---|---|---|---|
-| GET | `/api/projects/:slug/chats` | — | this project's conversations |
 | POST | `/api/projects/:slug/chats` | `{name}` | a new *builder room* under that name, the builder seated; games only, 409 for a chat project |
 | PATCH | `/api/projects/:slug/chats/:chat_id` | `{name}` | rename |
 | POST | `/api/projects/:slug/chats/:chat_id/seen` | — | clear your own *marks* on that chat |

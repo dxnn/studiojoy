@@ -125,6 +125,9 @@ export function messageRoutes(r) {
     json(ctx.res, 201, payload);
   });
 
+  // ⚠️ The studio's own page never asks this — a thread arrives with its
+  // project and then over the stream — and some 45 tests do: it is how a test
+  // reads what a room holds. Kept for them, and for a script.
   r.get('/api/projects/:slug/messages', (ctx) => {
     requireAuth(ctx);
     const project = requireProject(ctx);

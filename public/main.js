@@ -28,7 +28,7 @@ import { renderPlace, openPlace, isPlace } from './places.js';
 import { renderSearch } from './search.js';
 import { dialogFor } from './dialogs.js';
 import {
-  chooseFile, closeOpenFile, openFile, openControls, openQuiz,
+  chooseFile, closeOpenFile, openControls, openQuiz,
 } from './files.js';
 import { syncDressing } from './dressing.js';
 import {

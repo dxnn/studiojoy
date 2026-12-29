@@ -72,7 +72,7 @@ test('a chat is made, renamed, and capped', async (t) => {
   });
   assert.equal(renamed.body.name, 'Pictures');
 
-  const list = await app.client.json('GET', '/api/projects/tank/chats');
+  const list = await app.client.json('GET', '/api/projects/tank');
   assert.deepEqual(list.body.chats.map((c) => c.name), ['Humans only', 'Building', 'Pictures']);
 
   for (let i = 0; i < 17; i += 1) {
@@ -313,7 +313,7 @@ test('a chat project takes no second chat', async (t) => {
   assert.equal(extra.status, 409);
   assert.match(extra.body.error, /one chat/);
   assert.equal(
-    (await app.client.json('GET', '/api/projects/silly-ideas/chats')).body.chats.length,
+    (await app.client.json('GET', '/api/projects/silly-ideas')).body.chats.length,
     1,
   );
 });

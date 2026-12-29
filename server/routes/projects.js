@@ -175,7 +175,6 @@ function projectPublic(ctx, row, user = null) {
     // The studio's announcements: pinned over the sidebar, written by an
     // admin, heard by everybody (server/announcements.js).
     announce: row.announce === 1,
-    created_by: row.created_by,
     created_at: row.created_at,
     // When the game last changed — its tree or its row, never its chat — and
     // what the sidebar sorts each group on (§3, §6).

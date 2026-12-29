@@ -9,18 +9,14 @@ import { markSeen } from '../mentions.js';
 import { markRead } from '../reads.js';
 import { requireProject, requireString } from './helpers.js';
 import {
-  listChats, requireChat, chatPublic,
+  requireChat, chatPublic,
   MAX_CHATS_PER_PROJECT, MAX_CHAT_NAME,
 } from '../chats.js';
 import { makeBuilderRoom } from '../builder.js';
 
 export function chatRoutes(r) {
-  r.get('/api/projects/:slug/chats', (ctx) => {
-    requireAuth(ctx);
-    const project = requireProject(ctx);
-    json(ctx.res, 200, { chats: listChats(ctx.db, project.id).map(chatPublic) });
-  });
-
+  // No route lists a project's chats: `GET /api/projects/:slug` carries them.
+  //
   // A new chat in a game is a builder room — the builder seated, nobody else
   // let in — under whatever name it was given: a place to build the next
   // thing. The one room that is not is the one a game was born with, and

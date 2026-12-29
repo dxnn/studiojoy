@@ -6,7 +6,7 @@
 
 import { h } from './dom.js';
 import {
-  S, api, say, render, composerBox, canTalk, showMode, prefs, frozen, problem, inRoom,
+  S, api, say, render, composerBox, showMode, prefs, frozen, problem, inRoom,
 } from './main.js';
 import { liveMapFor, pendingMapFor, applyMessage } from './stream.js';
 import { keepShot } from './telemetry.js';

@@ -203,7 +203,6 @@
   font-size: 14px;
   line-height: 1.45;
 }
-.arc-bar { display: flex; align-items: center; padding-right: 6px; }
 .arc-head {
   flex: 1;
   display: flex;
