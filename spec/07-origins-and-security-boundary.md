@@ -48,14 +48,32 @@ reply, mark seen, commit, a gallery's original back and its new share link,
 Build it, archive, unarchive, add to the collection — and a form on a game's
 page archived its player's game, in a test. So a fourth thing bounds it:
 `forgedWrite` (`server/http/origin.js`, asked in `app.js` before any route)
-answers 403 to anything but a GET or a HEAD whose `Origin` is the games
-origin's host, or `null` — a sandboxed frame, a `data:` page (tested, on a
-studio told its games origin and on one that derives it). ⚠️ Narrow on
-purpose: the studio knows the games' address and not its own, so *Origin
-must be ours* could refuse every write behind a proxy that rewrites `Host`.
-No `Origin` at all passes — a script, a test. A page on another site is held
-by `SameSite=Lax`; a page on another hostname of the *same* site is held by
-nothing here, and can still drive a body-less `POST`.
+answers 403 to a write — anything but a GET or a HEAD — by two rules, the
+strict one wherever it can be asked.
+
+**Strict** (2026-12-29): where the browser says where a request came from,
+a write is the studio's own page's or it is refused. That is
+`Sec-Fetch-Site`, which every current browser sends (Safari from 16.4), no
+page's script can set or take off, and a proxy passes on like any other
+header: `same-origin` and `none` (a person, not a page) pass; `same-site` —
+a game, or any other program on the operator's domain — and `cross-site`
+are 403, whatever `Origin` reads as. ⚠️ Not *Origin must equal Host*, which
+was the first idea: the studio does not know its own address, and behind a
+proxy that rewrites `Host` that rule refuses every write there is, sign-in
+included. This one has no address in it.
+
+**Narrow**, for a browser that sends no such header — an iPad that stopped
+at Safari 15: a write whose `Origin` is the games origin's host, or `null`
+(a sandboxed frame, a `data:` page), is 403 (tested, on a studio told its
+games origin and on one that derives it). On such a browser alone, a page
+on another hostname of the *same* site is held by nothing here and can
+still drive a body-less `POST`.
+
+A request with neither header passes — a script, a test. A page on another
+site is held by `SameSite=Lax` as well. Seen in Chromium against a
+throwaway studio: the studio's own writes pass, and a body-less archive
+sent from a game's page and from a third origin on the same site both came
+back 403 and archived nothing. ⚠️ Never seen in Safari.
 
 ⚠️ Player sign-in put a password form on the origin that serves LLM-written
 code, and that is the new edge of this boundary. A game is same-origin with
@@ -255,7 +273,8 @@ Header posture:
 No CSRF token in v0: the session cookie is `HttpOnly`, `SameSite=Lax`,
 `Secure` when `NODE_ENV=production`. The content-type guard and `forgedWrite`
 above stand in for it — a token would close what is left: a body-less `POST`
-from another hostname of the studio's own site.
+from another hostname of the studio's own site, in a browser too old to
+send `Sec-Fetch-Site`.
 
 Each origin is also its own installable PWA — a manifest and service worker
 are scoped per-origin, so one studio person installing the studio and the

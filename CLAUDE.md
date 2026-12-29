@@ -177,11 +177,19 @@ walk into, each paid for once already.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
-- ⚠️ The studio answers nothing but a GET or a HEAD that comes from the games
-  origin, or from an origin of `null` (`forgedWrite`, `server/http/origin.js`,
-  spec/ §7): a game's code runs with its player's studio cookie attached, and
-  eleven POSTs read no body. Asked before any route, so a new route is
-  covered — ⚠️ and a write from another hostname of the same site is not.
+- ⚠️ The studio answers a write — anything but a GET or a HEAD — only from
+  its own page, on the browser's word: `Sec-Fetch-Site` must be
+  `same-origin` or `none` (`forgedWrite`, `server/http/origin.js`, spec/ §7).
+  A game's code runs with its player's studio cookie attached, and eleven
+  POSTs read no body. Asked before any route, so a new route is covered.
+  ⚠️ So nothing may ever write to the studio from another origin — the
+  preview talks to it by `postMessage`. A browser that sends no such header
+  (Safari before 16.4) is held to the older rule: the games origin and an
+  origin of `null` refused, another hostname of the same site not.
+- ⚠️ An editor of a whole game holds its file through `holdFile`
+  (`public/editor-file.js`), never a copy of it: parked work outlives a
+  failed read, an edit made during a save stays unsaved, saves go one at a
+  time, and none goes while the conflict dialog is asking (spec/ §6, §12).
 - ⚠️ A studio surface that shows what a project wears asks `worn`/`wears`
   and the two slot lists (`server/dressing.js`, `public/dressing.js`), which
   a test holds equal — never a file name, or a new slot reaches a game and
@@ -827,13 +835,13 @@ Open questions:
 
 - **What you opened, per browser or kept by the studio?** Lately's stamp is
   the browser's, so a phone and a laptop each have their own Lately.
-- **A stricter rule for writes: `Origin` must be the studio's own?** Today
-  only the games origin and `null` are refused (spec/ §7). Stricter needs
-  the proxy in front of the studio to pass `Host` through unchanged.
-- **The rooms a restart gave galleries**: shut, and still there with what
-  was said in them. Fold them into the gallery's one room, or leave them?
-- **Tag's old scoreboard**: it posts no score now. Switch the board off, or
-  clear it, on its Overview?
+- **The strict rule for writes on a real Safari.** It rests on
+  `Sec-Fetch-Site`, seen in Chromium only. A studio that will not sign in
+  or save after a deploy is this, and the proxy stripping that header is
+  the other way it could go wrong — which would only loosen it.
+- **Should a browser too old to send `Sec-Fetch-Site` be turned away?** It
+  is held to the narrow rule today, which leaves a third origin of the same
+  site. Turning it away locks out an iPad on Safari 15.
 - **Draw a chat's or a gallery's dressing?** The pixel editor opens a file
   and they have none, so it is upload or the shelf.
 - **The phone's row of tabs and the keyboard**: whether the row should go

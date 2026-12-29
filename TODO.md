@@ -130,9 +130,9 @@ deliberately deferred.
   A test that cries wolf gets ignored, so it wants the `${…}` handling right
   before it goes in
 - ⚠️ before exposing this beyond a trusted group, revisit the v1 security list
-  in spec/ §11: no CSRF token — a write from the games origin is refused
-  now, one from another hostname of the same site is not, and *Origin must
-  be ours* needs the proxy to pass `Host` (spec/ §7) — in-memory lockouts,
+  in spec/ §11: no CSRF token — a write is the studio's own page's on the
+  browser's word now, and a browser too old to say (Safari before 16.4) is
+  held only to *not the games origin* (spec/ §7) — in-memory lockouts,
   no rate limit outside login, and sessions that never expire or rotate
 - give Knock it down levels and kinds of body it makes up, the way Roll a ball
   has them — ideas/knockdown-levels.md, three questions waiting
@@ -166,16 +166,15 @@ deliberately deferred.
   (ideas/galleries.md, 5)
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
-- ! work through the two reviews of 2026-12-29, its suspected bugs first:
-  ideas/simplify.md (B2 to B7 — Build it checks the last speaker's tokens,
-  parked story and achievement edits lost when a re-read fails, a failed
-  helper delete that says nothing) and ideas/lower-levels.md (an edit made
-  during a save marked saved, in four editors; two gear pieces from a
-  double press). ⚠️ An agent's findings: two were checked and both were
+- work through what is left of the two reviews of 2026-12-29:
+  ideas/simplify.md (R1 to R4, what can be removed; S1 to S9, what can
+  shrink; M1 to M6, what is modelled twice) and ideas/lower-levels.md (3 to
+  10). Their suspected bugs are all fixed, and the file holder (1) and the
+  gate (2) are built. ⚠️ An agent's findings: every bug checked so far was
   real, the rest are unverified
-- fold a gallery's leftover rooms into its one room, or delete them: a
-  restart gave every gallery a `Building`, now shut and still there
-  (spec/ §12) — wants a decision, and a script rather than a boot step
+- make the achievements editor one of a game's editors (`allEditors`,
+  `public/game-types.js`): it is loaded, parked and told of a change by
+  name in `main.js` and `stream.js`, the last editor that is
 - keep Tag's robots' round numbers across a change of host: the host counts
   them, so a new host's cards start the robots from nothing (games/tag)
 - build the meta game in the studio: an adventure that uses everyone's

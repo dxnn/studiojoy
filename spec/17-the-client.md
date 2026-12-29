@@ -229,6 +229,13 @@ place's cards, and painting them for the moment before the page was a flash
 of the Games page on every press of your own face (`test/arrive.test.js`
 watches every render on the way).
 
+⚠️ And `openProject` asks for the next project **before** it puts anything
+of the open one away. It emptied the editors and moved the mode first, so a
+dead link or a dropped connection left the game on screen with `S.slug`
+its own and `S.story` null — Write read *Reading the story…* until the
+game was opened again. A refusal now says why and leaves everything as it
+was (the same test file).
+
 ⚠️ **The tab you are on, pressed again, goes back to how it opens**, and so
 does a page asked for while it is up: no page inside the tab, no room (the
 cards), no open file, no gallery thing, no diff, no verb, the first scene,

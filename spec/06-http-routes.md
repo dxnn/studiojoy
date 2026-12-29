@@ -171,7 +171,7 @@ the bell's 518 pixels sticking; never on a finger.
 | GET | `/api/projects/:slug` | — | project, attached agents, recent messages |
 | PATCH | `/api/projects/:slug` | `{name?, scores_on?}` | rename (display name only), and the scoreboard switch; a rename needs the project open, the switch is moderation and works archived |
 | GET | `/api/projects/:slug/scores` | — | every kept score with id and time, best first, plus the switch: `{scores, scores_on}`. Each row is its alias as `name` and the account's name as `real`, for Share's *Show real names* — this origin only |
-| DELETE | `/api/projects/:slug/scores` | — | delete them all; there is no undo — scores are not files. ⚠️ The board's only deletion: one row has no route, deliberately |
+| DELETE | `/api/projects/:slug/scores` | — | delete them all; there is no undo — scores are not files. ⚠️ The board's only deletion: one row has no route, deliberately. Works archived, as the switch does (`requireProject`'s `archived: true`) — both said so and were refused at the door until 2026-12-29 |
 | GET | `/api/projects/:slug/achievements` | — | each definition in `config/achievements.js` with who holds it, how many that is and the joy it gives: `{achievements: [{id, name, how, icon, players, joy, chips, trophy, holders: [{name, real}]}], moments, stash, can_put}` — `joy` never past 50, `chips` what is on it, `trophy` null or `bronze`, `silver`, `gold` (§3); `moments` the names the game's own pages and scripts say as a literal, `Moments.say("pop", …)`, read off its files (`saidMoments`: no studio library's, none built as the game runs), sorted; `holders` in the order they earned it, each the alias as `name` and the account's name as `real`, as a score's row is (above; ⚠️ this origin alone, the games origin's list says `got` and nobody's name); `stash` the reader's own chips (any weeks owed added first), `can_put` whether they are one of this game's editors and it is published; a read, so anybody in the studio; the *achievements editor*'s structural read |
 | POST | `/api/projects/:slug/achievements/:id/chips` | `{chips}` | chips from the reader's stash onto one achievement, for good (server/joy.js), and everybody who already holds it paid the difference: 201 `{joy, chips, trophy, stash}` — the joy it gives now (50 at most), the chips on it, the trophy that makes it and what is left; 400 for anything but a whole number from 1; 403 for somebody not one of its editors; 404 for an id the file does not define; 409 when the game is not published, the stash is short, or the chips would pass a gold trophy's 200 |
 | GET | `/api/quests` | — | the reader's own quests, **settled first** (§3): `{rank, experience, from, next, quests: [{id, about, name, have, need, chips, experience, steps, of, done}], fresh, stash}` — each ladder as the step they are on, `fresh` the steps this very read paid, `from` and `next` the experience the rank starts at and the next one does. ⚠️ A GET that writes, as reading the stash does: asking is how a quest is paid |
@@ -274,7 +274,7 @@ There is no route that deletes a chat.
 | GET | `/api/projects/:slug/messages` | `?before=<id>&limit=<n>` | page backwards through history; a *piece*'s row is left out, as it is from the project detail — its plan card stands for it (§8) |
 | GET | `/api/messages/:id` | — | one message, as the thread would carry it. For a *piece*'s row, which lives behind its plan card and is opened from it (§8); anything readable is readable by anybody signed in, as the thread is |
 | PATCH | `/api/plans/:id` | `{summary?, assumptions?, pieces?}` | change a plan's words while it is `draft` or `paused` (409 otherwise): the pieces given are the ones still to do, the done ones stay; each held to the sizing's own shapes, an empty list 400. The game's editors' to do, as the room is; broadcasts `plan.update` and marks the plan edited (§8) |
-| POST | `/api/plans/:id/build` | — | Build it, or Carry on for a paused plan: the plan becomes the builder's next fire in its room, charged to whoever pressed; 202, or 409 while the builder is mid-fire there or the plan is not waiting (§8) |
+| POST | `/api/plans/:id/build` | — | Build it, or Carry on for a paused plan: the plan becomes the builder's next fire in its room, charged to whoever pressed; 202, or 409 while the builder is mid-fire there, the plan is not waiting, or whoever pressed — or the studio — is out of tokens for today (§8) |
 | POST | `/api/projects/:slug/errors` | `{version, errors: [{message, location}]}` | record what the running game reported (§8); `version` is the commit the reporter was built with and the report is dropped unless it is HEAD; games only, allowed on an archived one |
 | PUT | `/api/projects/:slug/shot` | `{data, version}` | keep the frame of the running game the preview just drew, for `look_at_game` (§8); `data` is a base64 `image/jpeg`, `image/png` or `image/webp` data URI, decoded and capped here and never trusted; one row per game, replaced; nothing broadcast |
 | GET | `/api/messages/:id/receipt` | — | `{breakdown, prompt_held}`: what that reply was given and what each request cost (§8); a *plan card*'s is its pieces' as one — the last piece's context, every request in order, `pieces` counted — and `/prompt` on a card is its last piece's; 404 for a message with no receipt, a card with no piece landed included |
@@ -2249,9 +2249,7 @@ and the world's too, since the column is one rule.
 
 What the track, world and level editors are *around* that canvas is one
 module as well (`public/plan-editor.js`, since 2026-12-27; each carried its
-own copy before): the file read into `S[key]`, unsaved work parked per game
-and put back while the file is the one it was made on, a change on disk met,
-the explicit Save, the note that stands in for a plan — reading, no file,
+own copy before): the note that stands in for a plan — reading, no file,
 grown past the editor, open as text — the bar (*Show the text*, *Try it*,
 and *Not saved yet* with Save only once something has changed), and for a
 game with levels their rows, the same four
@@ -2265,6 +2263,24 @@ save themselves — the story, the scenes, the quiz, the controls, a sound —
 whose *Saving… / Saved* is the one sign that they did. An editor hands it its file, its nouns, its model's
 reader and writer, and what a fresh read keeps of where the person was; what
 is drawn, the checks and the column's own sections stay the editor's.
+
+The file itself is one level further down, and every editor of a whole game
+stands on it — the three plans, the story, the adventure and the
+achievements (`holdFile`, `public/editor-file.js`, since 2026-12-29; four
+copies before, each with a bug another had fixed). It reads the file into
+`S[key]`; parks unsaved work per game on the way out and puts it back while
+the file is the one it was made on — ⚠️ taken out only after a read that
+worked, so a dropped connection costs nobody a scene; meets a change on
+disk (re-read, or kept and marked `stale` while there is unsaved work);
+and saves: against the etag it read, nothing at all when nothing differs,
+`dirty` again when the model moved on while the PUT was out, one save at a
+time, and ⚠️ none but the answer while the conflict dialog is asking — an
+editor that saves itself tried again at every render the dialog caused, 36
+refused PUTs in three seconds in a browser. An editor gives it `before`
+(the story's title words, saved first to their own file; the achievements'
+names trimmed and ids made) and `autosave` (two seconds for the story and
+the adventure, none for a Save button). The conflict dialog finds its
+editor by key (`heldFile`), so a new editor is in it by being made.
 ⚠️ A plan is drawn in the open game's colours from `S.look`, the way the
 shell wears them: until then all three read `--look-*` off the root, where
 only the studio's fallback is, and no plan had ever worn its game's colours.

@@ -189,6 +189,11 @@ Seam: `schema.js` (the `CREATE`s and the columns), `migrations.js` (the one-time
 
 ## Things that look like bugs
 
+**All seven were real, and all are fixed (2026-12-29), each with a test.**
+B1's leftover rooms are folded into the gallery's one room at boot. B3 went
+with the four editors' loading and saving, which is one thing now
+(`holdFile`, `public/editor-file.js`) — as is the title-words half of S6.
+
 - ⚠️ **B1. A gallery grows a helper room at the next restart.** `intoChats` (`server/db.js:854`) runs at every boot over every project that is not a design or the announcements, so galleries are included.
   - Shown by experiment on a throwaway database: a gallery with only `Humans only` was reopened and had a second room, `Building`, with `bots = 1` and `builder = 0`.
   - `takesHelpers` is true for that room, which breaks *no helper is ever in a gallery's room* (spec/ §12).

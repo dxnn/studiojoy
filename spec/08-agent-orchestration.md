@@ -280,7 +280,13 @@ to do, its button reading *Carry on*; a plan of one never waits. A new plan
 takes the place of a draft as it does of a paused plan.
 
 **Build it** hands the plan to the builder as its next fire in the room
-(`buildPlan`), charged to whoever pressed. First, a game with no `SPEC.md`
+(`buildPlan`), charged to whoever pressed — ⚠️ and theirs is the day that
+is asked about, at the press (a 409 that says so, the plan still waiting)
+and again when the fire starts. Until 2026-12-29 the fire asked whoever
+*spoke* last: one person out of tokens stopped another's build, and the
+plan stayed pressed, so the next thing anybody said there built it instead
+of being answered. A pressed plan that cannot start goes back to a draft.
+First, a game with no `SPEC.md`
 gets one written from the plan's words — the summary, the decisions, the
 pieces — as the builder's own commit: a game's first Build is its spec moment,
 and a person's approved words beat a spec the model invents in piece one. A

@@ -111,10 +111,21 @@ Tests enforce each of these.
   a restart too: the boot step that gives a game its `Building` passes a
   gallery by (`intoChats`), which it did not until 2026-12-29 — every
   gallery got a helper-taking room at the first restart after it was made.
-  Those rooms are shut at boot (`bots = 0`, their helpers taken out) and
-  ⚠️ still there, with whatever was said in them.
-- Nothing but a GET or a HEAD is answered when it comes from the games
-  origin, or from an origin of `null` (`forgedWrite`, §7): LLM-written game
-  code runs there with the studio's cookie attached.
+  Those rooms are folded into the gallery's one room at boot
+  (`intoOneRoom`, as a chat project's are): what was said in them moves, in
+  the order it was said, with its mentions and plans; a helper that was in
+  one is let go; and the room that is left keeps its own name and `bots = 0`.
+- A write — anything but a GET or a HEAD — is answered only when it is the
+  studio's own page's, on the browser's word (`Sec-Fetch-Site`), and never
+  from the games origin or an origin of `null` in a browser that does not
+  say (`forgedWrite`, §7): LLM-written game code runs there with the
+  studio's cookie attached.
+- An editor of a whole game holds its file through `holdFile`
+  (`public/editor-file.js`), never a copy of it: work parked on the way out
+  of a game outlives a read that fails; an edit made while a save is on its
+  way is still unsaved when it lands; saves go one at a time, and ⚠️ none
+  but the answer goes while somebody is asked which to keep — the field
+  under the dialog loses the focus at every render, and an editor that
+  saves itself sent a refused PUT each time.
 - The media store is never changed and never deleted from by the studio, and
   takes nothing whose first bytes are not one of its kinds (§4).

@@ -111,8 +111,10 @@ archived game is disabled for somebody else's. The server is what refuses.
 ### Accepted security tradeoffs (v0)
 
 - **No CSRF token.** `SameSite=Lax`, the `readJson` content-type guard, and
-  a 403 for any write whose `Origin` is the games origin or `null` (§7).
-  ⚠️ A `POST` that reads no body, from another hostname of the studio's own
+  a 403 for any write that is not the studio's own page's, on the browser's
+  word (`Sec-Fetch-Site`, §7). ⚠️ In a browser that sends no such header —
+  Safari before 16.4 — only the games origin and `null` are refused, and a
+  `POST` that reads no body, from another hostname of the studio's own
   site, is refused by none of the three.
 - **Lockout state is in-memory.** A restart clears all lockouts.
 - **Studio sessions never expire.** No rotation, and no expiry on the row: a

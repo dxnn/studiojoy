@@ -241,6 +241,10 @@ The client copies have drifted. The tree refuses a second press while the first 
 
 ## Seen on the way
 
+**Both fixed 2026-12-29, with tests.** So are finding 1 (`holdFile`, with
+the edit-during-a-save and double-press bugs it named) and finding 2's
+gate, which is strict now: `Sec-Fetch-Site`, spec/ §7.
+
 Not about levels, and not tested:
 
 - The scoreboard's switch and Clear are meant to work on an archived game (`routes/projects.js:451-456, 541-544`), but both routes ask `requireProject` with `write: true`, which refuses an archived game first (`routes/helpers.js:47`).
