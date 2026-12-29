@@ -153,6 +153,21 @@ test('sign-up joins the waiting list; the answer never says what an address is',
   assert.equal(early.status, 401);
 });
 
+// ⚠️ The password was hashed only for an address nobody had, so the form said
+// by the clock what its answer refuses to: 40 ms for a new address, under one
+// for a known one. A lower bound, so a slow machine cannot fail it.
+test('an address already spoken for costs the same derivation a new one does', async (t) => {
+  const { app } = await origins(t);
+  const { createSignup } = await import('../server/players.js');
+  const { hashPassword } = await import('../server/auth.js');
+  const timed = (fn) => { const t0 = performance.now(); fn(); return performance.now() - t0; };
+  const one = Math.min(...[0, 1, 2].map(() => timed(() => hashPassword('secret7'))));
+
+  const ask = () => createSignup(app.db, { email: 'dann@example.com', displayName: 'Dann?', password: 'secret7' });
+  const taken = Math.min(...[0, 1, 2].map(() => timed(() => assert.equal(ask(), null))));
+  assert.ok(taken > one / 2, `a known address took ${taken.toFixed(1)} ms against ${one.toFixed(1)} for one derivation`);
+});
+
 test('a sign-up that cannot be an account is a 400 that says why', async (t) => {
   // The limit out of the way: six refusals still count against it.
   const { games } = await origins(t, { signupRate: { max: 100 } });

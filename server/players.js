@@ -103,6 +103,11 @@ export function createSignup(db, { email, displayName, password }, now = new Dat
   }
   if (password.length > 200) throw new HttpError(400, 'that password is too long');
 
+  // ⚠️ Hashed before the address is looked up, and whether or not a row is
+  // written (spec/ §11). The derivation is nearly all this request costs, so
+  // done only for a new address it said by the clock what the answer refuses
+  // to say — which is how it was until 2026-12-29.
+  const hash = hashPassword(password);
   const taken = db.prepare('SELECT id FROM users WHERE email = ?').get(normalized)
     ?? db.prepare('SELECT id FROM signups WHERE email = ?').get(normalized);
   if (taken) return null;
@@ -110,7 +115,7 @@ export function createSignup(db, { email, displayName, password }, now = new Dat
   db.prepare(
     `INSERT INTO signups (email, display_name, password_hash, created_at)
      VALUES (?, ?, ?, ?)`,
-  ).run(normalized, name, hashPassword(password), now.toISOString());
+  ).run(normalized, name, hash, now.toISOString());
   return true;
 }
 
