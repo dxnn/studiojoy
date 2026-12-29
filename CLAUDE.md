@@ -489,8 +489,12 @@ specified:
   admin role, per-person allowances over a studio-wide budget; games have
   authors and an **open** flag (§3, §10, §11). Somebody waiting to join
   dots the Crew for an admin, heads the Crew page and is first in Studio
-  settings (§6) — ⚠️ and rings nobody: an admin who does not open the
-  studio is not told.
+  settings (§6) — and rings every admin whose bell is not off, once in ten
+  minutes however many ask, the dot arriving live in an open studio. ⚠️ No
+  browser and no push service has carried that ring yet. ⚠️ The form hashes
+  before it looks an address up, and tells the studio only after it has
+  answered: anything added to `POST /_signup` keeps both, or the form says
+  by its timing what an address is (§11).
 - The games origin serves the catalog, each game through the wrapper, the
   scoreboard and achievements, a **players page** per game, and each game's
   `assets/` as a live listing at `_assets` (§6, §7). The catalog says how

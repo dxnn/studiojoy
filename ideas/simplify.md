@@ -103,6 +103,11 @@ are most of what they were.
 
 ### S5. Two repeats in the orchestrator (~50 lines, low risk)
 
+Done 2026-12-29: `sayIn`, `charge` and `toolsFor`, 28 lines net against the
+50 guessed. `fireAgent` says its three through a local `tell`, since two of
+them come before there is a fire and one after it has failed. No prompt text
+or order moved.
+
 - `postSystemMessage(db, broker, { project, chat, agentId, body })` is written out about ten times (`:1377`, `:1412`, `:1432`, `:1447`, `:1465`, `:1663`, `:1671`, `:2097`, `:2107`, `:2177`). Inside `createOrchestrator`: `sayIn(fire, body)`.
 - `consumeBudget` and then `chargeUser` are paired five times (`:1266`, `:1397`, `:1611`, `:1622`, `:1737`). One `charge(asker, tokens)` also means nobody can write half of it.
 - `createToolset` is built twice with the same options (`:1720`, `:1974`).
@@ -116,6 +121,11 @@ This belongs to the review of lower-level abstractions, so only the sites are gi
 - `loadStory` (`public/story-form.js:145`) writes out by hand what `readEditorFile` does for the adventure. `loadAchievements` (`public/achievements-form.js:82`) does too. Moving both is ~30 lines and stands alone.
 
 ### S7. Smaller repeats
+
+Done 2026-12-29, all eight: 32 lines net against about 107 guessed — each
+fold pays for its own name and comment, and the two account scripts came out
+even. `paper` takes the world and the colour, not the context alone; the
+account finder is `accountOf` in `bin/env.js`.
 
 | what | sites | smaller shape | saved |
 |---|---|---|---|

@@ -107,6 +107,11 @@ is gone unless it is snapshotted and put back.
   while its bottom was being set. The focus restore that follows uses
   `preventScroll`, since `focus()` otherwise scrolls the control into view —
   centred, in Chrome — after the snapshot has already put the scroller back.
+  **Escape puts it away** (2026-12-29), by the one way every dialog already
+  goes — the window's handler presses what is behind it (`wrap`,
+  `dialogs.js`), so a dialog that guards its own closing guards Escape too.
+  A `···` menu in front of it goes first, and a key pressed mid-composition
+  (`isComposing`) is the keyboard's, not the dialog's.
 - **The @ menu over the composer**, for the same reason the composer itself
   survives a render: it is one node on the body, painted in place and never
   through `render()`. Rendering it would rebuild the whole thread on every

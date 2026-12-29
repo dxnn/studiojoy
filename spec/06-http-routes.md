@@ -727,10 +727,26 @@ undecided rows the waiting list holds — the key is absent for anybody else
 — and while it is over nothing the Crew place wears the sidebar's dot, the
 Crew page is headed by a row, *Waiting to join · 1 person asked*, that
 opens Studio settings, and that dialog lists them first. The count is read
-at boot, on opening the Crew and whenever the panel is. Nothing rings: an
-admin who never opens the studio is told nothing. Until then the
-list was the dialog's last section, drawn only when somebody was on it, so
-no request anywhere looked exactly like no way to see one. The `@` menu and the sidebar's foot say the
+at boot, on opening the Crew and whenever the panel is, and it arrives:
+`signups.waiting` (§9) goes to every admin's open studio when somebody asks
+and when one is decided, so the dot comes up and goes out without a reload.
+Until then the list was the dialog's last section, drawn only when somebody
+was on it, so no request anywhere looked exactly like no way to see one.
+
+**And an ask rings** (`createWaitingBell`, `server/notify.js`; 2026-12-29,
+before which an admin who never opened the studio was told nothing). A
+sign-up that made a row is a *notification* — *The studio · Robin asked to
+join* — for every admin whose bell is on or on mentions, and never one whose
+bell is off: by *web push* to each of their browsers, and from an open
+studio that is not the thing on screen. A press opens the Crew (`place` in
+the push's payload, which the worker hands to an open window or opens at
+`/crew`); one `tag`, so a second ask replaces the first rather than stacking.
+⚠️ **Once in ten minutes**, however many ask: the form is the public's, and
+a bell anybody on the internet can ring is rung at most 144 times a day. The
+count still goes out every time. ⚠️ The games listener hands the ask over
+*after* it has answered, never awaited (`onSignup`, `server/games.js`), so
+the form's answer is the same, and as soon, whether or not a row was made
+(§11). An address already spoken for rings nobody. The `@` menu and the sidebar's foot say the
 name alone: a mention is typed by a name.
 
 **The search** (`public/search.js`) is one box over everything, at the end

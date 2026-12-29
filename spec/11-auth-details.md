@@ -15,9 +15,14 @@
   anything to the other side.
 - The waiting list: `POST /_signup` validates and hashes up front, writes a
   `signups` row, and answers the same 202 whether or not it wrote — a public
-  form does not disclose what an address is to this studio. Approval and
-  refusal are admin routes on the studio origin (§6); approval makes a
-  player account with the password chosen at sign-up.
+  form does not disclose what an address is to this studio. ⚠️ *Up front*
+  means before the address is looked up (`createSignup`): until 2026-12-29
+  the hash was made only for an address nobody held, so a known one answered
+  about 25 ms sooner and the form said by its timing exactly what its answer
+  refuses to — `test/players.test.js` holds the order. For the same reason
+  the admins' bell is rung after the answer has gone, never awaited (§6).
+  Approval and refusal are admin routes on the studio origin (§6); approval
+  makes a player account with the password chosen at sign-up.
 - Constant-time login: an unknown email is still verified against a cached
   dummy hash so timing doesn't disclose existence.
 - Account creation: `npm run adduser -- <email> "<Display Name>"` prompts for
