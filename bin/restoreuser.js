@@ -7,7 +7,7 @@
 // With no email, it lists who is currently removed.
 import { openDb } from '../server/db.js';
 import { normalizeEmail, restoreAccount } from '../server/auth.js';
-import { existingDb } from './env.js';
+import { existingDb, accountOf } from './env.js';
 
 const [email] = process.argv.slice(2);
 const db = openDb(existingDb());
@@ -32,14 +32,7 @@ if (!email) {
 }
 
 const normalized = normalizeEmail(email);
-const user = db
-  .prepare('SELECT id, display_name, deleted FROM users WHERE email = ?')
-  .get(normalized);
-
-if (!user) {
-  console.error(`no account for ${normalized}`);
-  process.exit(1);
-}
+const user = accountOf(db, normalized);
 if (user.deleted === 0) {
   console.error(`${normalized} is already in the studio`);
   process.exit(1);

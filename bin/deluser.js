@@ -18,7 +18,7 @@
 import { openDb } from '../server/db.js';
 import { normalizeEmail, isLastAdmin, removeAccount } from '../server/auth.js';
 import { removePlayerScores } from '../server/scores.js';
-import { existingDb } from './env.js';
+import { existingDb, accountOf } from './env.js';
 
 const args = process.argv.slice(2);
 const withScores = args.includes('--scores');
@@ -32,13 +32,7 @@ if (!email) {
 const db = openDb(existingDb());
 const normalized = normalizeEmail(email);
 
-const user = db
-  .prepare('SELECT id, display_name, deleted FROM users WHERE email = ?')
-  .get(normalized);
-if (!user) {
-  console.error(`no account for ${normalized}`);
-  process.exit(1);
-}
+const user = accountOf(db, normalized);
 if (user.deleted === 1 && !withScores) {
   console.error(`${normalized} is already removed — bring them back with:`);
   console.error(`  npm run restoreuser -- ${normalized}`);

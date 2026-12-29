@@ -54,6 +54,19 @@ export function whereDbPath(env = process.env, file = envFilePath(env)) {
   return file;
 }
 
+// The account a script was asked about, removed or not — or the script ends
+// here, saying there is none. The address is normalized by the caller.
+export function accountOf(db, email) {
+  const user = db
+    .prepare('SELECT id, display_name, deleted FROM users WHERE email = ?')
+    .get(email);
+  if (!user) {
+    console.error(`no account for ${email}`);
+    process.exit(1);
+  }
+  return user;
+}
+
 // For the scripts that only ever change an existing studio: an empty database
 // made by mistake is worse than an error.
 export function existingDb() {
