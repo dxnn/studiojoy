@@ -224,16 +224,28 @@ function stopDrawing() {
 }
 
 // A new piece, or — `changing` — a piece you made, as its next version.
-async function makeIt() {
-  const { slot, name, changing } = S.wardrobe.drawing;
+// Exported for test/wardrobe.test.js.
+export async function makeIt() {
+  const { drawing } = S.wardrobe;
+  const { slot, name, changing } = drawing;
+  // ⚠️ One at a time, as the tree's is (decorations.js): a second press while
+  // the first was on its way made the piece twice — two of the week's five.
+  if (drawing.busy) return;
   if (!name.trim()) { say('Give it a name first.', true); return; }
+  drawing.busy = true;
   const body = await pictureBlob(S.draw.picture);
   const named = encodeURIComponent(name.trim());
   const res = await send(changing ? `/api/gear/${changing}?name=${named}` : `/api/gear?slot=${slot}&name=${named}`, {
     method: changing ? 'PUT' : 'POST', headers: { 'content-type': 'image/png' }, body,
   });
   const answer = await res.json().catch(() => null);
-  if (!res.ok) { say(problem(res, answer?.error ?? 'Could not make that.'), true); return; }
+  // Left while it was on its way: the page it would be said on has gone.
+  if (S.wardrobe?.drawing !== drawing) return;
+  if (!res.ok) {
+    drawing.busy = false;
+    say(problem(res, answer?.error ?? 'Could not make that.'), true);
+    return;
+  }
   stopDrawing();
   say(changing
     ? `“${answer.name}” is changed. Everybody who has it sees this one now, except anybody who kept an older one.`

@@ -303,7 +303,7 @@ export function dialogFor(d) {
           game: 'Nobody will be able to change it or talk in it any more. People can still play it at its address, and its scores stay.',
         }[kind],
       }),
-      h('p', { class: 'hint muted', text: 'You can unarchive it again whenever you like — it is in the same ··· menu.' }),
+      h('p', { class: 'hint muted', text: 'You can unarchive it again whenever you like, from the same place.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Archive it',
         onclick: async () => {
@@ -1424,7 +1424,7 @@ export function dialogFor(d) {
           class: 'hint muted',
           text: S.agents.length
             ? 'Everyone is here already.'
-            : 'There are no helpers yet. Make one in the Crew tab of the left sidebar.',
+            : 'There are no helpers yet. Make one on the Crew page.',
         }));
         return;
       }
@@ -1743,7 +1743,9 @@ export function dialogFor(d) {
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Delete helper',
         onclick: async () => {
-          await api('DELETE', `/api/agents/${d.agent.id}`);
+          const res = await api('DELETE', `/api/agents/${d.agent.id}`);
+          // Still here, so said: it closed as if they had gone.
+          if (!res.ok) { say(problem(res, 'Could not delete that helper.'), true); return; }
           close();
           await loadAgents();
           syncAttached();
