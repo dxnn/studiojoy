@@ -1,15 +1,15 @@
 /* Shell ------------------------------------------------------------------- */
 
-/* The two panes — the list and the centre — the hairline over them, the
-   wordmark, the bar at the top of each pane and the handful of layout
-   utilities everything else leans on. The width media queries that fold this
-   down to one pane at a time are in narrow.css, which loads last. There was a
-   third, the rail, until it became Play (spec.md §6). */
+/* The two panes — the sidebar and the centre — the hairline over them, the
+   wordmark, the bar at the top of each pane, the handful of layout utilities
+   everything else leans on, and the few pieces every surface of the shell is
+   built from: the icon on its tile, a tab's colour, the panel. The width
+   media queries that fold this down to one pane at a time are in narrow.css,
+   which loads last. */
 
-/* The list collapses to nothing; the centre takes the rest. */
 .app {
   display: grid;
-  grid-template-columns: var(--side, 258px) minmax(0, 1fr);
+  grid-template-columns: var(--side, 300px) minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
   min-height: 0;
@@ -73,7 +73,7 @@
   border-bottom-color: transparent;
   color: var(--text);
   min-height: 62px;
-  padding: 18px 12px 8px;
+  padding: 20px 16px 10px;
 }
 /* UNBRIDLED / JOY. Two spans and a mark between them; with no spans the whole
    wordmark simply comes out primary, which is a fine fallback. */
@@ -183,28 +183,180 @@
    button at its natural width, so on a phone the only thing that could give
    way was the name — which vanished to nothing and left a row of buttons
    belonging to a game you could no longer read the name of. Wrapped, the
-   actions drop to a second line and everything stays reachable. The phone
-   header wears the same bar, unwrapped: it holds only ☰, the name and the
-   ···, and the name is what gives way. */
-.pane.chat > .bar, .phone-header > .bar {
+   actions drop to a second line and everything stays reachable. */
+.pane.chat > .bar {
   flex-wrap: wrap;
   row-gap: 6px;
   min-height: 64px;
+  padding: 10px 20px;
   border-bottom-color: color-mix(in oklab, var(--look-primary) 45%, transparent);
   background: linear-gradient(180deg, color-mix(in oklab, var(--look-primary) 30%, transparent), transparent);
 }
-.phone-header > .bar { flex-wrap: nowrap; min-height: 56px; }
 /* hero.png, when the game has one (a *reserved image*): the bar wears it
-   under a wash of the game's own deep colour, dark enough that the name
-   stays readable. It replaces the look tint above rather than stacking on
+   under a wash that is dark where the name is and lets the picture through
+   at the far end. It replaces the look tint above rather than stacking on
    it — two gradients over a photograph made mud. */
-.pane.chat > .bar.has-hero-image, .phone-header > .bar.has-hero-image {
+.pane.chat > .bar.has-hero-image {
   background:
-    linear-gradient(180deg,
-      color-mix(in oklab, var(--look-deep) 55%, transparent),
-      color-mix(in oklab, var(--look-deep) 75%, transparent)),
+    linear-gradient(90deg,
+      color-mix(in oklab, var(--look-deep) 94%, transparent) 0%,
+      color-mix(in oklab, var(--look-deep) 62%, transparent) 46%,
+      color-mix(in oklab, var(--look-deep) 30%, transparent) 100%),
     var(--hero-image) center / cover no-repeat;
 }
+.pane.chat > .bar.has-hero-image .title { text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+
+/* The search's way in (search.js), at the end of every bar: a box to look at
+   where there is room, with the keys that open it; its icon alone on a phone
+   (narrow.css). */
+button.search-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  width: 240px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid oklch(0.92 0.03 290 / 0.28);
+  border-radius: 11px;
+  background: oklch(0.2 0.05 290 / 0.78);
+  color: var(--muted-hi);
+  font-size: 15px;
+  font-weight: 500;
+}
+button.search-button:hover:not(:disabled) {
+  background: oklch(0.26 0.07 290 / 0.9);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.search-button .search-word { flex: 1; text-align: left; }
+.search-button kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  color: var(--muted);
+}
+/* The way to the rest of the studio, on a phone, where the sidebar is a page
+   of its own (person.js, menuButton). */
+button.menu-button { align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; color: var(--text); }
+/* On a wide screen it is there only while the sidebar is put away, and
+   then it has no `only-narrow` to say how it is laid out. */
+button.menu-button:not(.only-narrow) { display: inline-flex; flex: 0 0 auto; }
+
+/* An icon on its tile: what a thing is, before its name is read. The tile
+   takes the colour of the tab it belongs to, when it belongs to one. */
+.tile {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: oklch(0.36 0.1 290);
+  color: var(--text);
+}
+.tile svg { display: block; flex-shrink: 0; }
+/* The four tabs' colours (game-types.js): the Overview the studio's cyan,
+   Chat the helpers' pink, Edit violet, Test green. A page inside a tab wears
+   its tab's. */
+.tint-overview, .tint-gallery { --tint: oklch(0.82 0.13 195); }
+.tint-chat { --tint: oklch(0.8 0.13 350); }
+.tint-edit, .tint-share { --tint: oklch(0.76 0.13 290); }
+.tint-play { --tint: oklch(0.83 0.14 155); }
+.tile[class*='tint-'] {
+  background: color-mix(in oklab, var(--tint) 22%, transparent);
+  color: var(--tint);
+}
+
+/* A panel: one thing on a page, with an edge. A panel that is a button is
+   pressed anywhere and lights up; one that only holds things does not. */
+.panel {
+  border: 1px solid color-mix(in oklab, var(--accent) 26%, transparent);
+  border-radius: 16px;
+  background: oklch(0.24 0.07 290 / 0.88);
+  padding: 16px 18px 18px;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+button.panel { cursor: pointer; }
+button.panel:hover:not(:disabled) {
+  background: oklch(0.29 0.09 290 / 0.92);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+/* A name over one line about it: a row in Lately, a room, a hit, a card. */
+.lately-words { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.lately-name {
+  font-size: 16.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lately-sub {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* How far along: a segment a step, the done ones lit. Never gold — a step is
+   not a number. */
+.segments { display: flex; gap: 4px; }
+.segments > span { flex: 1; height: 7px; border-radius: 4px; background: oklch(0.34 0.07 290); }
+.segments > span.on { background: var(--accent); }
+/* A number worth looking at — a score, how many of how many — in gold, and
+   a plain count beside a heading, which is not. */
+.num { font-family: var(--mono); font-weight: 700; color: var(--num); }
+.count { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+/* A state said beside a thing, not a control: it does not light up. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--ok) 55%, transparent);
+  background: color-mix(in oklab, var(--ok) 14%, transparent);
+  color: oklch(0.88 0.1 155);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* A button the size a thumb wants, wherever the shell puts one: the pages'
+   own buttons, the Overview's, a room's. */
+.place button.filled, .place button.quiet, .place button.danger,
+.overview button.filled, .overview button.quiet, .overview button.danger, .overview a.button,
+.rooms button.filled, .rooms button.quiet, .tweaks-head button, .tweaks-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+a.button {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  font-weight: 700;
+  text-decoration: none;
+}
+a.button.filled {
+  background: linear-gradient(100deg, var(--accent), oklch(0.78 0.14 240));
+  color: var(--accent-ink);
+  box-shadow: 0 0 22px color-mix(in oklab, var(--accent) 32%, transparent);
+}
+a.button.filled:hover { filter: brightness(1.1); color: var(--accent-ink); }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; }
 /* chat.png, when the game has one: tiled behind the thread under the same
    deep wash, heavier — this sits behind reading. On the scroller, whose own

@@ -15,12 +15,18 @@ import assert from 'node:assert/strict';
 import { signIn } from '../helpers.js';
 import { openStudio, pageFor } from './browser.js';
 
-// Every mode the centre can show, by id (public/game-types.js). The labels
-// are Speak/See/Hear/Touch/Files/Recall/Share, the senses on trial; the ids are the
-// code's and hold still, which is why a test uses them.
-const EVERY_GAME = ['chat', 'pics', 'hear', 'controls', 'code', 'versions', 'share'];
+// Every page the centre can show for a game, by id (public/game-types.js):
+// its four tabs — the Overview, Chat, Edit and Test, which is `play` — and
+// the pages inside them. The ids are the code's and hold still whatever the
+// buttons say, which is why a test uses them.
+const EVERY_GAME = [
+  'overview', 'scores', 'versions', 'chat', 'edit', 'pics', 'hear', 'controls', 'achievements', 'code', 'play',
+];
 
-// What each template adds in front of those.
+// The pages with no game open: the four places, and your own.
+const PLACES = ['/', '/chats', '/galleries', '/crew', '/wardrobe'];
+
+// What each template adds to Edit.
 const TYPED = {
   'visual-novel': ['story'], quiz: ['quiz'], arcade: [], adventure: ['adventure'], racing: ['track'],
   knockdown: ['world'], rollball: ['level'],
@@ -63,13 +69,28 @@ async function sweep(t, template, modes) {
     const url = mode === 'chat' ? `${app.base}/p/tank` : `${app.base}/p/tank?mode=${mode}`;
     await page.goto(url);
     // The centre has painted. Without this a mode that is slow to render is
-    // measured empty, which passes and means nothing. At this width the pills
-    // are the phone header's view changer.
-    await page.locator('.view-changer .view-name').waitFor();
+    // measured empty, which passes and means nothing. The row of tabs is on
+    // every page of a game — along the foot of the screen at this width.
+    await page.locator('.pane.show .tabs').waitFor();
     const { over, wide } = await sidewaysScroll(page);
     assert.equal(over, 0, `${mode} scrolls the page ${over}px sideways: ${wide.join(', ')}`);
   }
 }
+
+test('no place scrolls the page sideways at 390px, nor the sidebar', async (t) => {
+  const { app, page } = await studio(t, null);
+  for (const path of PLACES) {
+    await page.goto(`${app.base}${path}`);
+    await page.locator('.pane.show .bar').waitFor();
+    const { over, wide } = await sidewaysScroll(page);
+    assert.equal(over, 0, `${path} scrolls the page ${over}px sideways: ${wide.join(', ')}`);
+  }
+  // The sidebar is a page of its own here, behind the bar's menu button.
+  await page.locator('.pane.show .menu-button').click();
+  await page.locator('.pane.side.show .new-game').waitFor();
+  const { over, wide } = await sidewaysScroll(page);
+  assert.equal(over, 0, `the sidebar scrolls the page ${over}px sideways: ${wide.join(', ')}`);
+});
 
 test('no mode of a game scrolls the page sideways at 390px', async (t) => {
   await sweep(t, null, EVERY_GAME);
@@ -81,37 +102,44 @@ for (const [template, extra] of Object.entries(TYPED)) {
   });
 }
 
-// The phone header (spec/ §17): the game's bar is one row however long the
-// name, it is at the top of the screen in every mode, › comes back round to
-// where it started, and no mode is taller than its pane — Write's was, and
-// its Save-state bar sat off the foot of the screen where no finger reached.
-test('the phone header holds still over every mode, and › comes back round', async (t) => {
+// On a phone (spec/ §17): the game's bar is one row however long the name
+// and at the top of the screen on every page, the tabs are along its foot,
+// and no page is taller than its pane — Write's was, and its Save-state bar
+// sat off the foot of the screen where no finger reached.
+test('the bar holds still at the top and the tabs at the foot, over every page', async (t) => {
   const { app, page } = await studio(t, 'visual-novel');
   await app.client.json('PATCH', '/api/projects/tank', {
     body: { name: 'A game with a name far too long for one row of a phone' },
   });
-  await page.goto(`${app.base}/p/tank`);
-  const name = page.locator('.view-changer .view-name');
-  await name.waitFor();
-  const first = await name.textContent();
-  const seen = [];
-  do {
+  for (const mode of [...TYPED['visual-novel'], ...EVERY_GAME]) {
+    await page.goto(`${app.base}/p/tank?mode=${mode}`);
+    await page.locator('.pane.show .tabs').waitFor();
     const at = await page.evaluate(() => {
-      const head = document.querySelector('.phone-header').getBoundingClientRect();
-      const bar = document.querySelector('.phone-header > .bar').getBoundingClientRect();
+      const bar = document.querySelector('.pane.show > .game-bar').getBoundingClientRect();
+      const tabs = document.querySelector('.pane.show > .tabs').getBoundingClientRect();
       const pane = document.querySelector('.pane.show');
-      return { top: head.top, bar: bar.height, over: pane.scrollHeight - pane.clientHeight };
+      return {
+        top: bar.top, bar: bar.height, foot: Math.round(window.innerHeight - tabs.bottom),
+        over: pane.scrollHeight - pane.clientHeight,
+      };
     });
-    const mode = await name.textContent();
-    seen.push(mode);
-    assert.equal(at.top, 0, `${mode}: the head is at the top`);
-    assert.ok(at.bar < 64, `${mode}: the bar is one row, not ${at.bar}px`);
+    assert.equal(at.top, 0, `${mode}: the bar is at the top`);
+    assert.ok(at.bar < 72, `${mode}: the bar is one row, not ${at.bar}px`);
+    assert.equal(at.foot, 0, `${mode}: the tabs are along the foot`);
     assert.ok(at.over <= 0, `${mode} is ${at.over}px taller than its pane`);
-    await page.locator('.view-changer .view-step').last().click();
-    await page.waitForFunction((was) => document.querySelector('.view-changer .view-name')?.textContent !== was, mode);
-  } while (await name.textContent() !== first && seen.length < 20);
-  assert.equal(await name.textContent(), first, `› came back round after ${seen.join(', ')}`);
-  assert.equal(seen.length, TYPED['visual-novel'].length + EVERY_GAME.length);
+  }
+});
+
+// A thumb reaches every tab from every page, a page inside one included.
+test('each tab pressed from a page inside another opens it', async (t) => {
+  const { app, page } = await studio(t, 'visual-novel');
+  await page.goto(`${app.base}/p/tank?mode=pics`);
+  const tab = (name) => page.locator('.pane.show .tabs button.tab', { hasText: name });
+  for (const [name, mode] of [['Test', 'play'], ['Overview', 'overview'], ['Edit', 'edit']]) {
+    await tab(name).click();
+    await page.waitForFunction((want) => new URL(location.href).searchParams.get('mode') === want, mode);
+    assert.equal(await tab(name).getAttribute('aria-current'), 'page', `${name} is the one lit`);
+  }
 });
 
 // The one surface reachable with no account, and the first thing a phone

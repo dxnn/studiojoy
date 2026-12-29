@@ -119,10 +119,18 @@ export function renderArcSteps(p) {
   i === stage ? stepBody(s, p, stage) : null)));
 }
 
-// How many of its stamps a game holds and the name of the step it is on, as
-// the Overview's line says them.
+// How many of its stamps a game holds and the step it is on, as the
+// Overview's card says them: its name, its principle, and its checks as the
+// studio ticks them.
 export const arcCount = (p) => {
   const arc = arcFor(p.type);
   const held = stageOf(p, arc);
-  return { held, of: arc.length, next: arc[held]?.name ?? null };
+  const step = arc[held] ?? null;
+  return {
+    held,
+    of: arc.length,
+    next: step?.name ?? null,
+    principle: step?.principle ?? null,
+    ticks: step ? checks(step, { files: S.files ?? [], project: p }) : [],
+  };
 };

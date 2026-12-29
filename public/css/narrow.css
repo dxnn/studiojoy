@@ -3,40 +3,91 @@
 /* ⚠️ Last of the stylesheets, and it has to stay last: these rules carry the
    same specificity as the ones they override, so the cascade is doing the
    work. What is here is the *shell* giving way — two panes becoming one at
-   a time, and the two utilities for showing a control at one width only. A
-   surface with a narrow shape of its own keeps that rule in its own file
-   (story-editor.css is the one). */
+   a time, the tabs going to the foot of the screen, and the two utilities
+   for showing a control at one width only. A surface with a narrow shape of
+   its own keeps that rule in its own file (story-editor.css is the one). */
 
-/* Collapsing only means anything where the two panes are side by side; on a
-   narrow screen the panes already take turns. The column count follows how
-   many panes are actually rendered: a zero-width track would just be handed
-   to the next pane by grid auto-placement. Wide-only — narrow screens show one
-   pane at a time, so a second column there would strand the visible pane in
-   the first one. */
+/* The sidebar put away, on a screen wide enough to have had it beside the
+   centre: the centre takes the rest. A phone shows one pane at a time and
+   never asks. */
 @media (min-width: 861px) {
   .app.side-closed { grid-template-columns: minmax(0, 1fr); }
   .app.side-closed > .pane.side { display: none; }
   .app.side-closed > .pane.chat { border-left: none; }
 }
 @media (max-width: 1100px) {
-  .app { --side: 214px; }
-  .brand { font-size: 22px; }
+  .app { --side: 264px; }
+  .brand { font-size: 23px; }
+  button.search-button { width: 44px; padding: 0; justify-content: center; }
+  .search-button .search-word, .search-button kbd { display: none; }
+  button.tab { font-size: 17px; gap: 9px; }
 }
 @media (max-width: 860px) {
+  /* One pane at a time: the sidebar is a page of its own, reached from the
+     button at the head of every bar and left by its ✕. */
   .app { grid-template-columns: minmax(0, 1fr); }
   .app > .pane { display: none; }
   .app > .pane.show { display: flex; }
   .pane + .pane { border-left: none; }
-  /* The phone header takes the bar's and the pills' place: a row of the grid
-     above the pane that is showing, so whatever that pane does under it — a
-     long editor, a field scrolled into view for a keyboard — the game's name
-     and the view changer hold still (spec.md §17). */
-  .app.has-head { grid-template-rows: auto minmax(0, 1fr); }
-  .phone-header { display: flex; }
-  .pane.chat > .bar.game-bar, .modes { display: none; }
+  .brand { font-size: 27px; }
+
+  /* The tabs are the foot of the screen, where a thumb is: a tile over a
+     word each, the one on screen overlined. The pane is a column, so a
+     later place in it is all this takes — the bar, the sub-bar and the page
+     keep their order over it, and nothing under a keyboard moves them. */
+  .pane.chat > .tabs {
+    order: 10;
+    height: calc(72px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-bottom: none;
+    border-top: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+    background: oklch(0.16 0.05 290 / 0.96);
+  }
+  button.tab {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.5px;
+    border-bottom: none;
+    border-top: 3px solid transparent;
+  }
+  button.tab .tile { width: 40px; height: 40px; border-radius: 12px; }
+  button.tab.on { border-top-color: var(--tint); background: none; }
+  button.tab.on:hover:not(:disabled) { border-top-color: var(--tint); }
+  button.tab .unread, button.tab .called, button.tab .quest-dot { top: 8px; right: calc(50% - 30px); }
+
+  .pane.chat > .bar { min-height: 60px; padding: 8px 12px 8px 8px; flex-wrap: nowrap; }
+  .bar .title { font-size: 19px; }
+  .sub-bar, .chat-tabs.sub-bar { min-height: 54px; padding: 4px 12px 4px 4px; }
   .messages { padding: 16px; }
   .composer { padding: 12px 16px 16px; }
-  .pane.chat > .bar { padding: 10px 16px; }
+  .place-body { padding: 4px 14px 24px; }
+  .rooms, .edit { padding: 14px 14px 24px; }
+  .edit-cards { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .edit-preview { height: 88px; }
+  /* Four fit a card half a phone wide. */
+  .edit-preview .earns:nth-child(n+5) { display: none; }
+  .edit-foot { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .card-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .room-cards { grid-template-columns: 1fr; }
+
+  /* Test's controls in two rows: Pause beside the speeds, then the tools
+     sharing the width between them. */
+  .preview-foot { gap: 6px; }
+  .preview-foot button.pause { width: 48px; height: 48px; }
+  /* The speeds take what Pause leaves of the first row, which is what puts
+     the tools on the second. */
+  .preview-foot .speeds { flex: 1 1 calc(100% - 54px); min-width: 0; }
+  .preview-foot:has(.frame-step) .speeds { flex-basis: calc(100% - 100px); }
+  .speeds button.speed { flex: 1 1 0; min-width: 0; padding: 0; font-size: 12px; }
+  .preview-foot .tool { flex: 1 1 0; min-width: 0; height: 50px; padding: 0 2px; font-size: 11px; }
+  .preview-foot > .more { flex: 1 1 0; min-width: 0; }
+  .preview-foot > .more > .tool { width: 100%; }
+  .preview-foot > .spacer { display: none; }
+
+  /* The search is a sheet the size of the screen. */
+  .search-veil { padding: 0; }
+  .search { width: 100%; height: 100%; max-height: none; border: none; border-radius: 0; }
+  .search-path { display: none; }
 
   /* The frame around the picture spent on the picture instead. */
   .drawing .media { padding: 6px; }

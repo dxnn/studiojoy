@@ -55,7 +55,7 @@ export const QUESTS = [
   { id: 'questions', about: 'yours', steps: [10, 20, 40], name: (n) => `Make a quiz with ${n} questions` },
   { id: 'levels', about: 'yours', steps: [3, 6, 12], name: (n) => `Make a game with ${n} levels` },
   { id: 'scenes', about: 'yours', steps: [5, 10, 20], name: (n) => `Make a story with ${n} scenes` },
-  { id: 'tweaked', about: 'yours', steps: [1, 5, 10, 20], name: (n) => `Tweak ${games(n)} in Play, and save` },
+  { id: 'tweaked', about: 'yours', steps: [1, 5, 10, 20], name: (n) => `Tweak ${games(n)} in Test, and save` },
   { id: 'players', about: 'yours', steps: [1, 3, 5, 10], name: (n) => (n === 1 ? 'Somebody else plays your game' : `${n} other people play your games`) },
   { id: 'put', about: 'yours', steps: [10, 50, 100, 200], name: (n) => `Put ${n} chips on achievements` },
   { id: 'trophies', about: 'yours', steps: [1, 3, 5, 10], name: (n) => (n === 1 ? 'Make a trophy' : `Make ${n} trophies`) },

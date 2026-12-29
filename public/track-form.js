@@ -330,7 +330,7 @@ export function renderTrackEditor() {
       h('button', { class: 'link tiny', text: PLAY_FILE, onclick: () => chooseFile(PLAY_FILE) }),
       '.'));
 
-  return plan.frame({ canvas, side, tryTitle: 'Save, then race on this track under Play' });
+  return plan.frame({ canvas, side, tryTitle: 'Save, then race on this track under Test' });
 }
 
 /* The selected one's fields --------------------------------------------------- */

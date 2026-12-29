@@ -1,13 +1,8 @@
-/* Share, and the versions in it ------------------------------------------- */
-
-/* Share is one page of sections: the page scrolls, its parts do not. */
-.share .scroll { flex: none; overflow: visible; }
-.share .section-label { padding-top: 18px; }
-.share .link-card .play-link { display: inline-block; color: var(--accent); word-break: break-all; font-size: 13px; }
-.share .link-card .play-link:hover { color: var(--accent-hi); text-decoration: underline; }
-.share .link-card .hint { margin: 8px 0 10px; }
-
 /* Versions ---------------------------------------------------------------- */
+
+/* A game's Share page was this file's until 2026-12-28: its link is on the
+   Overview now, its achievements a page of Edit and its scores a page behind
+   the Overview's card, each with a stylesheet of its own. */
 
 .commit { padding: 10px 14px; border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, transparent); }
 .commit .subject { font-size: 13px; overflow-wrap: anywhere; }

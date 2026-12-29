@@ -37,7 +37,8 @@ const { h } = await import('../public/dom.js');
 const { S, renderModeBody } = await import('../public/main.js');
 const { controlsModel } = await import('../public/controls-editor.js');
 const { renderControlsForm } = await import('../public/controls-form.js');
-const { renderModes } = await import('../public/chat.js');
+const { renderTabs, subBar } = await import('../public/chat.js');
+const { renderEdit } = await import('../public/edit.js');
 const { achievementsModel } = await import('../public/achievements-editor.js');
 const { storyModel } = await import('../public/story-editor.js');
 
@@ -76,7 +77,7 @@ test('the stylesheet is read: rows light up, and a score wears gold', () => {
   // Without this the checks below could pass by finding nothing to ask about.
   const tree = open(SEED, { verb: 'player1/fire' });
   assert.ok(litIn(tree).some((n) => hasClass(n, 'ctl-verb')), 'a verb row lights up');
-  assert.ok(goldIn(share()).some((n) => textOf(n).includes('1,200')), 'the score is gold');
+  assert.ok(goldIn(page('scores')).some((n) => textOf(n).includes('1,200')), 'the score is gold');
 });
 
 test('a break is reported: a nameless scroller, and gold over words', () => {
@@ -188,7 +189,7 @@ test('a sound row opens by handing back its promise', async () => {
   await out;
 });
 
-/* Share and Versions ------------------------------------------------------------ */
+/* Achievements, Scores and Versions --------------------------------------------- */
 
 const ACHIEVEMENTS = `
 const ACHIEVEMENTS = [
@@ -197,9 +198,11 @@ const ACHIEVEMENTS = [
 ];
 `;
 
-function share() {
+// The two pages that were Share's halves until 2026-12-28: the achievements
+// editor, inside Edit, and the scoreboard, inside the Overview.
+function page(mode) {
   game();
-  S.mode = 'share';
+  S.mode = mode;
   S.files = [{ path: 'config/achievements.js', text: true }];
   const read = achievementsModel(ACHIEVEMENTS);
   assert.equal(read.ok, true, read.reason);
@@ -210,8 +213,9 @@ function share() {
   return renderModeBody();
 }
 
-test('Share keeps the conventions: the link, the achievements and the board', () => {
-  assert.deepEqual(conventionBreaks(share()), []);
+test('Achievements and Scores keep the conventions', () => {
+  assert.deepEqual(conventionBreaks(page('achievements')), []);
+  assert.deepEqual(conventionBreaks(page('scores')), []);
 });
 
 test('Versions keeps the conventions', () => {
@@ -256,19 +260,22 @@ test('the story editor keeps the conventions, changeable and not', () => {
   assert.equal(on.length, 1);
 });
 
-/* The mode row ------------------------------------------------------------------- */
+/* The tabs and Edit's cards --------------------------------------------------- */
 
-test('the mode row keeps the conventions and opens by handing back its promise', async () => {
+test('the tab row and Edit keep the conventions, and a card opens by handing back its promise', async () => {
   game();
-  S.mode = 'chat';
+  S.mode = 'edit';
   S.files = [];
-  const row = renderModes(S.project);
+  const row = renderTabs(S.project);
   assert.deepEqual(conventionBreaks(row), []);
-  assert.equal(withClass(row, 'mode').filter((n) => hasClass(n, 'on')).length, 1, 'one mode is on');
-  const pics = withClass(row, 'mode').find((n) => !hasClass(n, 'on') && n.attrs.title && /picture/i.test(n.attrs.title));
-  assert.ok(pics, 'there is a Pics pill');
+  assert.equal(withClass(row, 'tab').filter((n) => hasClass(n, 'on')).length, 1, 'one tab is on');
+  const edit = renderEdit();
+  assert.deepEqual(conventionBreaks(edit), []);
+  const pics = withClass(edit, 'edit-card').find((n) => /Pictures/.test(textOf(n)));
+  assert.ok(pics, 'there is a Pictures card');
   const out = press(pics);
   assert.equal(typeof out?.then, 'function', 'returned, not fired');
   await out;
   assert.equal(S.mode, 'pics');
+  assert.deepEqual(conventionBreaks(subBar(S.project)), []);
 });

@@ -101,7 +101,8 @@ public/
                   each a slice of a game's state, split out of main.js; import
                   the core from it and, where they need each other's, from one
                   another the same way
-  sidebar.js  chat.js  versions.js  config-form.js  sound-form.js
+  sidebar.js  places.js  search.js  overview.js  edit.js
+  chat.js  versions.js  config-form.js  sound-form.js
   dialogs.js  upload.js  achievements-form.js  quiz-form.js  story-form.js
   story-guide.js  controls-form.js  preview-player.js  tweaks.js
                   one pane or feature each, importing the core from main.js
@@ -145,7 +146,7 @@ test/
 
 Email and typing previews (both present in `new-y`) are absent permanently,
 and a count of unread messages is deferred (§2, §15). The unread *marker* is
-built: a dot on the game, the conversation and the pill, `@n` where a mention
+built: a dot on the game, the room's card and the Chat tab, `@n` where a mention
 says who (§3). So are *notification*s, both halves — the browser's own while
 a tab is alive, and **web push** to a closed app (§6). ⚠️ That last is the
 one thing `new-y` solves with a dependency this studio will not take, so

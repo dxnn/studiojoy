@@ -1,15 +1,79 @@
-/* The mode row, and the chat pills --------------------------------------- */
+/* The tabs, and the pages inside them --------------------------------------- */
 
-/* The conversations in one game, over the thread. The human-only one wears a
-   dashed edge: it is the room where nobody is listening, which is worth
-   seeing before you type in it.
+/* A game is four tabs (spec/ §6, game-types.js): Overview, Chat, Edit, Test,
+   each a picture on a tile in its own colour over a word, one row across the
+   centre. The one on screen is underlined in its colour. Everything else the
+   centre can show is a page inside one of them, under a sub-bar that says
+   where it is and goes back. On a phone the same row is the foot of the
+   screen (narrow.css). */
+.tabs {
+  flex: 0 0 auto;
+  display: flex;
+  height: 78px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+  background: oklch(0.17 0.05 290 / 0.72);
+}
+button.tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 4px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted-hi);
+  font-size: 19px;
+  font-weight: 700;
+}
+button.tab .tile { width: 44px; height: 44px; border-radius: 13px; }
+button.tab:hover:not(:disabled) { background: var(--hover); color: var(--text); border-color: transparent; }
+button.tab.on {
+  color: var(--text);
+  border-bottom-color: var(--tint);
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--tint) 14%, transparent));
+}
+button.tab.on:hover:not(:disabled) { border-bottom-color: var(--tint); }
+/* Something in a room is unread — on Chat, while no room is up. */
+button.tab.marked { color: var(--text); }
+button.tab .unread, button.tab .called, button.tab .quest-dot { position: absolute; top: 14px; right: 14px; margin: 0; }
+/* While the search is up, the tab its lit hit is in: where that thing is,
+   before it is pressed (search.js). */
+button.tab.ring .tile { box-shadow: 0 0 0 3px var(--tint); }
 
-   This row is everything about the room rather than the game: the pills, and
-   the helpers listening at the right with the + that calls another one in.
-   Add chat is in the game's ···. ⚠️ The pills and the chips each scroll
-   sideways inside their own box, so a studio's worth of chats and a crowd of
-   helpers give way to each other instead of one pushing the other off the
-   end. Both need min-width: 0 to be allowed to shrink at all. */
+/* Over a page inside a tab, and over a room: the way back, what this is, and
+   whatever the page keeps beside its name. */
+.sub-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 20px 8px 10px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+.sub-bar button.back {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  color: var(--text);
+}
+.sub-bar button.back .unread { position: absolute; top: 6px; left: 6px; margin: 0; }
+.sub-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The row over a chat project's one room: who is listening, and the + that
+   calls another helper in. In a game it is the room's sub-bar, above. */
 .chat-tabs {
   display: flex;
   align-items: center;
@@ -18,107 +82,112 @@
   border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
   flex: 0 0 auto;
 }
-.chat-tabs .pills {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  padding-bottom: 1px;
-}
-/* A pill, a room's or a mode's. flex-shrink: 0 and nowrap together: inside a
-   scroller a pill keeps its own width and its words on one line, and the row
-   scrolls instead of squeezing "Sound effects" into three lines of two
-   letters. */
-.chat-tab, .modes .mode {
-  flex-shrink: 0;
-  white-space: nowrap;
-  font-weight: 600;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, var(--border-soft) 80%, transparent);
-  background: none;
-  color: var(--muted);
-}
-/* Something in that room is unread — on Chat, while another mode is up, it is
-   the one pill in the row that can be holding something you have not read.
-   The mark says so and the words say it too: muted is the studio saying
-   "nothing for you in here", and a room with something waiting is not that.
-   Before .on and :hover on purpose — the open room and the one under the
-   pointer are both being read right now. */
-.chat-tab.marked, .modes .mode.marked { color: var(--text); }
-.chat-tab:hover:not(:disabled), .modes .mode:hover:not(:disabled) { color: var(--text); background: var(--hover); }
-.chat-tab.on, .modes .mode.on { color: #fff; border-color: color-mix(in oklab, var(--look-primary) 70%, transparent); }
-/* The chat's own pills sit under the modes, smaller, because a room is not a
-   surface. */
-.chat-tab { font-size: 12.5px; padding: 5px 11px; }
-.chat-tab.on { background: color-mix(in oklab, var(--look-primary) 28%, transparent); }
-/* The room where no helper is listening. A dashed edge, not a dot: on a pill
-   a dot means one thing — something in there is new — and the dot this room
-   used to wear was always on, so it said nothing and looked like unread. */
-.chat-tab.quiet-room { border-style: dashed; }
-/* The mode row (spec.md §6): one pill per surface the centre can show. */
-.modes {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-  flex: 0 0 auto;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.modes .mode { font-size: 13.5px; padding: 7px 16px; }
-.modes .mode.on { background: color-mix(in oklab, var(--look-primary) 32%, transparent); }
-.modes .mode .called { margin-left: 6px; }
-.modes .mode .unread { margin-left: 6px; }
+.chat-tabs.sub-bar { gap: 10px; padding: 8px 20px 8px 10px; }
 
-/* The phone header (spec.md §17): the game's bar, and under it the view
-   changer — ‹, the mode you are on and what it is for, ›. The phone's form of
-   the pills above, which do not fit across a phone. Shown by narrow.css only;
-   it is a grid row of the shell there, so it never scrolls away. */
-.phone-header { display: none; flex-direction: column; min-width: 0; background: var(--bg); }
-.view-changer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px 6px 8px;
-  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
-}
-/* A thumb's width each, which is what a cycle pressed over and over needs. */
-.view-changer .view-step {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 8px;
-  font-size: 24px;
-  line-height: 1;
-}
-.view-changer .view-step .called, .view-changer .view-step .unread { margin-left: 4px; }
-/* The name and the line under it: a button, the whole of the space between
-   the arrows, which opens every mode as a list (more() in main.js). The caret
-   says it opens; the one on screen in that list wears the pill's own light. */
-.view-changer > .more { flex: 1; min-width: 0; }
-.view-changer .view-now {
-  width: 100%;
-  min-height: 44px;
+/* Chat, with no room up: a card a room (chat.js, renderRooms). The head is
+   the button — who answers there, the last thing said, the plan under way —
+   and under it a box that says something into the room without going in. */
+.rooms { padding: 22px 24px 28px; }
+.room-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.panel.room-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  gap: 12px;
+  padding: 6px 6px 14px;
+  border: 2px solid color-mix(in oklab, var(--tint, oklch(0.8 0.13 350)) 55%, transparent);
+  border-radius: 20px;
 }
-.view-changer .view-now.on { background: var(--hover); }
-.view-changer .view-name { font-family: var(--ui); font-weight: 700; font-size: 17px; color: var(--text); }
-.view-changer .view-name::after { content: '▾'; margin-left: 6px; font-size: 12px; color: var(--muted); }
-.view-changer .menu { max-width: calc(100vw - 8px); }
-.view-changer .menu-item { white-space: normal; }
-.view-changer .menu-sub { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 400; color: var(--muted); }
-.view-changer .view-what {
-  max-width: 100%;
-  font-size: 11.5px;
-  color: var(--muted);
+.room-card { --tint: oklch(0.8 0.13 350); }
+button.room-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 12px 10px;
+  border: none;
+  border-radius: 15px;
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+button.room-open:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.room-head { display: flex; align-items: center; gap: 12px; }
+.room-head .tile { width: 46px; height: 46px; border-radius: 13px; }
+.room-head .lately-name { font-size: 19px; }
+.room-last {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--muted-hi);
 }
+.room-card.marked .room-last, .room-small.marked .room-last { color: var(--text); }
+/* The last few things said, at the foot of the card's own room: whose, then
+   the words, two lines of them at most. */
+.panel.room-card { min-height: 420px; }
+.room-card button.room-open { flex: 1; }
+.room-recent { display: flex; flex-direction: column; gap: 12px; margin-top: auto; }
+.room-said { display: flex; align-items: flex-start; gap: 10px; }
+.room-said .avatar-head { flex: 0 0 auto; }
+.room-said-words { display: flex; flex-direction: column; min-width: 0; }
+.room-from { font-size: 13px; font-weight: 600; color: var(--muted-hi); }
+.room-from.helper { color: var(--agent); }
+.room-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.4;
+}
+/* A room from when a game could have more than two: smaller, under them. */
+.room-cards.small { margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+button.panel.room-small { padding: 12px; border-radius: 16px; border: 1px solid var(--border-soft); }
+.room-small .room-head .tile { width: 36px; height: 36px; border-radius: 10px; }
+.room-small .room-head .lately-name { font-size: 16px; }
+.plan-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 11px; background: oklch(0.18 0.05 290 / 0.7); }
+.plan-box-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+.room-card .say { display: flex; gap: 8px; padding: 0 10px; }
+.room-card .say input { height: 44px; border-radius: 11px; }
+.room-card .say button.send { flex: 0 0 auto; min-height: 44px; }
+
+/* Edit: a card a page (edit.js) — a look at what is in it over its name and
+   one line, violet as the tab is. */
+.edit { padding: 22px 24px 28px; }
+.edit-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+button.panel.edit-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 2px solid color-mix(in oklab, oklch(0.76 0.13 290) 50%, transparent);
+  border-radius: 20px;
+  overflow: hidden;
+}
+button.panel.edit-card:hover:not(:disabled) { border-color: oklch(0.76 0.13 290); }
+/* The card that is not there yet: something the game could have. */
+button.panel.edit-card.dashed { border-style: dashed; background: none; }
+.edit-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 116px;
+  padding: 12px 14px;
+  background: oklch(0.17 0.05 290 / 0.8);
+  color: oklch(0.76 0.13 290);
+  overflow: hidden;
+}
+.edit-preview img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; border-radius: 8px; background: var(--checker) 0 0 / 12px 12px; }
+.edit-preview .earns { font-size: 30px; line-height: 1; }
+.edit-preview .bars { display: flex; align-items: flex-end; gap: 5px; height: 64px; }
+.edit-preview .bars > span { width: 9px; height: calc(var(--n) * 10%); border-radius: 3px; background: currentColor; }
+.edit-preview .names { display: flex; flex-direction: column; gap: 2px; width: 100%; font-size: 12px; color: var(--muted-hi); }
+.edit-preview .names > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-foot { display: flex; align-items: center; gap: 12px; padding: 12px 14px 14px; }
+.edit-foot .tile { width: 46px; height: 46px; border-radius: 13px; }
+.edit-foot .lately-name { font-size: 18px; }
+.edit-card .quest-dot { position: absolute; top: 12px; right: 12px; width: 12px; height: 12px; }

@@ -3,28 +3,27 @@
 // sending of a message stay in main.js — the box outlives every render, and
 // what happens to unsent words is state the whole studio shares.
 
-import { h } from './dom.js';
+import { h, icon, tile } from './dom.js';
 import {
-  S, render, prefs, isChat, hasTree, agentName, urlAs, openProject,
+  S, render, isChat, hasTree, agentName, urlAs, openProject,
   composerBox, sendComposer, send, api, say, sizeText,
   openMode, showMode, renderModeBody, frozen, canTalk, nearQuota,
-  more, placeMenu, problem,
+  more, placeMenu, problem, modeNow, inRoom,
 } from './main.js';
 import { toolLabel, thinkingFor } from './stream.js';
 import { loadDiff, loadHistory, historyNeedsLoad } from './history.js';
 import {
-  toggleChatty, detachAgent, openChat, readMark, marked, retrySend,
+  toggleChatty, detachAgent, openChat, readMark, marked, retrySend, sendMessage,
 } from './chats.js';
-import { modesFor } from './game-types.js';
+import { tabsFor, tabOpens } from './game-types.js';
 import { avatarHead, avatarOf } from './avatar.js';
 import { renderArcCard } from './arc-card.js';
 import { needsDressing, questDot } from './quests.js';
+import { lastSaid } from './sidebar.js';
+import { menuButton } from './person.js';
+import { searchButton, litTab } from './search.js';
 
 /* Render: chat ------------------------------------------------------------ */
-
-// The server's MAX_CHATS_PER_PROJECT, mirrored: past it the button that makes
-// another one is left out rather than left to be refused.
-const MAX_CHATS = 20;
 
 // FNV-1a. Any stable scramble would do; this one is four lines and needs no
 // seeding.
@@ -721,9 +720,10 @@ async function unarchiveProject() {
 
 // Everything you can do to the whole game, behind one ··· beside its name
 // (spec.md §6). One menu per thing, in one order, and anything you may not
-// press left out rather than greyed: Fork is everybody's; Rename, Editors,
-// Publish and Add chat are an editor's; Archive is the originator's, and only
-// while the game is unpublished. Nothing to offer, no ···.
+// press left out rather than greyed: Fork is everybody's; Rename, Editors
+// and Publish are an editor's; Archive is the originator's, and only
+// while the game is unpublished. Nothing to offer, no ···. ⚠️ Add chat was
+// one of them until 2026-12-28: a game's two rooms are the two it has.
 // Every item asks in a dialog, so every item ends in an ellipsis — except
 // Unarchive, which asks nothing because it undoes rather than does: pressed by
 // mistake, Archive is right there again.
@@ -756,9 +756,6 @@ export function gameChoices(p) {
     rooms && yours && !p.archived && item(
       p.published ? 'Unpublish…' : 'Publish…', 'publish',
     ),
-    rooms && !frozen() && S.chats.length < MAX_CHATS && item('Add chat…', 'new-chat', {
-      title: 'Start another chat in this game',
-    }),
     owned && p.originator && !p.archived && !p.published && item('Archive…', 'archive', {
       danger: true, title: `Put this ${what} away — you can unarchive it again`,
     }),
@@ -769,36 +766,62 @@ export function gameChoices(p) {
   ].filter(Boolean);
 }
 
-const renderMore = (p) => more('game', gameChoices(p), { label: 'More about this game', small: false });
+const renderMore = (p) => more('game', gameChoices(p), { label: `More about this ${p.kind}`, small: false });
 
-// The row of modes over the centre (spec.md §6, public/game-types.js): one
-// pill per surface the centre can show, the chat first. A chat project is one
-// room with nothing to switch to, so it has no row. The mark on Chat says
-// somebody called you in a conversation behind whatever mode is up.
-// Exported for test/conventions.test.js.
-export function renderModes(p) {
-  const modes = modesFor(p);
-  if (modes.length < 2) return null;
-  // Chat carries the game's mark only while another surface is up: in front
-  // of you it is being read, so there is nothing waiting to say.
-  const away = (m) => m.id === 'chat' && S.mode !== 'chat';
-  // See carries the studio's dot while a game you started is not dressed,
+// The row of tabs over the centre (spec.md §6, public/game-types.js): a
+// game's four — Overview, Chat, Edit, Test — each its icon on a tile of its
+// own colour over its name, the one you are in lit along its foot. A gallery
+// has three; a chat project is one room with nothing to switch to, and no
+// row. On a phone the same row is the foot of the screen (narrow.css).
+// Chat's mark says somebody is waiting in a room that is not on screen.
+// Exported for test/tabs.test.js.
+export function renderTabs(p) {
+  const tabs = tabsFor(p);
+  if (tabs.length < 2) return null;
+  const now = modeNow()?.tab;
+  // Chat carries the game's mark only while no room is up: in front of you
+  // it is being read, so there is nothing waiting to say.
+  const away = (t) => t.id === 'chat' && !inRoom();
+  // Edit carries the studio's dot while a game you started is not dressed,
   // and you are somewhere else in it (quests.js): the next step of the trail
-  // the sidebar's dot begins.
-  const dress = (m) => m.id === 'pics' && S.mode !== 'pics' && needsDressing(p);
-  return h('div', { class: 'modes' }, modes.map((m) => h('button', {
-    class: `mode${S.mode === m.id ? ' on' : ''}${away(m) && marked(p) ? ' marked' : ''}`,
-    title: m.what,
-    // ⚠️ Returned, not fired: Share reads before it shows (see syncUrl).
-    onclick: () => openMode(m.id),
-  }, m.label, away(m) ? readMark(p) : null,
-  dress(m) ? questDot('Not dressed yet: a hero and an icon') : null)));
+  // the sidebar's dot begins, which Pictures' card ends.
+  const dress = (t) => t.id === 'edit' && now !== 'edit' && needsDressing(p);
+  // While the search is up, the tab its lit hit is in wears a ring: where
+  // that thing is, before it is pressed.
+  const ring = hasTree() ? litTab() : null;
+  return h('nav', { class: 'tabs', 'aria-label': hasTree() ? 'Game' : 'Gallery' }, tabs.map((t) => h('button', {
+    class: `tab tint-${t.tint ?? t.id}${now === t.id ? ' on' : ''}${away(t) && marked(p) ? ' marked' : ''}`
+      + `${ring === t.id ? ' ring' : ''}`,
+    title: t.what,
+    'aria-current': now === t.id ? 'page' : null,
+    // ⚠️ Returned, not fired: a page reads before it shows (see syncUrl).
+    onclick: () => { S.narrowPane = 'chat'; return openMode(tabOpens(p, t.id)); },
+  }, tile(t.icon, { tint: t.tint ?? t.id }),
+  h('span', { class: 'tab-name', text: t.label }),
+  away(t) ? readMark(p) : null,
+  dress(t) ? questDot('Not dressed yet: a hero and an icon, under Pictures') : null)));
 }
 
-// The bar over a game: the way to the games, its name and its ···. Over the
-// centre it also whispers whether the game is published; on a phone it is the
-// first row of the phone header, where there is no room for the whisper.
-function gameBar(p, { phone = false } = {}) {
+// Over a page inside a tab: the way back to the tab, and what the page is.
+// The page's own controls sit under it, as they always have. Exported for
+// test/tabs.test.js.
+export function subBar(p) {
+  const m = modeNow();
+  const tab = m && tabsFor(p).find((t) => t.id === m.tab);
+  if (!tab || tab.id === m.id) return null;
+  return h('div', { class: `sub-bar tint-${tab.id}` },
+    h('button', {
+      class: 'icon back', title: `Back to ${tab.label}`, 'aria-label': `Back to ${tab.label}`,
+      // ⚠️ Returned: it opens a place.
+      onclick: () => openMode(tab.id),
+    }, icon('chevron', 22)),
+    tile(m.icon, { tint: tab.id }),
+    h('h2', { class: 'sub-title', text: m.label }));
+}
+
+// The bar over whatever is open: its name on its hero, and the search. On a
+// phone the way to the rest of the studio is at its head (person.js).
+function gameBar(p) {
   // A game starts open to the studio, so the lock is the news: this one is
   // its editors' alone. Set in the same dialog the padlock's own button
   // opens, which is where its meaning is explained.
@@ -810,12 +833,7 @@ function gameBar(p, { phone = false } = {}) {
     class: `bar game-bar${S.images.hero ? ' has-hero-image' : ''}`,
     style: S.images.hero ? `--hero-image:url(${S.images.hero})` : null,
   },
-    phone
-      ? h('button', { class: 'quiet', text: '☰', title: 'Games and helpers', onclick: () => { S.narrowPane = 'games'; render(); } })
-      : !S.sidebar && h('button', {
-        class: 'icon', text: '☰', title: 'Show games and helpers',
-        onclick: () => { S.sidebar = true; prefs.set('sidebar', 'open'); render(); },
-      }),
+    menuButton(),
     // A status, not a control: it does not light up and it does not click.
     locked && h('span', {
       class: 'lock', text: '🔒', 'aria-label': 'Closed',
@@ -824,74 +842,123 @@ function gameBar(p, { phone = false } = {}) {
     h('div', { class: 'title', text: p.name }),
     p.archived && h('span', { class: 'tag', text: 'archived' }),
     h('div', { class: 'spacer' }),
-    // State, not a control: whether the game is published. What changes it
-    // is in the ··· and under Share.
-    phone || !hasTree() || p.archived ? null : h('span', {
-      class: 'whisper',
-      text: p.published ? 'published' : 'not published',
-    }),
-    renderMore(p));
+    // A game's choices are on its Overview. A gallery and a chat project
+    // have none, so theirs stay behind the one ··· beside the name.
+    hasTree() ? null : renderMore(p),
+    searchButton());
 }
 
-// The phone header (spec.md §17): the game's bar, and under it the view
-// changer — the phone's form of the pills, eight of which do not fit across
-// 390px. Drawn once, above whichever pane is showing, so it holds still while
-// the panes change under it; the wide bar and pills are hidden at that width.
-export function renderPhoneHeader() {
-  const p = S.project;
-  return h('div', { class: `phone-header${p.kind === 'gallery' ? ' gallery' : ''}` }, gameBar(p, { phone: true }), renderViewChanger(p));
+// What is typed on a room's card and not yet sent, by game and room: a card
+// is rebuilt by every render, and the words must outlive one.
+const quick = new Map();
+
+// The words go into the room and the room opens: what it says back is the
+// next thing anybody wants to see.
+async function quickSay(c) {
+  const key = `${S.slug}:${c.id}`;
+  const text = (quick.get(key) ?? '').trim();
+  if (!text) return;
+  await openChat(c.id);
+  // The room could not be opened: the words stay on the card.
+  if (S.chat?.id !== c.id) return;
+  quick.delete(key);
+  S.autoscroll = true;
+  await sendMessage(text);
 }
 
-// ‹ and › step through the modes and wrap, so either way round reaches all
-// of them. Between them, the mode you are on and what it is for: a pill says that in a
-// title, and a phone has no hover to read one by. Pressed, that name is the
-// whole list — every mode in the row's order, each with what it is for and
-// the one on screen marked — for a mode further off than a step or two.
-// Speak's mark, when somebody is waiting in there, rides the arrow that
-// reaches it sooner. The game is Play, a mode like any other.
-function renderViewChanger(p) {
-  const modes = modesFor(p);
-  if (modes.length < 2) return null;
-  const at = Math.max(0, modes.findIndex((m) => m.id === S.mode));
-  const waiting = S.mode !== 'chat' && marked(p) ? readMark(p) : null;
-  // How far back to Speak against how far on, round the row either way.
-  const speak = modes.findIndex((m) => m.id === 'chat');
-  const back = (at - speak + modes.length) % modes.length;
-  const leftward = back <= modes.length - back;
-  // ⚠️ Returned, not fired, as the pills' is (see syncUrl).
-  const go = (id) => { S.narrowPane = 'chat'; return openMode(id); };
-  const step = (by, arrow) => {
-    const to = modes[(at + by + modes.length) % modes.length];
-    return h('button', {
-      class: 'quiet view-step', title: `Go to ${to.label}`, 'aria-label': `Go to ${to.label}`,
-      onclick: () => go(to.id),
-    }, arrow, (by < 0) === leftward ? waiting : null);
-  };
-  return h('div', { class: 'view-changer' },
-    step(-1, '‹'),
-    more('modes', modes.map((m, i) => ({
-      text: m.label, sub: m.what, on: i === at, onPick: () => go(m.id),
-    })), {
-      label: 'Choose where to go',
-      face: {
-        class: 'quiet view-now',
-        kids: [
-          h('span', { class: 'view-name', text: modes[at].label }),
-          h('span', { class: 'view-what', text: modes[at].what }),
-        ],
-      },
-    }),
-    step(1, '›'));
+const PLAN_WORDS = {
+  draft: 'Waiting for Build it', queued: 'About to start', running: 'Building', paused: 'Paused',
+};
+
+// The plan the builder is in the middle of, on its room's card: how far it
+// has got, a piece a segment.
+function planBox(plan) {
+  const done = plan.pieces.filter((x) => x.status === 'done').length;
+  return h('span', { class: 'plan-box' },
+    h('span', { class: 'plan-box-line' },
+      h('span', { text: PLAN_WORDS[plan.status] ?? plan.status }),
+      h('span', { class: 'count', text: `${done} of ${plan.pieces.length}` })),
+    h('span', { class: 'segments' }, plan.pieces.map((x) => h('span', { class: x.status === 'done' ? 'on' : null }))));
 }
 
-// One pill per conversation, and at the right the things that are about this
-// conversation rather than about the game: the helpers listening in it, and
-// the + that calls another in. Making another chat is the game's ···; this
-// chat's own ··· sits after the pills, for the one you are in.
+// A room, on its card: who answers in it, the last thing said, the plan
+// under way, and a box that says something into it without going in first.
+// The head is the button — pressed anywhere, it is the room. ⚠️ Returned.
+// One of the last few things said in a room, on its card: whose, and the
+// words. You are You, as in the thread; a helper is pink, as it always is.
+function saidLine(m) {
+  const who = m.kind === 'system' ? 'Studio'
+    : m.agent_id !== null ? (m.agent_name ?? S.agents.find((a) => a.id === m.agent_id)?.name ?? 'Helper')
+      : m.user_id === S.me.id ? 'You' : (m.user_name ?? 'Someone');
+  return h('span', { class: 'room-said' },
+    m.user_id === null ? null : avatarHead(avatarOf(S, m.user_id)),
+    h('span', { class: 'room-said-words' },
+      h('span', { class: `room-from${m.agent_id !== null ? ' helper' : ''}`, text: who }),
+      h('span', { class: 'room-text', text: m.body })));
+}
+
+const roomHead = (c) => h('span', { class: 'room-head' },
+  tile(c.builder ? 'robot' : 'people', { tint: 'chat' }),
+  h('span', { class: 'lately-words' },
+    h('span', { class: 'lately-name', text: c.name }),
+    h('span', { class: 'lately-sub', text: c.builder ? 'Say it, and it gets built' : 'Just the people' })),
+  readMark(c));
+
+const roomTitle = (c) => (c.builder ? `${c.name} — the Builder answers here` : `${c.name} — just the humans`);
+
+function roomCard(p, c) {
+  const key = `${S.slug}:${c.id}`;
+  const talkable = !p.archived && (c.bots === false || !frozen());
+  const box = h('input', {
+    id: `quick-${c.id}`,
+    placeholder: c.builder ? 'What should change?' : 'Say something…',
+    'aria-label': `Say something in ${c.name}`,
+    oninput: (e) => { quick.set(key, e.currentTarget.value); },
+    onkeydown: (e) => { if (e.key === 'Enter') return quickSay(c); return undefined; },
+  });
+  box.value = quick.get(key) ?? '';
+  return h('div', { class: `panel room-card${marked(c) ? ' marked' : ''}` },
+    h('button', { class: 'room-open', title: roomTitle(c), onclick: () => openChat(c.id) },
+      roomHead(c),
+      c.recent?.length
+        ? h('span', { class: 'room-recent' }, c.recent.map(saidLine))
+        : h('span', { class: 'room-last', text: lastSaid(c, 'Nothing said yet') }),
+      p.plan?.chat_id === c.id ? planBox(p.plan) : null),
+    talkable ? h('div', { class: 'say' }, box, h('button', {
+      class: 'filled send', title: 'Send', 'aria-label': `Send to ${c.name}`, onclick: () => quickSay(c),
+    }, icon('up', 20))) : null);
+}
+
+// A room somebody added while a game could have more than two (until
+// 2026-12-28): its thread is kept, and it is a smaller card under the two —
+// its name, the last thing said, the way in.
+const oldRoom = (p, c) => h('button', {
+  class: `panel room-open room-small${marked(c) ? ' marked' : ''}`, title: roomTitle(c), onclick: () => openChat(c.id),
+}, roomHead(c),
+h('span', { class: 'room-last', text: lastSaid(c, 'Nothing said yet') }),
+p.plan?.chat_id === c.id ? planBox(p.plan) : null);
+
+// Chat, in a game: two cards (spec/ §6) — the Builder's, where asking gets
+// it built, and the humans' — side by side, one over the other on a phone.
+// ⚠️ Nothing makes a third any more; a game that has more keeps them, under
+// the two. Exported for test/chat-rooms.test.js.
+export function renderRooms(p) {
+  const builder = S.chats.find((c) => c.builder);
+  const two = [builder, S.chats.find((c) => !c.bots)].filter(Boolean);
+  const rest = S.chats.filter((c) => !two.includes(c));
+  return h('div', { class: 'rooms scroll', 'data-scroll': 'rooms' },
+    h('div', { class: 'room-cards' }, two.map((c) => roomCard(p, c))),
+    rest.length ? h('div', { class: 'room-cards small' }, rest.map((c) => oldRoom(p, c))) : null);
+}
+
+// Over a room's thread, the things that are about this conversation rather
+// than about the game: in a game the way back to the rooms and the room's
+// name, and everywhere the helpers listening in it, with the + that calls
+// another in.
 //
-// ⚠️ The pills and the chips are each their own scroller. Two rows of helpers
-// and a studio's worth of chats will not fit on a phone, and something has to
-// give sideways rather than push the other off the end.
+// ⚠️ The chips are their own scroller. Two rows of helpers will not fit on a
+// phone, and something has to give sideways rather than push the name off
+// the end.
 //
 // Nothing here is ever greyed out: a button you cannot press is a question,
 // and the answer — somebody else's game, an archived one, a room that takes
@@ -930,21 +997,18 @@ export function renderChatTabs(p) {
   // named by them and renamed by them.
   const born = rooms && S.chats.find((c) => c.builder)?.id === S.chat.id;
   if (!rooms && !addHelper && chips.length === 0) return null;
-  return h('div', { class: 'chat-tabs' },
-    rooms ? h('div', { class: 'pills' }, S.chats.map((c) => h('button', {
-      class: `chat-tab${c.id === S.chat.id ? ' on' : ''}${c.bots ? '' : ' quiet-room'}`
-        + `${marked(c) ? ' marked' : ''}`,
-      title: c.builder ? `${c.name} — the Builder answers here` : `${c.name} — just the humans`,
-      onclick: () => openChat(c.id),
-    },
-    c.name,
-    // ⚠️ The only dot a pill wears. Humans only used to carry a second one
-    // that never went away — it meant "no helper is listening here" — and a
-    // dot that is always there says nothing, while reading as unread every
-    // time. That room now says so with a dashed edge instead.
-    // The mark on the game says somebody called you, or that something is
-    // unread; this says in which conversation.
-    readMark(c)))) : null,
+  // Another room with something waiting in it says so on the way back.
+  const waiting = S.chats.some((c) => c.id !== S.chat.id && marked(c));
+  return h('div', { class: `chat-tabs${rooms ? ' sub-bar tint-chat' : ''}` },
+    rooms ? [
+      h('button', {
+        class: 'icon back', title: 'Back to Chat', 'aria-label': 'Back to Chat',
+        // ⚠️ Returned: Chat pressed from a room is its cards (main.js, homeMode).
+        onclick: () => openMode('chat'),
+      }, icon('chevron', 22), waiting ? h('span', { class: 'unread', title: 'Something new in another room' }) : null),
+      tile(S.chat.builder ? 'robot' : 'people', { tint: 'chat' }),
+      h('h2', { class: 'sub-title', text: S.chat.name }),
+    ] : null,
     // The chat you are in. Humans only and the born Building keep their names
     // — furniture, and the words the studio uses for them — so they have
     // nothing to offer and no ···.
@@ -964,19 +1028,6 @@ export function renderChatTabs(p) {
 
 export function renderChat() {
   const p = S.project;
-  if (!p) {
-    return h('div', { class: `pane chat${S.narrowPane === 'chat' ? ' show' : ''}` },
-      h('div', { class: 'bar' },
-        h('button', { class: 'quiet only-narrow', text: '☰ Games', onclick: () => { S.narrowPane = 'games'; render(); } }),
-        !S.sidebar && h('button', {
-          class: 'icon only-wide', text: '☰', title: 'Show games and helpers',
-          onclick: () => { S.sidebar = true; prefs.set('sidebar', 'open'); render(); },
-        }),
-        h('div', { class: 'title', text: 'Unbridled Joy' })),
-      h('div', { class: 'scroll pad muted' },
-        h('p', { text: 'Pick a game on the left, or make a new one.' }),
-        h('p', { text: 'Then ask a helper to build something and watch the files appear.' })));
-  }
 
   // A live reply that is a running piece is drawn on its card's line
   // (renderPiece marks it placed); the rest go at the foot of the thread.
@@ -1020,17 +1071,20 @@ export function renderChat() {
   const gap = helperGap();
 
   // The body of the pane is whatever the mode says (spec.md §6). The bar over
-  // it and the row of modes stay whatever is showing; the chat's own row, the
-  // thread and the composer are the chat mode's, and every other mode takes
-  // their whole space the way the chat does.
-  const body = S.mode === 'chat' ? null : renderModeBody();
+  // it and the row of tabs stay whatever is showing; a room's own row, its
+  // thread and the composer are the chat mode's, and every other mode — and a
+  // game's chat while it is on its cards — takes their whole space.
+  const body = inRoom() ? null : S.mode === 'chat' ? renderRooms(p) : renderModeBody();
 
   // A gallery's pane says so: it wears its colours as a game's does not (gallery.css).
-  return h('div', { class: `pane chat${p.kind === 'gallery' ? ' gallery' : ''}${S.narrowPane === 'chat' ? ' show' : ''}` },
+  return h('div', {
+    class: `pane chat tab-${modeNow()?.tab ?? 'chat'}${p.kind === 'gallery' ? ' gallery' : ''}`
+      + `${S.narrowPane === 'chat' ? ' show' : ''}`,
+  },
     gameBar(p),
-    renderModes(p),
-    body ? null : renderChatTabs(p),
-    // The arc, under the pills of the builder's room only (arc-card.js).
+    renderTabs(p),
+    body ? subBar(p) : renderChatTabs(p),
+    // The arc, at the top of the builder's room only (arc-card.js).
     body ? null : renderArcCard(p),
     body ?? scroller,
     // Send sits beside the box rather than under it: the strip it used to have

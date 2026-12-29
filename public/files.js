@@ -121,15 +121,30 @@ export async function refreshIcon(slug) {
   render();
 }
 
+// The same for a game's hero, which its card and its row in Lately wear.
+export async function refreshHero(slug) {
+  const url = await imageUrl(slug, HERO_IMAGE);
+  const old = S.heroes.get(slug);
+  if (old) URL.revokeObjectURL(old);
+  if (url) S.heroes.set(slug, url);
+  else S.heroes.delete(slug);
+  render();
+}
+
 // Fetch the icons the project list says exist and drop the ones it says are
-// gone, never refetching one already held.
+// gone, never refetching one already held. Heroes the same — of the games
+// not put away, whose cards are behind a button: a hero is the bigger file.
 export function syncIcons() {
-  for (const p of S.projects) {
-    if (p.has_icon && !S.icons.has(p.slug)) refreshIcon(p.slug);
-    else if (!p.has_icon && S.icons.has(p.slug)) {
-      URL.revokeObjectURL(S.icons.get(p.slug));
-      S.icons.delete(p.slug);
+  const sync = (held, has, refresh, slug) => {
+    if (has && !held.has(slug)) refresh(slug);
+    else if (!has && held.has(slug)) {
+      URL.revokeObjectURL(held.get(slug));
+      held.delete(slug);
     }
+  };
+  for (const p of S.projects) {
+    sync(S.icons, p.has_icon, refreshIcon, p.slug);
+    sync(S.heroes, p.has_hero && !p.archived, refreshHero, p.slug);
   }
 }
 
@@ -174,7 +189,7 @@ export async function openFile(path) {
     // Opened as the text behind an editor, from that editor — Share's
     // achievements, a type's Write or Track: where closing it goes back to
     // (closeBack). Opened from the list, closing it is the way to the list.
-    back: (S.mode === 'share' && isAchievementsPath(path))
+    back: (S.mode === 'achievements' && isAchievementsPath(path))
       || editorsFor(S.project?.type).some((e) => e.id === S.mode && e.isPath?.(path)) ? S.mode : null,
   };
   S.draw = null;
@@ -488,7 +503,7 @@ export async function deleteFile(path) {
   if (S.open?.path === path) S.open = null;
   S.previewNonce += 1;
   await refreshFiles();
-  say(`Deleted ${path}. You can get it back from Recall.`);
+  say(`Deleted ${path}. You can get it back from Versions.`);
   return true;
 }
 

@@ -88,7 +88,7 @@ test('a decoration\'s dialog gives an admin the award — never for their own', 
 test('the sidebar offers the tree while it is up, and while it is open', () => {
   page({});
   S.decorations = null;
-  const row = () => withClass(renderSidebar(), 'announce').find((n) => /The tree/.test(textOf(n)));
+  const row = () => withClass(renderSidebar(), 'tree-row').find((n) => /The tree/.test(textOf(n)));
   assert.ok(row(), 'December');
   S.me.decorating = false;
   assert.equal(row(), undefined, 'the rest of the year');

@@ -298,6 +298,8 @@ change to it, so neither authorship nor archiving stands in the way.
 | POST | `/api/projects/:slug/libraries` | `{name}` — an **extra** studio library into the game, the studio's bytes, one commit `added the <name> library`; 400 for a name that is not an extra, 409 if held (§4) |
 | POST | `/api/projects/:slug/playtimes` | `{at}` — a **playtime** (§3): an ISO time ahead of now, at most 60 days. **Anybody in the studio**, whoever's game it is; 409 unless the game holds the multiplayer library, and past ten coming; 201 `{playtimes}` — the game's list, as on the open project |
 | DELETE | `/api/projects/:slug/playtimes/:id` | call one off: whoever set it, or anybody who may change the game; 403 otherwise, 404 for one that is not this game's. `{playtimes}` |
+| PUT, DELETE | `/api/projects/:slug/playtimes/:id/going` | say you are coming to a playtime, or that you cannot after all: anybody signed in, twice the same as once; 404 for one that is not this game's. `{playtimes}`, and `playtimes.changed` to everybody with the game open |
+| PUT | `/api/projects/:slug/tweaks/chosen` | `{chosen: [{path, at}]}` — the **tweaks** this person has beside this game (below, Play), the whole set each time, at most 200: `path` a file of the game (`checkProjectPath`; none is opened), `at` the keys and indexes down to the value. Anybody who can open the game; 400 for a shape that is not that. `{chosen}` |
 
 `import` is the copy/paste between games: reading the source is every
 account's, so only the destination's rights matter — `write: true` on
@@ -662,34 +664,76 @@ and on a wide screen neither pane could be closed. The preview is **Play**, a
 mode of the centre, and every selected thing's fields open **in place**, under
 the row or the cards they belong to.
 
-**The sidebar is one list at a time** — Games, Chats, Galleries, Crew — with tabs and a
-filter box, not the three stacked foldable sections that fought each other
-for the pane's height before. Crew is everyone in the studio, **Humans** over
-**Helpers**, since both belong to the studio rather than a game, from `GET
-/api/users` — names, aliases and ids, no addresses — read once at boot; the
-empty state says where accounts come from, since nothing here makes one. The
-humans are lined up as cards, each their whole avatar over their **alias** —
-the name they chose for themselves, which is who they are on the games site
-— and, under it and quieter, their name (flipped 2026-12-27: the name was
-on top), and the filter finds somebody by
-either (since 2026-12-21; a head beside a name before). The `@` menu and
-the sidebar's foot say the name alone: a mention is typed by a name. The
-tab is
-remembered per browser; the filter isn't, since a
-stale filter is a list with things missing. The button above the tabs makes
-whatever it holds, so `+ New chat` is never a click away.
+**The sidebar lists nothing in full** (`public/sidebar.js`, since
+2026-12-28, a person's design, ideas/big-buttons.md: the menus were crowded
+and nothing in them could be found). 300px: the wordmark, and in its row
+the « that puts the whole pane away on a wide screen (`S.sidebar`, per
+browser; the button at the head of every bar brings it back); **New
+game**, the biggest button in the studio; the four **places** — Games,
+Chats, Galleries, Crew — as a two-by-two of buttons, the one on screen lit,
+a dot on one that holds something unread; **Lately**, at most five things
+you have a hand in (started, may change, helped) or that hold something
+unread, the one that moved last first, the one on screen always among
+them, never an archived one (`lately()`), the announcements over them while
+something there is unread; *The tree* while its season is up; and at the
+foot **you** — head, name, and your joy and chips in gold — one button to
+your wardrobe, beside the bell. ⚠️ It was one list at a time behind four
+tabs and a filter box until then, and three stacked foldable sections
+before that. No tabs, no filter, no Sign out: finding is the search's
+(below), and Sign out is at the foot of your wardrobe. A row with a hero
+wears it under a dark wash.
+
+**A place** (`public/places.js`) is the centre when nothing is open, so one
+is always chosen (`S.place`): Games at `/` — `/games` answers too, and is
+rewritten to `/` — and `/chats`, `/galleries`,
+`/crew`. Its bar says what it is, has the one thing it makes (*New chat*,
+*New gallery*, *New helper*; New game is the sidebar's) and the search.
+**Games** and **Galleries** are cards — a thing's hero, or its own colour
+and initials, a globe on a published one, its name, and one line: when it
+changed (yours), *With Robin* (one you help), *By Robin* (somebody else's)
+— in five groups (`GAME_GROUPS`): *You started*, *You helped*, *You can
+help* on the page, and *Other games* and *Archived* shut behind a button
+each at its foot, which says how many it holds, opens it in place and is
+remembered (`gs.group-<id>`). Within a group the published come first, and
+then whatever changed last. **Chats** is a row a chat with the last thing
+said, the announcements first. **Crew** is everyone in the studio,
+**Humans** over **Helpers**, from `GET /api/users` — names, aliases and
+ids, no addresses — read once at boot: the humans lined up as cards, each
+their whole avatar over their **alias** — the name they chose for
+themselves, which is who they are on the games site — and, under it and
+quieter, their name (flipped 2026-12-27: the name was on top); a press
+opens their page, your own your wardrobe. *Studio settings*, an admin's
+alone, is at its foot. The `@` menu and the sidebar's foot say the
+name alone: a mention is typed by a name.
+
+**The search** (`public/search.js`) is one box over everything, at the end
+of the bar over every page and under ⌘K or Ctrl+K. It finds what somebody
+wants to *do* — "draw", "too hard", "undo" — as well as every game, chat,
+gallery and person by name: each hit is an action in a kid's words with
+where in the studio it is (*Edit › Pictures*), wearing its tab's colour,
+and pressed it goes there. An action somebody may not take is left out, as
+everywhere. The matching is small and its own — a typed word against a
+title's words (most), the other things people call it, and the rest; by its
+start, or by the letter pairs two words share, so a typo lands — and the
+pills' old names find the pages they were. An empty box offers *Things
+people do*; whatever is typed ends with *Ask the Builder: "…"*, which opens
+its room with the words in the box and sends nothing; nothing found says
+*Nothing goes by that name. The Builder might know.* While the box is up,
+the tab its lit hit is in wears a ring. ⚠️ Its empty state is about 75 of
+the studio's words — over the 50 a screen is held to, with no budget
+written for it (CLAUDE.md, Budgets).
 
 **A gallery** (`public/gallery.js`, ideas/galleries.md, 2026-10-27) is
-grouped under Galleries as a game is under Games — yours, open, everyone
-else's, archived — and opens on its own mode, **Gallery**, beside **Speak**,
-its one humans-only room, and **Share**, its *share link*. The mode is its
+grouped on Galleries as a game is on Games, and has three tabs: its own,
+**Gallery**, then **Chat**,
+its one humans-only room, and **Share**, its *share link*. The first is its
 things as cards, each with the first two lines of its caption; a press
 anywhere on one opens it as big as leaves its words on screen, then its name
 and the whole caption. For somebody who may change it, the press goes
 straight into changing it: the name and caption as fields, saved as they
 are left, and a picture in the photo editor; for anybody else they are
 words. ✕ in the corner or Escape goes back to the cards, as does the Gallery
-pill pressed again. There is no stepping from one to the next here; the
+tab pressed again. There is no stepping from one to the next here; the
 page behind the share link has that (§7). Everywhere a thing is shown — card,
 opened, the picture at the top, and behind the share link — it is its
 **compressed** copy where the server made one (§4), an animated GIF's playing
@@ -705,8 +749,7 @@ the colours while the gallery is open, as a game's — and, once any is
 picked, all four where they show, as a person's page does (above; the same
 `pageLook`, the same `own-look`, `public/css/gallery.css`): the
 **Background** is the pane's own in every one of its modes; the **Main**,
-**Second** and **Bright** are the stripe under its bar, the phone header's
-too; its name is written in the Bright colour, which rings the picture at the
+**Second** and **Bright** are the stripe under its bar; its name is written in the Bright colour, which rings the picture at the
 top; its words stand beside the Second; every card is edged in the Main.
 Behind its link (§7) it wears them the same way. A thing's `···` holds
 *Put it at the top*, *Edit the picture* (back into the photo editor after
@@ -908,77 +951,108 @@ preamble carries the same stamp so the builder's answers fit it (§8).
 Nothing about stamps on the front page or in the sidebar, yet: doneness is
 the maker's.
 
-**The Overview** (`public/overview.js`, since 2026-12-21): a game's first
-pill, `?mode=overview`, one page that is the map of the rest — asked for
-because too much was behind the `···`, the publish button most of all.
-Nothing on it is only there, and everything that can be done with a game is
-one press from it. ⚠️ It is short on purpose, a person's ask the day it was
-built: a line says a state in a word or two and explains nothing, and the
-one thing that takes room — every step of the arc — is closed until its line
-is pressed. Under 50 of the studio's own words with nothing opened, which
-`test/overview.test.js` holds it to (the game's own words — a chat's name,
-its last line, an editor's name — are not counted). In order:
+**The Overview** (`public/overview.js`, since 2026-12-21; as cards since
+2026-12-28): a game's first tab, `?mode=overview`, the whole game on one
+page — asked for because too much was behind the `···`, the publish button
+most of all. Everything that can be done with a game is one press from it,
+and ⚠️ a game has no `···` any more: its choices are here and nowhere else
+(a gallery and a chat project, having no Overview, keep theirs). ⚠️ Still
+short on purpose: a line says a state in a word or two and explains
+nothing, and the one thing that takes room — every step of the arc — is
+closed until its line is pressed. At most 65 of the studio's own words with
+nothing opened, which `test/overview.test.js` holds it to: the operator
+lifted the 50 for this page (2026-12-28, CLAUDE.md Budgets), and 65 is the
+guard that keeps a new line from being free. The game's own words — its
+sentence, a version's subject, an editor's name, the step's principle and
+checks — are not counted. In order:
 
-- ▶ Play, beside the game's icon, and *Open in a tab*.
-- One list, a line a thing, each with the one button that changes it:
-  *Published* / *Not published* / *Archived* (cyan when published) with
-  Publish, Unpublish or Unarchive; *Open to the studio* / *Editors only*,
-  the editors as heads and names, with Editors; *Type* and the **game
-  type** by its own name (2026-12-27) — its template's title less the
-  article, *Racing game*, and *Blank page* for a game no template made; a
-  state with nothing to press, absent while the game is still in Game
-  Design, read once from `/game-templates/index.json` (`typeTitle`,
-  game-design-form.js) and so not on the first page drawn; *Step 3 of 6*
-  and the step's
-  name, a line pressed anywhere to open every step under it and pressed
-  again to close them (*All 6 steps done* once they are); *Plan*, only
-  while the builder is in the middle of one (*2 of 5 done — paused*),
-  pressed to open its chat; and, in a game that holds the multiplayer
-  library, *Playtime* with *Set a playtime*, over a line a **playtime**.
-- **Chats**, a row a chat — its name, who said the last thing and what, the
-  mark if it is waiting for you — with Add chat.
-- **Inside**: the first eight pictures as thumbnails, each opening in
-  See, over links with their counts to See, Hear and Files, and *Versions*.
-  ⚠️ Three labels here are a word shorter than they were — *Plan* was *The
-  plan*, *Inside* was *What's inside*, *Versions* was *Every version* —
-  which is what the type's line cost: the busy page is 50 words for a blank
-  page and for the type with the longest name, and the test counts both.
-  The plan's line lost *pieces* (2026-12-28) to pay for *Add levels*.
-- The choices made once in a while, last: Rename, Fork, *Add multiplayer*,
-  *Add levels*, Archive.
+- The top card: the hero (or the icon); **a sentence about the game**, its
+  own — the first paragraph of prose in its `SPEC.md`, cut at two sentences
+  and 240 characters (`aboutFrom`, `server/routes/projects.js`; the open
+  project's `about`), and ⚠️ nothing when there is no such file or
+  paragraph: none is made up; one line of facts — the **game type** by its
+  own name (its template's title less the article, *Racing game*; *Blank
+  page* for a game no template made; absent in Game Design; `typeTitle`),
+  *Played together* in a game that holds the multiplayer library, when it
+  was started and when it last changed, each as a day (`dayWhen`) — and the
+  big choices: **Copy the link**, whose hover says *Anyone with this link
+  can play this game* over the address; **Publish**, green, or
+  **Unpublish**, red; Unarchive. A published game wears a *Published* pill
+  and an archived one a tag. ⚠️ `about` is read when the game is opened and
+  not again while it is open.
+- Cards, two across where there is room, each a tile, a name and at most
+  one gold number: **Next step** — *3 of 8*, a segment a step, the step's
+  name, its principle and its checks, and *Every step* / *Hide the steps*,
+  which opens them all in place; **Scores** — the top three and how many
+  players, and *See everybody*; **Versions** — how many, the last three
+  with when, and *Go back to one*; **Playtimes** — below; **Editors
+  (open)**, or **(closed)**, which is all that says whether the studio may
+  change it — a row a person, *started it* or *can change it*, and *Add
+  somebody*; **What's inside** — Edit's pages as links with their counts
+  (*20 levels*, *2 pictures*, *44 files*) and *Go to Edit*.
+- The choices made once in a while, at the foot: Rename, Fork, and Archive
+  at the far end, red.
 
-⚠️ Every choice is an item of `gameChoices` (`public/chat.js`), the list the
-game's `···` is made from, so what somebody may not press is decided once
-and left out of both — nothing is greyed. The open project carries what it
-needs: each of `chats` its `preview` and `preview_from`, and `plan`, the
-newest plan that is a draft, queued, running or paused (`planGlance`,
-`server/plans.js`), which a `plan.update` keeps current. A new game does not
-open on it: the address, then what this browser remembers, then the type's
-first editor, then the chat, as before. Driven in the MCP browser at 1280
-and 390; never on a finger.
+**The Playtimes card** says one of four things. In a game that cannot be
+played together yet: *Not played together yet* and **Add multiplayer**, for
+whoever may change it, and no card for anybody else. With none coming:
+*Nobody has picked a time* and **Set a playtime**. With some: a `+` in the
+card's corner sets another, the soonest is drawn in full — its day on a
+block, when, *Today* / *Tomorrow* / *In 3 days*, who set it up, the heads of
+who is in, and its one button: **I'm in**; or a *You're in* pill beside
+*Can't make it*; and from ten minutes ahead **Join them**, into its room —
+and each one after it is a line, when and how many are in, with the same
+button.
 
-**A game on squares, on the Overview.** *Add levels* is at the foot of a
-game that has no editor (`editorsFor` answers none: a blank page's, an
-arcade game's, never one still in Game Design), for whoever may change it.
+⚠️ What it no longer has: ▶ Play (the Test tab), a row a chat (the Chat
+tab's cards, which carry the plan under way), and thumbnails (Edit's
+cards). Scores and Versions are pages inside it, each under a bar with the
+way back (below).
+
+⚠️ Every choice is an item of `gameChoices` (`public/chat.js`), so what
+somebody may not press is decided once and left out — nothing is greyed.
+The open project carries what it needs: each of `chats` its `preview` and
+`preview_from`, and `recent`, the last three things said in it, oldest
+first, cut to 160 characters, never a plan's piece (`recentSaid`), which
+the stream keeps current; `plan`, the newest plan that is a draft, queued,
+running or paused (`planGlance`, `server/plans.js`), which a `plan.update`
+keeps current; `started_by`; `about`; `tweaks_chosen` (below, Test); and
+`playtimes`, each with who is `going`. A new
+game does not open on it: the address, then what this browser remembers,
+then the type's first editor, then the chat, as before. Seen in the MCP
+browser at 1280 and 390; never on a finger.
+
+**Who is coming to a playtime** (2026-12-28): `playtime_goers`, a row a
+person a playtime (§3). Whoever sets one is in; anybody signed in says so
+or takes it back with `PUT` / `DELETE
+/api/projects/:slug/playtimes/:id/going`, which answers the game's
+playtimes and tells everybody with the game open. A row shows their heads
+and *You and Robin are in*. It changes nobody's notifications: every bell
+that is on still hears every playtime.
+
+**A game on squares.** *Add levels* is a dashed card, the last of Edit's,
+in a game that has no editor (`editorsFor` answers none: a blank page's, an
+arcade game's, never one still in Game Design), for whoever may change it
+(`public/edit.js`; it was at the Overview's foot until 2026-12-28).
 The **grid library** goes in (`POST …/libraries`, §4) with a first level for
-`config/level.js` unless the game has one; the **Level** pill is there as
+`config/level.js` unless the game has one; the **Level** card is on Edit as
 soon as the files land — `editorsFor` asks them (below) — and the builder's
 chat opens with the ask to use it in the box, sent only when the person
 sends it. Until the builder has, the game does not read the squares that
 are painted. Driven in the MCP browser on a blank-page game (2026-12-28).
 
-**Playing together, on the Overview.** *Add multiplayer* is at the foot of a
-game without the multiplayer library (§4), for whoever may change it: the
-library goes in (`POST …/libraries`) and the builder's chat opens with the
-ask to use it in the box — avatars, the lobby, and voice — since the page's
-`<script>` tag and the game's own code are the builder's to write; nothing
-is sent until the person sends it. A game with the library has the
-*Playtime* line instead, and *Set a playtime* on it is everybody's in the
-studio: a dialog with one `datetime-local` field, tomorrow on the hour to
-start with. Each **playtime** (§3) is a line under it — when, in the
-reader's own time, and who set it up — and the line is a link to the game
-in that playtime's own room (`<play_url>?room=play-<id>`); its `···` has
-*Call it off* for whoever set it or may change the game. The open project
+**Playing together, on the Overview.** *Add multiplayer* is on the
+Playtimes card of a game without the multiplayer library (§4), for whoever
+may change it: the library goes in (`POST …/libraries`) and the builder's
+chat opens with the ask to use it in the box — avatars, the lobby, and
+voice — since the page's `<script>` tag and the game's own code are the
+builder's to write; nothing is sent until the person sends it. In a game
+with the library, *Set a playtime* is everybody's in the studio: a dialog
+with one `datetime-local` field, tomorrow on the hour to start with. Each
+**playtime** (§3) says when, in the reader's own time, and who set it up;
+*Join them* is a link to the game in that playtime's own room
+(`<play_url>?room=play-<id>`); the soonest's `···` has *Call it off* for
+whoever set it or may change the game. The open project
 carries `playtimes`, and `playtimes.changed` keeps every tab's current
 (§9) — ⚠️ but whoever set or called one off takes the list from the answer
 itself, and a tab back from a dropped stream reads `playtimes` and `plan`
@@ -1020,16 +1094,19 @@ and `1:100:1` stay as typed; never inside backticks, where code pasted for a
 helper is meant character for character. A reaction is untouched — its
 palette is a fixed twenty (§10).
 
-**Everything you can do to the whole game is behind one `···` beside its
-name** — Rename, Fork, Editors, Publish, Add chat, Archive, Unarchive —
+**Everything you can do to the whole game is one list** (`gameChoices`,
+`public/chat.js`) — Rename, Fork, Editors, Publish, Archive, Unarchive —
 absent rather than greyed for anybody who may not press it: Fork is
-everybody's; Rename, Editors, Publish and Add chat are an editor's; Archive is
+everybody's; Rename, Editors and Publish are an editor's; Archive is
 the *originator*'s, only while the game is unpublished, and Unarchive is the
-same person's, only while it is archived (§11). Nothing to offer means no
-`···`. Every item asks in a dialog and ends in an ellipsis — except Unarchive,
-which asks nothing, because it undoes rather than does. The bar itself holds
-only state: the padlock, the `archived` tag, and a whisper saying whether the
-game is published.
+same person's, only while it is archived (§11). ⚠️ A game's are on its
+Overview, each beside what it is about, and a game's bar has no `···`
+(2026-12-28; until then they were all behind one beside its name, with
+*Add chat*, which is gone). A gallery and a chat project, having no
+Overview, keep theirs behind the `···`: nothing to offer means no `···`,
+and every item asks in a dialog and ends in an ellipsis — except Unarchive,
+which asks nothing, because it undoes rather than does. A bar holds
+only state: the padlock and the `archived` tag.
 
 **Every thing has one `···`, on its row, and nothing else that changes it.**
 A scene, a line, a choice, a mood, a file, a version, a helper, the chat
@@ -1060,10 +1137,36 @@ it is, and a picture the studio wears says under it what it dresses.
 
 Beside the game in Play, or under it on a narrow one (below), are the
 **tweaks** (`public/tweaks.js`, 2026-10-04;
-until then the scores and achievements, which live under Share alone now):
+until then the scores and achievements, which are pages of their own now):
 the game's tuning files — every `config/` file but the ones that are content
-with editors of their own — as the config form's own rows, `config/play.js`
-open and the rest a click away. A value changed there is **tried**, not saved: it goes into the
+with editors of their own — as the config form's own rows. ⚠️ Only the
+ones **you chose** (2026-12-28, a person's ask: *select some tweaks for a
+run*): one list, each a name, its field, the comment on its line, and two
+icons — *reset*, there only while it is changed, with what the file says
+beside it (*was 9*), and *drop*, out of your set. **Choose** swaps the
+panel for every value there is, a tick each, under the name of its run —
+the one-line comment standing over a run of values (`// Jumping`,
+`headingOver`), else the group it is in, else the file — with a box that
+finds one by its name, its keys or its comment; **Done** swaps it back.
+Touching a row chooses it, and so does changing its value. A name is the
+key read as words, less its group (`PLANK_SHAKE` is *Plank shake*,
+`tweakName`): nothing nicer is made up.
+
+⚠️ The set is a person's and a game's, so it is the studio's to keep:
+`tweaks_chosen` (§3), written whole by `PUT
+/api/projects/:slug/tweaks/chosen` — a file and the path to the value,
+each path through `checkProjectPath`, no file opened — and carried on the
+open project. Anybody who can open the game may choose, since choosing
+changes nothing in it. Until somebody chooses, it is the first six numbers
+of `config/play.js`. A choice whose value has left the file is skipped,
+not deleted: it may come back. ⚠️ Nothing stays changed out of sight:
+dropping a value that is being tried puts it back first — asked when the
+button is pressed, never remembered from when the row was drawn, since a
+number changed lights its row in place — and a value being tried is beside
+the game whether it is chosen or not, because what is tried is one
+browser's and the set is on every device.
+
+A value changed there is **tried**, not saved: it goes into the
 running game at once, the preview player writing it into the live object
 (`PLAY.GRAVITY = 600`) or, for a plain value, assigning it (`GRAVITY = 600`),
 its row lit cyan with a dot, and it is kept in this browser for this game.
@@ -1081,22 +1184,25 @@ and it never narrows. The config form under Code has the same rows, so the
 same sliders. ⚠️ A number's row is lit in place when it is left,
 never by a render: it is left by pressing something else, and a render
 between that press and its release replaced the button under it, so **Save
-them** or **Undo** pressed straight from a number did nothing until pressed
-again (2026-10-05, `test/tweaks.test.js`). Every new page of the preview is handed the
+them** or **Reset all** (*Undo*, then) pressed straight from a number did
+nothing until pressed again (2026-10-05, `test/tweaks.test.js`); what it
+was and the way back to it are in every row for the same reason, hidden
+until it is changed. Every new page of the preview is handed the
 tweaks before the game's own code runs — each file's the moment that file has
 run, from the games origin's own copy the player keeps — so a reload keeps
 them, and so does Back to a pin. Kept as values where they sit, never as a
 copy of the file, so somebody else's change to the same file meanwhile
 stands: **Save them** splices each tweak into the file as it is then and
-writes it, and **Undo** drops them all. A tweak let go — Undo, or a field put
+writes it — the chosen set is kept — and **Reset all** drops them all. A
+tweak let go — reset, dropped, or a field put
 back to the file's own value — is undone where the game is, with no fresh
 page: the player keeps each object's values from before it first wrote into
 it, and puts back the ones nothing tries any more. **Make some with the
 builder**, which this section once
 carried for a game with no achievements, is beside *+ Add an achievement*
-under Share. It opens the game's builder room called *Achievements* — making
-it the first time, Building when the game already has every room it may —
-with the ask waiting in the composer, unsent. An achievement is a rule over
+on Edit's Achievements page. It opens the builder's first room with the ask
+waiting in the composer, unsent (it made a room called *Achievements* until
+2026-12-28, when nothing makes a room any more). An achievement is a rule over
 the moments a game says, and saying them is code, so the first ones are the
 builder's job rather than the form's.
 
@@ -1107,46 +1213,69 @@ The best score stays in the preview's own foot as well — it is the number the
 game is being played for, and it belongs on the frame rather than in a list
 below it.
 
-**The row under it is the mode row**: one pill per surface the centre can
-show, in the order the type gives (`modesFor` in `public/game-types.js`) —
-the Overview (above), the chat, then the type's editors (**Write** for a
-visual novel), then
-pictures, sounds, controls, the tree, the versions, the public face and, last,
-**Play**: the game. A chat project has no row; a game in Game Design has no
-Play, having no game yet. **The pill you are on, pressed again, closes the open
-file** and leaves the mode: the way back to the cards, the rows or the tree
-without reaching for the bar's ✕. Not under Questions or Controls, where the
-file is the mode. **On a phone the row is the view changer** (§17): ‹ and › step
-through the same modes in the same order and wrap, and the one you are on is
-named between them with its `what` under it — Play among them, with no
-button of its own.
+**The row under it is the tabs** (since 2026-12-28; `renderTabs`,
+`public/chat.js`): a game has four — **Overview**, **Chat**, **Edit**,
+**Test** — each its icon on a tile of its own colour (cyan, pink, violet,
+green: the tab's and its pages', `tint-<tab>` in the stylesheet, and never
+one of the four colour roles) over its name, the one you are in lit along
+its foot. Every other surface the centre can show
+is a **page** inside one of them (`modesFor`, `tabsFor`, `pagesIn` in
+`public/game-types.js`): Scores and Versions inside the Overview; the
+type's editors (**Write** for a visual novel), Pictures, Sounds, Controls,
+Achievements and Files inside Edit, which is itself a card a page, each
+with a look at what is in it and a count (`public/edit.js`). A page inside
+a tab has a bar over it — a chevron back to the tab, the page's tile and
+its name (`subBar`) — and keeps its tab lit. A gallery's three are all
+tabs; a chat project has no row; a game in Game Design has no Test, having
+no game yet. **The tab you are on, pressed again, goes back to how it
+opens**: a page inside it closes, an open file closes, a room goes back to
+Chat's cards. On a phone the same row is along the foot of the screen
+(§17). Chat wears the game's unread mark while no room is on screen; Edit
+wears the dressing dot.
 
-⚠️ **The pills are named for the senses; nothing else is.** They read
-**Speak**, **See**, **Hear**, **Touch**, **Files**, **Recall**, **Share**, in
-that same order — while every id, route, event and paragraph below keeps
-`chat`, `pics`, `hear`, `controls`, `code`, `versions`, `share`, and so does
-the preamble (§8). The same split the studio already keeps between *author*
-and editor, and `agent` and helper, decided 2026-09-04 and **on trial**: it
-is there to be tried on the people who use the studio, and a word on a pill
-is the cheap half to change. Two halves of it ended on 2026-10-29: Share was
-**Smell** and is the code's word as well as the pill's, and Files was
-**Taste** — still `code` underneath. Recall is only a tooltip away from
-meaning nothing, so `what` on each mode is load-bearing rather than
-decoration. ⚠️ And one price the other two splits do not pay: the
-preamble names `Controls` by the old word, so a helper can still tell somebody
-to "change it in Controls" while the pill in front of them says Touch. One
-string in `orchestrator.js` ends that when the names stay. Which is showing is the centre's one piece of state
-(`S.mode`), in the address as `?mode=`, remembered per game; a game opens on
-what the address says, else what the browser remembers, else its type's
-first editor, else Chat. **Play** is the last, and plainly named — no sense
-was left that meant it — `play` in the code too, as **Overview**, the first,
-is `overview`. Leaving a mode lands the
-game's *pending commit* (§5).
+⚠️ **The ids are the code's words and did not move when the buttons did.**
+`pics`, `hear`, `controls`, `code` and `versions` are Pictures, Sounds,
+Controls, Files and Versions on screen, and `play` is the tab called Test;
+`edit`, `achievements` and `scores` are new, and a game's `share` is gone —
+its link is on the Overview, its achievements a page of Edit, its board a
+page of the Overview (`?mode=share` opens the Overview, which has the
+link, and `?tab=scoreboard` Scores). A tab pressed opens on itself — its
+cards — every time, never on where you were last; ⚠️ but for Edit in a game
+still in Game Design, which opens on the design's cards, there being
+nothing else to edit yet (`tabOpens`), the way back over them leading to
+the rest of Edit. The pills were named for the senses from
+2026-09-04 until this — Speak, See, Hear, Touch, Recall — and that trial is
+over: every button says what is behind it, which is also what the preamble
+calls it (§8), `Controls` included. `what` on each mode is the line on its
+card, under the pointer on its tab, and in the search. Which is showing is
+the centre's one piece of state (`S.mode`), in the address as `?mode=`,
+remembered per game; a game opens on what the address says, else what the
+browser remembers, else its type's first editor, else Chat. Leaving a mode
+lands the game's *pending commit* (§5).
 
-**The body of the centre pane is the mode's.** Chat is the chat's own row —
-pills, the helpers listening and the `+` that calls another in (⚠️ each its
-own horizontal scroller, so chats and helpers give way to each other rather
-than one pushing the other off the end) — over the thread and composer. An
+**Chat, in a game, is two cards** (`renderRooms`), side by side, one over
+the other on a phone: the builder's room, then the humans'. Each says who
+answers in it — *Say it, and it gets built*, or *Just the people* — the
+last three things said and by whom (`recent`; a helper's name in pink),
+its mark, the plan under way as a segment a piece, and a box that says
+something into it and opens it. ⚠️ The box is a plain field of its own
+that hands its words to the same send: never a second composer, which is
+one node holding the draft and the `@` menu (§17). A card pressed opens
+the room: its thread and composer, under a bar with the way back to the
+cards, the room's name, and the helpers listening. `S.room` says which of
+the two is up; bare `/p/<slug>` is the cards and `?chat=<id>` a room. A
+chat project and a gallery's Chat are one room and have no cards.
+
+⚠️ **Nothing in the studio makes a third room any more** (2026-12-28): the
+`···`'s *Add chat* went with the `···`, and the achievements editor's ask
+(`askForAchievements`) goes to the builder's first room, where it made one
+called *Achievements*. `POST /api/projects/:slug/chats` still answers, and
+a game that holds more rooms keeps their threads: each is a smaller card
+under the two — its name, the last thing said, the way in.
+
+**The body of the centre pane is the mode's.** A room is its own bar —
+the way back, its name, the helpers listening and the `+` that calls
+another in — over the thread and composer. An
 **editor** is a surface a *game type* brings, one mode each
 (`public/game-types.js` maps `projects.type` to its editors — the whole
 registry), taking the whole pane like the chat does. Code — the **Files**
@@ -1164,7 +1293,7 @@ play this game* — and what changes is its originator's button: **Publish**,
 green, or **Unpublish**, red, each opening the dialog that says what it means
 (2026-12-27). `S.chat` is
 untouched by the mode, so the chat behind another mode keeps filling and a
-mention marks the Chat pill rather than being read. The *story editor* is
+mention marks the Chat tab rather than being read. The *story editor* is
 the first editor (below); a type may bring several. Old addresses still
 read: `?edit=` is a mode, `?tab=files` is Code, `?tab=versions` is Versions,
 the rest are Share.
@@ -1176,7 +1305,7 @@ mood) over **Places** (backgrounds, with scene counts); for an *adventure*,
 **Sprites** (first frame), **Pictures**, the three *reserved images* under
 **Studio dressing**, and **Other pictures** last, so nothing the tree holds
 is missing. ⚠️ A card pressed **once** opens full width in the *pixel
-editor*, the bar's ✕ — or the pill pressed again — the way back, the file's
+editor*, the bar's ✕ — or the Edit tab pressed again — the way back, the file's
 own `···` beside the ✕ since on a phone the card it came from is gone; a
 picture the studio wears says under the bar what it dresses. Selecting a
 picture first and opening it on the second click was a step that bought
@@ -1352,7 +1481,7 @@ New game asks a name and nothing else (decided 2026-10-04, ideas/dreams.md
 §2): the game is born in **Game Design**, type `'design'` (§3), holding the
 blank page, the default control scheme, and `Humans only` — no `Building`,
 since nothing is decided yet to build — and it opens on its one editor, the
-**Game Design** pill (`game-design-form.js` over `game-design.js`). Its modes
+**Game Design** page of Edit (`game-design-form.js` over `game-design.js`). Its modes
 leave out Controls: how the game is held is one of the cards.
 
 The pane is the story guide's posture as a whole page. One card at a time,
@@ -1459,8 +1588,8 @@ Save with `if-match` and a conflict dialog on 409; unsaved edits park per
 game like the story's. The libraries and seed reach an existing game through
 the *sweep*; `<script>` tags and `Moments.say()` calls stay a helper's job.
 
-As it reads since 2026-12-27: no heading of its own, since Share's section
-says **Achievements** over it; an open row's names are as big as its fields,
+As it reads since 2026-12-27: no heading of its own, since the bar over its
+page says **Achievements** (Share's section did, until 2026-12-28); an open row's names are as big as its fields,
 on a touchscreen too; **Joy** is the number alone, `0` plain and anything
 more in gold; and its bar is one link on the left, *Edit the achievements.js
 file directly* (*Show the text* for somebody who may not change the game),
@@ -1473,7 +1602,7 @@ file that has not changed. And the text behind an editor closes **back to
 that editor** — Share for the achievements, Write, Scenes, Track, World or
 Level for a type's file — from ✕ and from Save and close alike, when that is
 where it was opened from (`S.open.back`, `closeBack` in `files.js`); the note
-over the text promises it only then, and names the editor by its pill.
+over the text promises it only then, and names the editor by its page.
 Opened from the list under Files, it closes to the list.
 
 And since 2026-12-28: **the moments to wait for come from the game's code**
@@ -1910,7 +2039,7 @@ The rest of the view is in the query string, which the server never reads:
 `?mode=<id>` for the centre's *mode* when it is not the chat — an editor's
 id, `code` or `share` — with `?scene=<key>` for the story editor's selected
 scene when it is not the first, `?file=<path>` for the open file under Code
-or the filter on Share's versions, and `?version=<sha>` for the changes opened
+or the filter on Versions, and `?version=<sha>` for the changes opened
 there; or `?chat=<id>` for a conversation other than the one the project
 opens on — never both, because a mode stands in front of whichever chat was
 open, so Back to the chat is the address without `?mode=`. Addresses from
@@ -2240,7 +2369,7 @@ reach, and a level past 32 a side. ⚠️ No studio surface draws 3D: the plan i
 is where the level is seen as the game draws it.
 
 **The level editor on any game** (2026-12-28, ideas/level-editors.md). A game
-that holds the **grid library** (§4) has the Level pill whatever its type —
+that holds the **grid library** (§4) has the Level page whatever its type —
 after its type's own editors, and never where it opens (`firstEditor` is the
 type's alone). `editorsFor(type, files)` (`public/game-types.js`) asks the
 open game's file list for `studio/grid.js`. ⚠️ That keeps §12: nothing a

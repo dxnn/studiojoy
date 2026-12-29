@@ -6,7 +6,7 @@
 
 import { h } from './dom.js';
 import {
-  S, api, say, render, composerBox, canTalk, showMode, prefs, frozen, problem,
+  S, api, say, render, composerBox, canTalk, showMode, prefs, frozen, problem, inRoom,
 } from './main.js';
 import { liveMapFor, pendingMapFor, applyMessage } from './stream.js';
 import { keepShot } from './telemetry.js';
@@ -273,18 +273,19 @@ export async function toggleChatty(a) {
 /* Chats -------------------------------------------------------------------- */
 
 export async function openChat(id) {
-  // A chat pill pressed while an editor is up brings the chat forward — the
-  // one already behind the editor included, which is why the early return
-  // below still paints.
-  const fromEditor = S.mode !== 'chat';
+  // A room's card pressed, or a room brought forward from behind another
+  // mode — the one already waiting there included, which is why the early
+  // return below still paints.
+  const there = inRoom();
   // A notification or a mention can bring you here from a file: it closes on
-  // the way, as leaving its mode by a pill closes it (main.js, openMode).
-  if (fromEditor && S.open) return closeOpenFile(() => openChat(id));
+  // the way, as leaving its mode by a tab closes it (main.js, openMode).
+  if (S.mode !== 'chat' && S.open) return closeOpenFile(() => openChat(id));
   showMode('chat');
+  S.room = true;
   if (!S.project || id === S.chat?.id) {
-    // Coming out from behind the editor is opening the chat: what called you
-    // there while it was hidden has now been seen.
-    if (fromEditor) {
+    // Coming into the room is opening the chat: what called you there while
+    // it was out of sight has now been seen.
+    if (!there) {
       readChat();
       render();
     }
@@ -292,6 +293,8 @@ export async function openChat(id) {
   }
   const res = await api('GET', `/api/projects/${S.slug}?chat=${id}`);
   if (!res.ok) {
+    // Not in a room that could not be opened: the cards, or the one before.
+    S.room = there;
     say(problem(res, 'Could not open that chat.'), true);
     return;
   }
@@ -311,18 +314,6 @@ export async function openChat(id) {
   render();
 }
 
-export async function createChat(name) {
-  const res = await api('POST', `/api/projects/${S.slug}/chats`, { name });
-  if (!res.ok) {
-    say(problem(res, 'Could not make that chat.'), true);
-    return false;
-  }
-  S.chats.push(res.body);
-  await openChat(res.body.id);
-  say(`${res.body.name} is ready. Helpers can be put in this one.`);
-  return true;
-}
-
 // An ask, dropped into the composer as the request it is — the kid can change
 // it or send it as it stands. Nothing is sent for them.
 export function askBuilder(text) {
@@ -334,18 +325,15 @@ export function askBuilder(text) {
 
 // The way into achievements for a game that has none (spec.md §6). An
 // achievement is a rule over the moments a game says, and saying them is
-// code, so making the first ones is the builder's job: a builder room about
-// them — the one already made, if there is one — with the ask waiting in the
-// composer. A game with every room it may have gets the ask in Building.
-export const ACHIEVEMENTS_ROOM = 'Achievements';
+// code, so making the first ones is the builder's job: its room, with the
+// ask waiting in the composer. ⚠️ It made a room of its own, *Achievements*,
+// until 2026-12-28; nothing makes a room any more.
 const ACHIEVEMENTS_ASK = 'Give this game some achievements: three to five things a player can earn '
   + 'by playing it, like finishing a level or beating a score. Make the game say the moments they need.';
 
 export async function askForAchievements() {
   S.narrowPane = 'chat';
-  const room = S.chats.find((c) => c.builder && c.name === ACHIEVEMENTS_ROOM);
-  if (room) await openChat(room.id);
-  else if (!(await createChat(ACHIEVEMENTS_ROOM))) await openChat(S.chats.find((c) => c.builder)?.id);
+  await openChat(S.chats.find((c) => c.builder)?.id);
   askBuilder(ACHIEVEMENTS_ASK);
 }
 

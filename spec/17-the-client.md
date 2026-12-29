@@ -18,8 +18,9 @@ them every surface keeps, and `conventionBreaks` reads them off
 is pressable, every `.scroll` has a `data-scroll` name, and whatever a
 `var(--num)` rule colours reads as a number. `press` hands back what an
 onclick returned, so an opener is asked for its promise. Controls, Pics,
-Hear, Share (the achievements editor and the board), Versions, the story
-editor and the mode row are held to them (`test/pics.test.js` for Pics), and
+Hear, Achievements, Scores, Versions, the story editor, the tabs, Edit's
+cards, the sidebar, every place and the search are held to them
+(`test/pics.test.js` for Pics), and
 the first run found Controls' shape rows lighting up in a game nobody could
 change. The @ menu is checked the same way
 (`test/at-menu.test.js`) — through the composer's own keydown handler rather
@@ -40,7 +41,7 @@ is gone unless it is snapshotted and put back.
 
 - **The caret and the text of whatever is being typed in.** `focusSnapshot`
   holds the composer and any control with an id, found again by it; the
-  sidebar's filter box loses its second character without that, because
+  search's box loses its second character without that, because
   every keystroke re-renders the pane it is in. ⚠️ So a field that must
   survive a background render carries an id — and a write to *anybody's* game
   is one, so in a busy studio that is every few seconds. The config form's
@@ -201,7 +202,8 @@ its promise to the `onclick` for the same reason.
 
 ⚠️ The same rule the other way round: **anything that reaches a view in more
 than one step wraps them in `urlAs('hold', …)`**, or each step leaves an entry
-behind. Three places do it — `All files changed (n)`, the Share pill, and a
+behind. Three places do it — `All files changed (n)`, a place opened from
+inside a game (`openPlace`), and a
 file chip under a reply — and each ends with `loadDiff(sha, {goTo: true})` so
 the row it opened is the row you are looking at.
 
@@ -220,14 +222,15 @@ because there a missing `?chat=` is the address talking. `openProject`'s own
 leaves parked story edits where the reader was while a followed address
 resets to the first scene.
 
-⚠️ **The pill you are on, pressed again, goes back to how its mode opens**,
-with nothing in it chosen: no open file, no gallery thing, no diff, no verb,
-the first scene, no point or body picked (`homeMode`, `main.js`; an editor's
-`home` hook, else its `applyView(null)`). Questions and Touch are a file
-each, so there the file stays. A new mode, or a new kind of thing to choose
-in one, is cleared there too, or the pill stops being the way home.
+⚠️ **The tab you are on, pressed again, goes back to how it opens**, and so
+does a page asked for while it is up: no page inside the tab, no room (the
+cards), no open file, no gallery thing, no diff, no verb, the first scene,
+no point or body picked (`homeMode`, `main.js`; an editor's `home` hook,
+else its `applyView(null)`). Questions and Controls are a file each, so
+there the file stays. A new mode, or a new kind of thing to choose in one,
+is cleared there too, or the tab stops being the way home.
 
-⚠️ **A file belongs to its mode.** Leaving the mode by a pill, by a
+⚠️ **A file belongs to its mode.** Leaving the mode by a tab, by a
 notification into a chat, or by Back closes it — through the question the ✕
 asks, so unsaved text is never lost; Back cannot stop to ask one, and leaves
 unsaved text waiting behind instead. Left open behind the chat, a file was
@@ -286,27 +289,26 @@ holds something git cannot recover.
 
 ### Panes
 
-- **One pane, and on a phone views one at a time under a head that holds
-  still.** The shell is the sidebar and the centre (since 2026-10-05, when the
-  rail became Play — §6, the shell). At 860px and under the two take
-  turns (`S.narrowPane`, `games` or `chat`) — the games list whenever no game
-  is open, at `/` or Back to it, since the empty centre's "on the left" has no
-  left there — and `renderPhoneHeader` draws one **phone header** above the
-  centre — a row of the shell's grid, so a long editor or a field scrolled up
-  for a keyboard moves the pane under it and never the header. It is the
-  game's bar on one row — ☰, the name, which is what gives way, and the
-  game's ··· — and the **view changer** under it: ‹ and › step through the
-  modes and wrap, the mode you are on is named between them with its `what`
-  under it (a pill's title, which a phone has no hover to read) — a button
-  whose list is every mode in the row's order, each with its `what`, the one
-  on screen lit (`more()` with a `face`) — Play among them. The wide bar,
-  its published whisper and the pills are hidden at that width. ⚠️ Nothing
-  jumps to another pane any more: a pick's fields open in place, under the
-  row or cards they belong to, and *Try* opens Play. ⚠️ No mode is taller
-  than its pane: Write's guide, stage
-  and steps were, and its bar hung off the foot of the screen, so on a phone
-  that column is one scroller (`story-main`, named) with the bar held at its
-  foot. `test/phone-header.test.js` holds what each control says;
+- **One pane, and on a phone the tabs along its foot.** The shell is the
+  sidebar and the centre (since 2026-10-05, when the rail became Play — §6,
+  the shell). At 860px and under the two take turns (`S.narrowPane`, `games`
+  or `chat`), and ⚠️ the centre is what shows: with no game open it is a
+  place's page (it was the sidebar until 2026-12-28, when an empty centre
+  had nothing to say), and the sidebar is behind ☰ at the head of every bar
+  (`menuButton`), with a ✕ of its own. (On a wide screen the same ☰ is
+  there only while the sidebar has been put away by its «, `S.sidebar`,
+  and brings it back.) A game's bar is one row — ☰, the
+  name, which is what gives way, and the search as its icon — and its tabs
+  are the same row of buttons the wide screen has, put at the foot of the
+  pane by `order` (`narrow.css`): a tile over a word, the one you are in
+  lit along its top. There is no phone header and no view changer any more
+  (2026-10-05 to 2026-12-28: ‹ mode › under the bar). The search is a sheet
+  the size of the screen. ⚠️ Nothing jumps to another pane: a pick's fields
+  open in place, under the row or cards they belong to, and *Try* opens
+  Test. ⚠️ No mode is taller than its pane: Write's guide, stage and steps
+  were, and its bar hung off the foot of the screen, so on a phone that
+  column is one scroller (`story-main`, named) with the bar held at its
+  foot. `test/tabs.test.js` holds what each control says;
   `test/ui/narrow.ui.js` holds the geometry.
 - `MEDIA_KINDS` in `public/files-tab.js` is the one list to extend when the
   studio should show a new kind of file.

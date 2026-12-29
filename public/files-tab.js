@@ -336,11 +336,11 @@ export function renderOpenFile() {
     // two ways is not two surfaces. Two other files are the exception and
     // open here as plain text and nothing else: the story, in a game with the
     // story editor — its editor is Write, with a model of its own — and the
-    // achievements, whose editor is under Share. A form there would be a
+    // achievements, whose editor is a page of Edit. A form there would be a
     // second thing writing the same file.
-    // What that editor is called where it is: the words on its pill.
+    // What that editor is called where it is: the words on its card.
     const behind = isAchievementsPath(S.open.path)
-      ? 'the achievements under Share'
+      ? 'the achievements under Edit'
       : editorsFor(S.project?.type).find((e) => e.isPath?.(S.open.path))?.label;
     const inEditor = Boolean(behind);
     const parsed = isConfigPath(S.open.path) && S.open.content !== null && !inEditor

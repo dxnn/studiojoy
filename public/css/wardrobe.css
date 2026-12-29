@@ -12,15 +12,10 @@
    top of the figure, its hair around it, beside your name, a crew row and
    every person's message. Each box is half as big again as the face in it. */
 .avatar-head { display: block; position: relative; overflow: hidden; width: 36px; height: 36px; flex-shrink: 0; }
-.who .avatar-head { width: 40.5px; height: 40.5px; }
-.srow .hname { display: flex; align-items: center; gap: 8px; }
-.srow .hname .avatar-head { width: 30px; height: 30px; }
-/* The crew lined up (sidebar.js): everybody's whole figure over their name,
-   two pixels of screen to one of picture, as many across as the list fits. */
-.crew-line { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
-.srow.crew-card { position: relative; margin: 0; padding: 8px 4px 4px; }
-.srow.crew-card .hname { flex-direction: column; gap: 6px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
-.srow.crew-card .tag { position: absolute; top: 4px; right: 4px; }
+/* The crew lined up (places.js, whose card is in places.css): everybody's
+   whole figure over their name, two pixels of screen to one of picture, as
+   many across as the page fits. */
+.crew-line { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 /* The name the studio calls them, under the alias they chose. */
 .crew-under { margin-top: -4px; font-size: 12px; color: var(--muted); }
 .avatar-figure.crew { width: 96px; }
@@ -160,8 +155,9 @@ button.gear-piece:hover { border-color: var(--accent); }
 .own-look .wardrobe .person-game:hover { background: var(--hover); }
 
 /* Quests (quests.js). The dot is the studio's own voice — cyan — on a game
-   you started that is not dressed yet: in the sidebar, and on See. ⚠️ Never
-   crimson, which is danger and nothing else. */
+   you started that is not dressed yet: on its row and its card, then on
+   Edit, then on Pictures' card. ⚠️ Never crimson, which is danger and
+   nothing else. */
 .quest-dot {
   display: inline-block;
   flex: 0 0 auto;
@@ -170,7 +166,6 @@ button.gear-piece:hover { border-color: var(--accent); }
   border-radius: 50%;
   background: var(--accent);
 }
-.mode .quest-dot { margin-left: 6px; }
 .quests { display: flex; flex-direction: column; gap: 2px; }
 /* The button that opens the rest is a button's width, not the page's. */
 .quests > button { align-self: flex-start; margin-top: 4px; }

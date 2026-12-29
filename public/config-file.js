@@ -66,6 +66,21 @@ function commentFor(text, slot, end) {
   return above.join(' ');
 }
 
+// The comment over a run of values, which is the run's name — `// Jumping`
+// over the four numbers a jump is made of: one `//` line of its own directly
+// above the line a value is on, with a blank line or an opening bracket
+// above that. Two lines or more are prose about the file, not a name.
+// `start` is anywhere on the value's line.
+export function headingOver(text, start) {
+  const lines = text.slice(0, start).split('\n');
+  lines.pop();
+  const above = (lines.pop() ?? '').trim();
+  if (!above.startsWith('//')) return null;
+  const before = (lines.pop() ?? '').trim();
+  if (before !== '' && !/[{[(]$/.test(before)) return null;
+  return above.slice(2).replace(/^\s*⚠️/, '').trim() || null;
+}
+
 export function parseConfigFile(text) {
   let i = 0;
 

@@ -28,18 +28,18 @@
 .play-split.has-tweaks > .play-game { flex: 0 1 auto; max-height: 60%; }
 /* Where the tweaks scroll away under the game. */
 .play-split > .tweaks { border-top: 1px solid color-mix(in oklab, var(--look-primary) 35%, transparent); }
-.preview-foot .tweaks-toggle { display: none; }
+/* Put away, they are away at either width: the game takes the room. */
+.play-split.tweaks-shut > .tweaks { display: none; }
+.play-split.tweaks-shut > .play-game { max-height: none; flex: 1 1 0; }
 @container (min-width: 700px) {
   .play-split { flex-direction: row; }
   .play-split.has-tweaks > .play-game { flex: 1 1 0; max-height: none; }
   .play-split > .tweaks {
-    flex: 0 0 320px;
+    flex: 0 0 352px;
     border-top: none;
     border-left: 1px solid color-mix(in oklab, var(--look-primary) 35%, transparent);
     background: oklch(0.12 0.03 300 / 0.45);
   }
-  .play-split.tweaks-shut > .tweaks { display: none; }
-  .preview-foot .tweaks-toggle { display: inline-block; }
 }
 
 .preview-wrap { padding: 14px 16px 0; display: flex; flex-direction: column; gap: 9px; flex: 0 0 auto; }
@@ -82,33 +82,77 @@
 }
 .preview-foot .best {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--num);
-  margin-right: auto;
-}
-.preview-foot button.icon {
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 2px 6px;
   white-space: nowrap;
-  color: color-mix(in oklab, var(--look-primary) 25%, white);
 }
-.preview-foot button.icon:hover:not(:disabled) { color: #fff; background: oklch(0.98 0.01 300 / 0.12); }
-/* The preview player's own (preview-player.js): paused, at another speed, or
-   the robot playing is a state the game is in, so the button saying so is lit
-   in the studio's cyan — behind it too, since 🤖 is an emoji and no colour of
-   text reaches it. */
-.preview-foot button.icon.on {
-  color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 24%, transparent);
+/* The preview player's own (preview-player.js). Pause is the one pressed
+   most, so it is the big round one; then how fast, every speed in a row;
+   then the tools, a picture over a word each. Paused, a speed chosen, the
+   robot playing and the tweaks showing are states the game is in, so what
+   says so is lit in the studio's cyan. They wrap where the game is narrow. */
+.preview-foot { flex-wrap: wrap; row-gap: 8px; }
+.preview-foot button.pause {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 2px solid color-mix(in oklab, var(--look-primary) 25%, white);
+  border-radius: 50%;
+  background: oklch(0.14 0.04 300 / 0.5);
+  color: #fff;
 }
-.preview-foot button.icon svg { display: block; }
-/* An inline-flex anchor propagates its underline to the button inside it. */
-.preview-foot a { display: inline-flex; text-decoration: none; }
-/* The list of speeds is a column of short numbers, not a menu of words. */
-.preview-foot .menu { min-width: 0; }
+.preview-foot button.pause:hover:not(:disabled) { background: oklch(0.98 0.01 300 / 0.16); color: #fff; }
+.preview-foot button.pause.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.preview-foot button.frame-step { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; }
+.speeds {
+  flex: 0 0 auto;
+  display: flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: oklch(0.14 0.04 300 / 0.5);
+}
+.speeds button.speed {
+  min-width: 40px;
+  height: 38px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: color-mix(in oklab, var(--look-primary) 20%, white);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.speeds button.speed:hover:not(:disabled) { background: oklch(0.98 0.01 300 / 0.14); color: #fff; }
+.speeds button.speed.on { background: var(--accent); color: var(--accent-ink); }
+.preview-foot .tool {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 56px;
+  height: 56px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: color-mix(in oklab, var(--look-primary) 20%, white);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+}
+.preview-foot .tool:hover:not(:disabled) { background: oklch(0.98 0.01 300 / 0.14); color: #fff; }
+.preview-foot .tool.on { color: var(--accent); background: color-mix(in oklab, var(--accent) 22%, transparent); }
+.preview-foot .tool svg { display: block; }
 .preview-note { font-size: 11px; margin: 4px auto 0; width: var(--frame-w, 100%); padding: 0 4px; }
 /* What the robot found, in the note's place: the game's error, and the way
    back to just before it. */
@@ -123,14 +167,40 @@
 }
 .robot-note .hint, .tweaks .hint { font-size: 12px; margin: 0; }
 
-/* Under the game: the tweaks — the game's tuning files as fields, tried in
-   the running game and written only on Save (tweaks.js). A row being tried
-   wears the studio's cyan and a dot: it is a state the game is in, and the eye
-   has to find what to undo. */
-.tweaks { padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
-.tweaks-head { display: flex; align-items: baseline; gap: 8px; }
-.tweaks button.tweaks-file { align-self: flex-start; font-family: var(--mono); font-size: 12px; text-decoration: none; }
+/* Beside the game, or under it: the tweaks somebody chose to see — values
+   of the game's tuning files, tried in the running game and written only on
+   Save (tweaks.js) — and Choose, which shows every one there is with a tick
+   beside it. A row being tried wears the studio's cyan and a dot: it is a
+   state the game is in, and the eye has to find what to undo. */
+.tweaks { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.tweaks-head { display: flex; align-items: center; gap: 10px; }
+.tweaks-head h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.tweaks .section-label { padding: 6px 0 0; }
 .tweaks .cfg { padding: 0; }
 .tweaks .cfg-row.tweaked .cfg-name { color: var(--accent); }
 .tweaks .cfg-row.tweaked .cfg-name::after { content: ' ●'; }
-.tweaks-bar { gap: 6px; justify-content: flex-end; }
+/* One tweak: its row, what the file says when it has been changed, the way
+   to put it back and the way to stop showing it. */
+.tweak { position: relative; margin: 6px 0; padding: 4px 10px 8px; border-radius: 12px; background: oklch(0.2 0.05 290 / 0.6); }
+/* The name over its field, the panel being narrow: the tools sit at the end
+   of the name's line. */
+.tweaks .tweak > .cfg-row { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 0; border-bottom: none; }
+.tweaks .tweak > .cfg-row .cfg-name { display: flex; align-items: center; min-height: 36px; padding-right: 76px; font-size: 13px; }
+.tweaks .tweak > .cfg-row .hint { grid-column: 1; }
+.tweak-tools { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; gap: 2px; }
+.tweaks .tweak:has(.was:not([hidden])) > .cfg-row .cfg-name { padding-right: 136px; }
+.tweak-tools button.icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; }
+/* Choosing: the tick first, then the row it is for. */
+.tweak.pick { display: flex; align-items: flex-start; gap: 10px; padding-top: 8px; }
+.tweak.pick > input[type='checkbox'] { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 6px; }
+.tweak.pick > .cfg-row { flex: 1 1 0; min-width: 0; }
+.tweaks .tweak.pick > .cfg-row .cfg-name { padding-right: 0; }
+/* A name is words here, not a key: the size words are everywhere else. */
+.tweaks .tweak > .cfg-row .cfg-name { font-family: var(--ui); font-size: 15px; font-weight: 600; }
+/* A switch is a value's own field, under its name like the rest — not the
+   tick beside the name, which says whether it is shown. */
+.tweaks .tweak > .cfg-row input[type='checkbox'] { justify-self: start; width: 22px; height: 22px; margin: 2px 0 4px; }
+/* The ones already beside the game, in the studio's own green for Test. */
+.tweak.pick.on { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ok) 55%, transparent); }
+.tweaks-head button svg { margin-right: 4px; vertical-align: -3px; }
+.tweaks-bar { gap: 8px; margin-top: auto; padding-top: 6px; }

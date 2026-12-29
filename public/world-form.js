@@ -272,7 +272,7 @@ export function renderWorldEditor() {
   return plan.frame({
     canvas,
     side,
-    tryTitle: all.old ? 'Save, then play this world under Play' : 'Save, then play this level and the ones after it under Play',
+    tryTitle: all.old ? 'Save, then play this world under Test' : 'Save, then play this level and the ones after it under Test',
     // The template's State: playing this level, never built — which is what
     // makes Knock it down build it fresh. A game from before levels knows
     // none of that, so it starts at its start.

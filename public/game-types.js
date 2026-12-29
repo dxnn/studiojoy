@@ -6,21 +6,11 @@
 // creation from the template and never a file in the tree (spec.md §3); the
 // templates' index.json stays the manifest of what a type starts from.
 //
-// Around the editors sit the modes every game has (spec.md §6): the chat
-// first, then pictures, sounds, controls, the tree, the versions and the
-// public face. `modesFor` is the row over the centre, in order.
-//
-// ⚠️ The **buttons are named for the senses** — Speak, See, Hear, Touch,
-// Recall — and the code is not: every id, every comment and every route says
-// chat, pics, hear, controls and versions, and so does the preamble a helper
-// reads. Files, Share and Play are plainly named. Share is the code's word
-// too; Files is still `code` underneath. Share was Smell and Files was Taste
-// until 2026-10-29, when those two halves of the trial ended. Same split the studio already keeps
-// between *helper* and `agent` (CLAUDE.md), and deliberate: it is here to be
-// tried on the people who use the studio, and a word on a pill is the cheap
-// half to change. ⚠️ Which means a helper will still say "open Controls" to
-// somebody looking at a button that says Touch — the known price of trying
-// it, and the first thing to fix if the names stay.
+// Around the editors sit the modes every game has (spec.md §6): the
+// overview, the chat, pictures, sounds, controls, achievements, the tree and
+// the game itself. `modesFor` is every page the centre can show, in order,
+// and `tabsFor` the four that are the row over it — see the foot of this
+// file.
 
 import {
   renderStoryEditor, loadStory, parkStory, saveStory, storyChanged,
@@ -178,6 +168,7 @@ export const GAME_TYPES = {
     editors: [{
       id: 'level',
       label: 'Level',
+      icon: 'level',
       what: 'The maze from above — paint walls, holes, coins, the start and the goal, no code needed',
       render: renderLevelEditor,
       isPath: (p) => isLevelPath(p),
@@ -234,55 +225,98 @@ export const firstEditor = (type, files) => {
   return !held || type === 'design' || files.some((f) => held(f.path)) ? e?.id : undefined;
 };
 
-// ⚠️ `what` is doing more work than a tooltip usually does: Recall says
-// nothing about what is behind it, and the senses little more, so the words under the pointer
-// are the whole of the explanation. Keep them saying what the surface holds.
-// Plainly named, like Play: it is the map of the rest (overview.js).
+// A game has four **tabs** (spec/ §6, since 2026-12-28): Overview, Chat,
+// Edit and Test, each in a colour of its own (`tab`, shell.css). A tab is the
+// mode that carries its id; every other mode is a page inside one — Versions
+// and Scores behind the Overview's cards, the editors, Pictures, Sounds,
+// Controls, Achievements and Files behind Edit's — with the way back to its
+// tab over it (chat.js, subBar).
+//
+// ⚠️ The ids are the code's words and did not move when the buttons did:
+// `pics`, `hear`, `controls`, `code` and `versions` are Pictures, Sounds,
+// Controls, Files and Versions on screen, and `play` is the tab called Test.
+// The pills were named for the senses from 2026-09-04 until this — Speak,
+// See, Hear, Touch, Recall — and that trial is over: every button says what
+// is behind it now, which is also what a helper calls it.
+//
+// `what` is one line about what the page holds: the card that leads to it
+// says it, and so does the search (search.js).
 const OVERVIEW_MODE = {
-  id: 'overview', label: 'Overview', what: 'The whole game on one page — where it has got to, and its big choices',
+  id: 'overview', tab: 'overview', label: 'Overview', icon: 'map',
+  what: 'The whole game on one page — where it has got to, and its big choices',
 };
-const CHAT_MODE = { id: 'chat', label: 'Speak', what: 'Talk with the people and helpers in this game' };
-const PICS_MODE = { id: 'pics', label: 'See', what: 'Every picture in the game, by what it is' };
-const HEAR_MODE = { id: 'hear', label: 'Hear', what: 'The sounds and the music' };
-const CONTROLS_MODE = {
-  id: 'controls', label: 'Touch', what: 'How the game is held, and what each button does',
+const SCORES_MODE = {
+  id: 'scores', tab: 'overview', label: 'Scores', icon: 'cup', what: 'Who is winning, and who has played',
 };
-const CODE_MODE = { id: 'code', label: 'Files', what: 'Every file in the game — the code itself' };
 const VERSIONS_MODE = {
-  id: 'versions', label: 'Recall', what: 'Every past version of this game, and a way back to one',
+  id: 'versions', tab: 'overview', label: 'Versions', icon: 'versions',
+  what: 'Every past version of this game, and a way back to one',
 };
-const SHARE_MODE = {
-  id: 'share', label: 'Share', what: 'The link people play it on, the scoreboard and the achievements',
+const CHAT_MODE = {
+  id: 'chat', tab: 'chat', label: 'Chat', icon: 'chat', what: 'Talk with the people and helpers in this game',
 };
-// Plainly Play: no sense was left that meant it (spec.md §6), and the
-// senses are on trial anyway. Share and Files went the same way.
+// Edit itself: a card for each thing the game is made of (edit.js).
+const EDIT_MODE = {
+  id: 'edit', tab: 'edit', label: 'Edit', icon: 'edit', what: 'Everything the game is made of, a card each',
+};
+const PICS_MODE = {
+  id: 'pics', tab: 'edit', label: 'Pictures', icon: 'pictures', what: 'Every picture in the game, by what it is',
+};
+const HEAR_MODE = {
+  id: 'hear', tab: 'edit', label: 'Sounds', icon: 'sounds', what: 'The sounds and the music',
+};
+const CONTROLS_MODE = {
+  id: 'controls', tab: 'edit', label: 'Controls', icon: 'pad', what: 'How the game is held, and what each button does',
+};
+const ACHIEVEMENTS_MODE = {
+  id: 'achievements', tab: 'edit', label: 'Achievements', icon: 'cup', what: 'What a player can earn, and the joy on each',
+};
+const CODE_MODE = {
+  id: 'code', tab: 'edit', label: 'Files', icon: 'files', what: 'Every file in the game — the code itself',
+};
+// The code's `play`, as it has been since it was the rail: the tab says Test,
+// because that is what a maker does there.
 const PLAY_MODE = {
-  id: 'play', label: 'Play', what: 'The game, running — pause it, slow it down, let the robot play',
+  id: 'play', tab: 'play', label: 'Test', icon: 'play',
+  what: 'The game, running — pause it, slow it down, let the robot play',
 };
 
-// A gallery (gallery.js) is itself first, then the room its people talk in.
-// Plainly named, like Play: the senses on trial are a game's.
+// A gallery (gallery.js) is itself first, then the room its people talk in,
+// then its link: three tabs, each its own page, in the same row a game's are.
 const GALLERY_MODE = {
-  id: 'gallery', label: 'Gallery', what: 'Everything in it, and how it looks',
+  id: 'gallery', tab: 'gallery', label: 'Gallery', icon: 'pictures', tint: 'edit',
+  what: 'Everything in it, and how it looks',
 };
 const GALLERY_CHAT_MODE = { ...CHAT_MODE, what: 'Talk with the people making this gallery' };
-// The same id as a game's Share, its own page (gallery.js): the link anybody
-// can open without signing in.
-const GALLERY_SHARE_MODE = { ...SHARE_MODE, what: 'A secret link anybody can open, without signing in' };
+// A gallery's own page (gallery.js): the link anybody can open without
+// signing in. A game's link is on its Overview.
+const GALLERY_SHARE_MODE = {
+  id: 'share', tab: 'share', label: 'Share', icon: 'share', tint: 'overview',
+  what: 'A secret link anybody can open, without signing in',
+};
 
-// The row of modes over a project's centre pane. A chat project is one room
-// and has only the chat; a game has its Overview (since 2026-12-21), the
-// chat, its type's editors, then Pics,
-// Hear, Controls, Code, Versions, Share and, last, Play — the game itself,
-// which was the rail beside all of them until 2026-10-05. Controls sits after
-// the two that are about what a game is made of and before the tree, because
-// it is about how the game is played rather than what is in it. A game in
-// Game Design has no Controls — how it is held is one of the cards, and Make
-// it writes the file — and no Play, having no game yet.
+// Every page a project's centre can show, in the order they are met. A chat
+// project is one room; a game has its four tabs and the pages inside them. A
+// game in Game Design has no Controls — how it is held is one of the cards,
+// and Make it writes the file — and no Test, having no game yet. An editor
+// is a page inside Edit, wearing its own icon when it has one.
 export const modesFor = (project) => (!project || project.kind === 'chat'
   ? [CHAT_MODE]
   : project.kind === 'gallery' ? [GALLERY_MODE, GALLERY_CHAT_MODE, GALLERY_SHARE_MODE] : [
-    OVERVIEW_MODE, CHAT_MODE, ...editorsFor(project.type),
+    OVERVIEW_MODE, SCORES_MODE, VERSIONS_MODE, CHAT_MODE, EDIT_MODE,
+    ...editorsFor(project.type).map((e) => ({ icon: 'edit', ...e, tab: 'edit' })),
     PICS_MODE, HEAR_MODE, project.type === 'design' ? null : CONTROLS_MODE,
-    CODE_MODE, VERSIONS_MODE, SHARE_MODE, project.type === 'design' ? null : PLAY_MODE,
+    ACHIEVEMENTS_MODE, CODE_MODE, project.type === 'design' ? null : PLAY_MODE,
   ].filter(Boolean));
+
+// The row of tabs: the modes that are a tab themselves. One room has none.
+export const tabsFor = (project) => modesFor(project).filter((m) => m.tab === m.id);
+
+// The pages inside a tab, in order — Edit's cards, the Overview's two.
+export const pagesIn = (project, tab) => modesFor(project).filter((m) => m.tab === tab && m.id !== tab);
+
+// What a tab opens on when it is pressed: itself — its cards — but for one.
+// A game still in Game Design has nothing to edit yet but its design, so
+// there Edit is the design's cards, and the way back over them is to the
+// rest of Edit.
+export const tabOpens = (project, tab) => (project?.type === 'design' && tab === 'edit' ? 'design' : tab);

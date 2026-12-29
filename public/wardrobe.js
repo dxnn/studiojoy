@@ -26,6 +26,7 @@ import {
   renderDrawing, startGearDrawing, pictureBlob, lightPaper, mirrorPicture,
 } from './drawing.js';
 import { loadPeople } from './people.js';
+import { signOut } from './places.js';
 import {
   loadQuests, loadTrophies, questSection, trophyCase,
 } from './quests.js';
@@ -383,7 +384,7 @@ export function renderWardrobe() {
     yourPage(st),
     h('p', {
       class: 'hint muted',
-      text: 'Chips come every Monday and from quests. Put them on your achievements, under Share: fifty makes a trophy.',
+      text: 'Chips come every Monday and from quests. Put them on your achievements, under Edit: fifty makes a trophy.',
     }),
     // Your rank and the quests nearest done (quests.js), then what you wear.
     questSection(st),
@@ -414,7 +415,13 @@ export function renderWardrobe() {
       theirs.length
         ? h('div', { class: 'gear-grid' }, ...theirs.map((g) => piece(g,
           h('span', { class: 'hint muted', text: `${data.price} joy` }))))
-        : h('p', { class: 'hint muted', text: 'Nothing here you do not already have — yet.' })));
+        : h('p', { class: 'hint muted', text: 'Nothing here you do not already have — yet.' })),
+
+    // Leaving is about you, so it is on your page — at its foot, where it
+    // is not pressed by mistake. The search finds it too.
+    h('div', { class: 'row wrap place-foot' },
+      h('div', { class: 'spacer' }),
+      h('button', { class: 'quiet', text: 'Sign out', onclick: signOut })));
 
   return pane(body);
 }

@@ -71,11 +71,11 @@ export async function loadQuests(said = '') {
 function wayTo(q) {
   if (q.id === 'dressed') {
     const game = S.projects.find(needsDressing);
-    return game && { title: `Open ${game.name} on See, where it is dressed`, go: () => openProject(game.slug, { view: { mode: 'pics' } }) };
+    return game && { title: `Open ${game.name} on Pictures, where it is dressed`, go: () => openProject(game.slug, { view: { mode: 'pics' } }) };
   }
   if (q.id === 'tweaked') {
     const game = S.projects.find((p) => p.kind === 'game' && p.originator && !p.archived && p.type !== 'design');
-    return game && { title: `Open ${game.name} on Play, where numbers are tried`, go: () => openProject(game.slug, { view: { mode: 'play' } }) };
+    return game && { title: `Open ${game.name} on Test, where numbers are tried`, go: () => openProject(game.slug, { view: { mode: 'play' } }) };
   }
   return null;
 }

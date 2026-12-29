@@ -142,4 +142,7 @@ test('your wardrobe is named for your alias and lists your gear made, bought, to
   assert.match(text, /40 joy · 10 chips/);
   const heads = all(tree).filter((n) => n.tag === 'h3').map((n) => n.textContent);
   assert.deepEqual(heads, ['Games you have published', 'Gear you made', 'Gear you bought', 'Gear to buy']);
+  // Leaving is about you, so it is here, last, and nowhere in the sidebar.
+  const buttons = all(tree).filter((n) => n.tag === 'button');
+  assert.equal(textOf(buttons.at(-1)), 'Sign out');
 });

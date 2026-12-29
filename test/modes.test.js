@@ -1,7 +1,7 @@
-// The mode row: what the pills say, and what the code calls them (spec/ §6).
-// The two are deliberately different words now, so this is where the split is
-// held still — a rename of one half that drags the other along is the bug
-// these are here to catch.
+// A game's tabs and the pages inside them: what each says, and what the code
+// calls it (spec/ §6). The words on screen have moved twice and the ids
+// never, so this is where the split is held still — a rename of one half
+// that drags the other along is the bug these are here to catch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { install } from './dom-stand-in.js';
@@ -9,50 +9,76 @@ import { install } from './dom-stand-in.js';
 // ⚠️ game-types.js reaches the editors, which reach the client's core.
 install();
 
-const { modesFor, editorsFor, firstEditor } = await import('../public/game-types.js');
+const {
+  modesFor, tabsFor, pagesIn, editorsFor, firstEditor, tabOpens,
+} = await import('../public/game-types.js');
 
 const game = (type = null) => ({ kind: 'game', type });
 const idsOf = (project) => modesFor(project).map((m) => m.id);
 const labelsOf = (project) => modesFor(project).map((m) => m.label);
+const labels = (modes) => modes.map((m) => m.label);
+const ids = (modes) => modes.map((m) => m.id);
 
-// …with Files, Share and Play plainly named: Files was Taste and Share was
-// Smell until 2026-10-29, and Play is the game itself, which was the rail
-// beside every other mode until 2026-10-05 (spec/ §6).
-// …and the Overview first, the map of the rest, since 2026-12-21.
-test('the pills are the Overview, the senses and three plain words, in the row order the code has always had', () => {
-  assert.deepEqual(
-    labelsOf(game()),
-    ['Overview', 'Speak', 'See', 'Hear', 'Touch', 'Files', 'Recall', 'Share', 'Play'],
-  );
+// Four, since 2026-12-28: nine pills in a row were hard to find anything in
+// (the pills were Overview, Speak, See, Hear, Touch, Files, Recall, Share
+// and Play). Everything else is a page inside one of these.
+test('a game is four tabs: Overview, Chat, Edit and Test', () => {
+  assert.deepEqual(labels(tabsFor(game())), ['Overview', 'Chat', 'Edit', 'Test']);
+  assert.deepEqual(ids(tabsFor(game())), ['overview', 'chat', 'edit', 'play'], 'Test is the code’s `play`');
+  assert.deepEqual(labels(tabsFor(game('visual-novel'))), ['Overview', 'Chat', 'Edit', 'Test'], 'whatever its type');
+  for (const tab of tabsFor(game())) assert.ok(tab.icon, `${tab.label} has a picture`);
 });
 
-test('a game in Game Design has no Play: there is no game yet', () => {
+test('every other page is inside a tab: the Overview’s two, and Edit’s cards', () => {
+  assert.deepEqual(labels(pagesIn(game(), 'overview')), ['Scores', 'Versions']);
+  assert.deepEqual(labels(pagesIn(game(), 'edit')), ['Pictures', 'Sounds', 'Controls', 'Achievements', 'Files']);
+  assert.deepEqual(pagesIn(game(), 'chat'), [], 'a room is not a page: it is chosen from Chat’s cards');
+  assert.deepEqual(pagesIn(game(), 'play'), []);
+  // No page is nowhere: each is a tab or in one.
+  const tabs = new Set(ids(tabsFor(game('quiz'))));
+  for (const m of modesFor(game('quiz'))) assert.ok(tabs.has(m.tab), `${m.label} is in ${m.tab}`);
+});
+
+test('a game in Game Design has no Test: there is no game yet', () => {
   assert.ok(!idsOf(game('design')).includes('play'));
+  assert.deepEqual(labels(tabsFor(game('design'))), ['Overview', 'Chat', 'Edit']);
   assert.ok(!idsOf({ kind: 'chat', type: null }).includes('play'), 'nor a chat');
 });
 
-test('⚠️ the ids are the code\'s own words, whatever the pills say', () => {
+// A tab opens on itself — its cards — every time, never on where you were
+// last. But for one: a game with nothing to edit yet but its design.
+test('a tab opens on its own cards, and Edit on the design while that is all there is', () => {
+  for (const tab of ['overview', 'chat', 'edit', 'play']) assert.equal(tabOpens(game(), tab), tab);
+  assert.equal(tabOpens(game('design'), 'edit'), 'design');
+  assert.equal(tabOpens(game('design'), 'chat'), 'chat');
+  assert.equal(modesFor(game('design')).find((m) => m.id === 'design').tab, 'edit', 'which keeps Edit lit');
+});
+
+test('⚠️ the ids are the code\'s own words, whatever the buttons say', () => {
   // An id is not a label with a different case: it is in every `?mode=` link
   // anybody has ever sent and in `mode-<slug>` in every browser here, so a
   // label moving must never move one. See spec/ §6.
   assert.deepEqual(
     idsOf(game()),
-    ['overview', 'chat', 'pics', 'hear', 'controls', 'code', 'versions', 'share', 'play'],
+    ['overview', 'scores', 'versions', 'chat', 'edit', 'pics', 'hear', 'controls', 'achievements', 'code', 'play'],
+  );
+  const byId = Object.fromEntries(modesFor(game()).map((m) => [m.id, m.label]));
+  assert.deepEqual(
+    [byId.pics, byId.hear, byId.controls, byId.code, byId.versions, byId.play],
+    ['Pictures', 'Sounds', 'Controls', 'Files', 'Versions', 'Test'],
   );
 });
 
-test('a type\'s editors sit after the chat, keeping their plain names', () => {
-  assert.deepEqual(labelsOf(game('visual-novel')).slice(1, 3), ['Speak', 'Write']);
-  assert.deepEqual(labelsOf(game('quiz')).slice(1, 3), ['Speak', 'Questions']);
-  assert.deepEqual(labelsOf(game('adventure')).slice(1, 3), ['Speak', 'Scenes']);
-  assert.deepEqual(labelsOf(game('racing')).slice(1, 3), ['Speak', 'Track']);
-  assert.deepEqual(idsOf(game('visual-novel')).slice(1, 3), ['chat', 'story']);
-  assert.deepEqual(idsOf(game('adventure')).slice(1, 3), ['chat', 'adventure']);
-  assert.deepEqual(idsOf(game('racing')).slice(1, 3), ['chat', 'track']);
-  assert.deepEqual(labelsOf(game('knockdown')).slice(1, 3), ['Speak', 'World']);
-  assert.deepEqual(idsOf(game('knockdown')).slice(1, 3), ['chat', 'world']);
-  assert.deepEqual(labelsOf(game('rollball')).slice(1, 3), ['Speak', 'Level']);
-  assert.deepEqual(idsOf(game('rollball')).slice(1, 3), ['chat', 'level']);
+test('a type\'s editors are Edit\'s first cards, keeping their plain names', () => {
+  const first = (type) => pagesIn(game(type), 'edit')[0];
+  for (const [type, label, id] of [
+    ['visual-novel', 'Write', 'story'], ['quiz', 'Questions', 'quiz'], ['adventure', 'Scenes', 'adventure'],
+    ['racing', 'Track', 'track'], ['knockdown', 'World', 'world'], ['rollball', 'Level', 'level'],
+  ]) {
+    assert.equal(first(type).label, label);
+    assert.equal(first(type).id, id);
+    assert.ok(first(type).icon, 'a card has a picture, its own or Edit’s');
+  }
   assert.equal(editorsFor(null).length, 0, 'a free-form game brings none');
 });
 
@@ -68,7 +94,7 @@ test('a game opens on its first editor only while the file under it is there', (
   assert.equal(firstEditor('rollball', files()), undefined);
   assert.equal(firstEditor('design', files()), 'design', 'the cards write their own file');
   assert.equal(firstEditor(null, files('js/game.js')), undefined, 'a free-form game has none');
-  assert.ok(idsOf(game('quiz')).includes('quiz'), 'and the pill stays: the type is a column');
+  assert.ok(idsOf(game('quiz')).includes('quiz'), 'and the card stays: the type is a column');
 });
 
 // The one editor a library brings (spec/ §4, since 2026-12-28): Tag and Sky
@@ -92,19 +118,22 @@ test('a game that holds the grid library has the level editor, whatever it was m
   }
   // With no list handed in it is the open game's files that are asked.
   S.files = holding;
-  assert.deepEqual(labelsOf(game()).slice(1, 3), ['Speak', 'Level']);
-  assert.deepEqual(idsOf(game()).slice(1, 3), ['chat', 'level']);
+  assert.deepEqual(labels(pagesIn(game(), 'edit')).slice(0, 2), ['Level', 'Pictures']);
+  assert.equal(pagesIn(game(), 'edit')[0].id, 'level');
   S.files = [];
   assert.ok(!idsOf(game()).includes('level'));
-  // Where a game opens is its type's to say: a library's editor is a pill.
+  // Where a game opens is its type's to say: a library's editor is a card.
   assert.equal(firstEditor(null, [...holding, { path: 'config/level.js' }]), undefined);
 });
 
 // A game born in Game Design opens on the cards, and has no Controls: how it
 // is held is one of them, and Make it writes the file.
 test('a game in Game Design has the cards and no Controls', () => {
-  assert.deepEqual(idsOf(game('design')), ['overview', 'chat', 'design', 'pics', 'hear', 'code', 'versions', 'share']);
-  assert.deepEqual(labelsOf(game('design')).slice(1, 3), ['Speak', 'Game Design']);
+  assert.deepEqual(
+    idsOf(game('design')),
+    ['overview', 'scores', 'versions', 'chat', 'edit', 'design', 'pics', 'hear', 'achievements', 'code'],
+  );
+  assert.deepEqual(labels(pagesIn(game('design'), 'edit')).slice(0, 2), ['Game Design', 'Pictures']);
   assert.equal(editorsFor('design')[0].id, 'design', 'so it is what a new game opens on');
 });
 
@@ -125,16 +154,18 @@ test('a chat project is one room and no row', () => {
   assert.deepEqual(idsOf(null), ['chat']);
 });
 
-// None of a game's: a gallery is not played, has no tree and no editors.
-test('a gallery is itself first, then its room', () => {
-  assert.deepEqual(idsOf({ kind: 'gallery', type: null }), ['gallery', 'chat', 'share']);
-  assert.deepEqual(labelsOf({ kind: 'gallery', type: null }), ['Gallery', 'Speak', 'Share']);
+// None of a game's: a gallery is not played, has no tree and no editors. Its
+// three are each a tab, with nothing inside any of them.
+test('a gallery is itself first, then its room, then its link', () => {
+  const gallery = { kind: 'gallery', type: null };
+  assert.deepEqual(idsOf(gallery), ['gallery', 'chat', 'share']);
+  assert.deepEqual(labelsOf(gallery), ['Gallery', 'Chat', 'Share']);
+  assert.deepEqual(ids(tabsFor(gallery)), ['gallery', 'chat', 'share']);
 });
 
-test('⚠️ every pill says what is behind it, because the senses do not', () => {
-  // Recall is the versions and Touch is the controls: the words under the
-  // pointer are the whole of the explanation, so an empty or circular `what`
-  // leaves a button nobody can read.
+test('⚠️ every page says what is behind it', () => {
+  // The line on its card, under the pointer on its tab, and in the search:
+  // an empty or circular `what` leaves a button nobody can read.
   for (const mode of [...modesFor(game('visual-novel')), ...modesFor(game('quiz'))]) {
     assert.ok(mode.what?.length > 20, `${mode.label} says what it holds`);
     assert.ok(
@@ -144,7 +175,7 @@ test('⚠️ every pill says what is behind it, because the senses do not', () =
   }
 });
 
-test('no two pills read the same', () => {
-  const labels = labelsOf(game('visual-novel'));
-  assert.equal(new Set(labels).size, labels.length);
+test('no two pages read the same', () => {
+  const all = labelsOf(game('visual-novel'));
+  assert.equal(new Set(all).size, all.length);
 });

@@ -5,13 +5,14 @@
 // row in the Crew tab. Your own is your wardrobe, which is where you change
 // it (wardrobe.js), so a press on your own row goes there instead.
 
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import {
-  S, render, api, say, problem, openProject, prefs, urlAs,
+  S, render, api, say, problem, openProject, urlAs, prefs,
 } from './main.js';
 import { avatarFigure, gearSrc } from './avatar.js';
 import { pageLook } from './look.js';
 import { trophyCase } from './quests.js';
+import { searchButton } from './search.js';
 
 // Leaving whatever was open, the usual way, and arriving here — one step, so
 // one Back undoes it. ⚠️ Returned all the way up: it opens a place (spec/ §17).
@@ -59,14 +60,24 @@ export const gearGrid = (gear) => h('div', { class: 'gear-grid' }, ...gear.map((
   h('span', { class: 'gear-name', text: g.name }),
   h('span', { class: 'hint muted', text: `by ${g.maker}` }))));
 
-// The centre pane's own shell, as the studio with no game open has it.
-export const pageBar = (...kids) => h('div', { class: 'bar' },
-  h('button', { class: 'quiet only-narrow', text: '☰ Games', onclick: () => { S.narrowPane = 'games'; render(); } }),
-  !S.sidebar && h('button', {
-    class: 'icon only-wide', text: '☰', title: 'Show games and helpers',
-    onclick: () => { S.sidebar = true; prefs.set('sidebar', 'open'); render(); },
-  }),
-  ...kids);
+// The centre pane's own shell, as the studio with no game open has it: the
+// way to the rest of the studio on a phone, what the page is, and the search
+// at the end of it, as over a game.
+export const pageBar = (...kids) => h('div', { class: 'bar' }, menuButton(), ...kids, searchButton());
+
+// On a phone the sidebar is a page of its own, and this the way to it from
+// whatever is in the centre (narrow.css shows it there and nowhere else).
+// ⚠️ On a phone always, and on a wide screen only while the sidebar is put
+// away, which this brings back.
+export const menuButton = () => h('button', {
+  class: `icon menu-button${S.sidebar ? ' only-narrow' : ''}`,
+  title: 'Games and the rest of the studio', 'aria-label': 'Games and the rest of the studio',
+  onclick: () => {
+    S.narrowPane = 'games';
+    if (!S.sidebar) { S.sidebar = true; prefs.set('sidebar', 'open'); }
+    render();
+  },
+}, icon('menu', 24));
 
 export function renderPerson() {
   const st = S.person;

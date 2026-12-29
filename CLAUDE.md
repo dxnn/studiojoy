@@ -220,18 +220,22 @@ walk into, each paid for once already.
   frames at **every** speed (since 2026-10-05): slow motion is the same
   frames further apart, so a game counting per frame counts the same as at
   1×, and a robot's run replays. The builder is told to count by time, not
-  by frame, which is the half that fixes a 120 Hz screen. ⚠️ It lives under **Play**, a mode, and
-  off Play — or behind the list on a phone — it stays loaded and *paused*
+  by frame, which is the half that fixes a 120 Hz screen. ⚠️ It lives under
+  the **Test** tab — the mode `play` — and
+  off it — or behind the sidebar on a phone — it stays loaded and *paused*
   (`placePreview` tells it, when `playOnScreen` flips), never
   unloaded while a game is open: the builder's shot is taken from it when a
-  message is sent from Speak — so a page that loads paused is handed one
+  message is sent from Chat — so a page that loads paused is handed one
   frame with no time in it, or that shot is a canvas nothing drew on. The
-  fixed frame is cut to the scroller of Play's game side (`clip-path`), or
-  scrolling it slides the frame over the pills. Beside the game from 700px
-  of Play across, under it narrower, each side scrolling on its own, are
+  fixed frame is cut to the scroller of Test's game side (`clip-path`), or
+  scrolling it slides the frame over the tabs. Beside the game from 700px
+  across, under it narrower, each side scrolling on its own, are
   the **tweaks**: config
   values tried in the running game, kept per browser, written only by Save
-  (`public/tweaks.js`), each number with a slider. ⚠️ A tweak reaches a
+  (`public/tweaks.js`), each number with a slider — ⚠️ only the ones a
+  person chose, a set the studio keeps for them (`tweaks_chosen`), and
+  nothing stays changed out of sight: dropping one that is being tried puts
+  it back first, and one being tried is shown whether chosen or not. ⚠️ A tweak reaches a
   plain number only because the games origin serves a config file's `const`
   as `let` (`withLet`, since 2026-11-30): before that, every value the
   builder writes — `const NAME = value;` — was a field that changed nothing.
@@ -257,12 +261,16 @@ walk into, each paid for once already.
   dropped the ~6,000-token penalty a long one used to cost (§14, 2026-09-13).
 - ⚠️ The preamble in `orchestrator.js` names every capability and
   `orchestrator.test.js` asserts each name — a capability an agent is not told
-  about may as well not exist. It names them by the **code's** words, which
-  since 2026-09-04 are no longer the words on the pills: the buttons read
-  Speak, See, Hear, Touch, Files, Recall, Share (spec/ §6; the senses on
-  trial, Files and Share plain since 2026-10-29). The one the preamble says out loud that
-  is not on a pill is `Controls`, so a helper can point somebody at a button
-  that is not there. Deliberate, and one string from being over.
+  about may as well not exist. Where it names a place in the studio it uses
+  the button's word, which since 2026-12-28 is a plain one again — Edit,
+  Test, Controls, *the Achievements page of Edit* — and the test refuses
+  `Share` and `under Play`, which are no longer places in a game. ⚠️ A
+  button renamed is a preamble line to change with it, and a change there
+  wants `probes/probe-prompt-eval.mjs` (two phrases moved on 2026-12-28
+  without it).
+- ⚠️ A game's room cards under Chat each have a box, and it is a plain field
+  that hands its words to the one send — never a second composer, which is
+  one node, built once, holding the draft and the `@` menu (spec/ §6, §17).
 - ⚠️ The quiz, story and achievements editors are shape-locked: a stray extra
   key on an answer, a scene or a rule costs somebody their editor. The
   preamble says so, and the shape modules are shared rather than restated.
@@ -379,11 +387,13 @@ The studio is used by kids. That shapes the interface, not the engineering:
 every technical affordance is present (file tree, versions, diffs, reasoning
 traces, thinking levels), but user-facing strings are plain language and
 destructive actions confirm first. The UI says **helper** where the code says
-**agent**, **editor** where the code says `author`, and **Speak/See/Hear/
-Touch/Files/Recall** where the code says `chat`/`pics`/`hear`/
-`controls`/`code`/`versions` (Share and Play are the same word on both
-sides) — see GLOSSARY.md, and don't let either
-side's words leak across. Anything a person reads takes the interface's word;
+**agent**, **editor** where the code says `author`, and **Pictures/Sounds/
+Files/Test** where the code says `pics`/`hear`/`code`/`play` (Chat,
+Controls, Versions, Scores and Achievements are the same word on both
+sides; the senses — Speak, See, Hear, Touch, Recall — ended 2026-12-28) —
+see GLOSSARY.md, and don't let either
+side's words leak across. ⚠️ The ids never move: they are in every `?mode=`
+link ever sent and in every browser's memory of where it was. Anything a person reads takes the interface's word;
 every id, comment, route and spec paragraph takes the code's.
 
 Three conventions to keep. **A link looks at something, a button changes
@@ -411,9 +421,15 @@ active row) and stays cyan whatever game is open; **pink is a helper**; **gold
 is a number worth looking at** — a score, a version — and nothing else;
 **crimson is danger** and nothing else. A game's own four (`primary`, `accent`,
 `highlight`, `deep` in its `config/look.js`) colour that game's surfaces only:
-the chat pane, the composer, the mode row, Play. ⚠️ Gold is the one
+the chat pane, the composer, the tabs' row, Test. ⚠️ Gold is the one
 to police — the moment it appears on something that is not a number, the
 direction stops working.
+
+⚠️ Two colours gained a job on 2026-12-28, with the four tabs: **violet is
+Edit and green is Test**, beside cyan for the Overview and pink for Chat
+(`tint-<tab>`). Gold and crimson may never become a tab's. The studio's own
+four places are one quiet violet-grey and light in cyan, so they do not
+read as tabs.
 
 ## Current state
 
@@ -470,19 +486,35 @@ specified:
   type's order, each a game-making principle in a kid's words with checks the
   studio ticks from names and asks that land in the composer; the person
   presses to earn one (`projects.stage`, one at a time), the checks never
-  gate, and the builder is told the stamp in one preamble line. Every step
-  is on the Overview, behind the line that says which one the game is on;
+  gate, and the builder is told the stamp in one preamble line. The step
+  the game is on — its principle and checks — is the Overview's *Next step*
+  card, and *Every step* opens them all in place;
   Building has one line of it, which goes there with them open.
-- **The Overview** (`public/overview.js`, spec/ §6, built 2026-12-21): a
-  game's first pill, the map of the rest, everything that can be done with
-  a game one press away. ⚠️ Short on purpose: Play; one list, a line a thing
-  with the one button that changes it — published, who may change it, its
-  type by name, the arc's step, the plan in progress, playtimes; every
-  chat's last line;
-  eight thumbnails; Rename, Fork, Add multiplayer and Archive at the foot.
-  A line says a state and explains nothing, and the arc's steps stay closed
-  until their line is pressed (Budgets, below). Its choices are
-  `gameChoices`, the `···`'s own list. Not what a new game opens on.
+- **Four big buttons** (ideas/big-buttons.md, spec/ §6, §17; built
+  2026-12-28 from a design the operator drew and agreed): a game is four
+  **tabs** — Overview, Chat, Edit, Test — each a coloured tile and a word,
+  opening on cards every time; every other mode is a page inside one, under
+  a bar with the way back. Along the foot on a phone. The game's bar is its
+  name and the **search** (⌘K): things to do in a kid's words, and every
+  game, chat, gallery and person. ⚠️ A game has no `···`: its choices are on
+  the Overview. The sidebar lists nothing in full — New game, the four
+  **places** (Games, Chats, Galleries, Crew; a page of cards each), *Lately*,
+  you — and « puts it away. Chat is two cards, the builder's and the
+  humans', each with the last three things said and a box; ⚠️ nothing makes
+  a third room any more, and a game that has more keeps them as small
+  cards. Test's deck is pause, six speeds, then a tool an icon; beside it
+  only the tweaks you chose. Driven in the MCP browser at 1280 and 390;
+  ⚠️ never on a finger, never in Safari, and `npm run ui`'s three ported
+  files have never been run.
+- **The Overview** (`public/overview.js`, spec/ §6; as cards since
+  2026-12-28): a game's first tab, and the one home of everything that can
+  be done to it. A top card — hero, a sentence from the game's own
+  `SPEC.md` (none made up), type, started, changed, Copy the link, Publish
+  — then Next step, Scores, Versions, Playtimes, Editors (open/closed) and
+  What's inside; Rename, Fork, Archive at the foot. A playtime takes **I'm
+  in** from anybody (`playtime_goers`); ⚠️ who is coming never reaches the
+  games origin. Its choices are `gameChoices`. Not what a new game opens
+  on. Held to 65 of the studio's words (Budgets, below).
 - **Notifications** (`public/notify.js`, §6, ideas/notifications.md): a
   message landing in a room you are not reading, while the studio is not the
   thing on screen. The same decision as the unread mark, made once in
@@ -504,8 +536,8 @@ specified:
   `VAPID_*` in the environment or none; without them the routes are 404 and
   only a live tab is told. Needs a secure origin.
 - **The announcements** (`server/announcements.js`, §3, §6): one chat
-  project with `announce = 1`, heading the Chats tab and pinned over the
-  sidebar only while something in it is unread, written by an admin
+  project with `announce = 1`, heading the Chats page and over the
+  sidebar's Lately only while something in it is unread, written by an admin
   and read and reacted to by everybody. ⚠️ The bell off no longer
   unsubscribes: it keeps the browser for the announcements alone
   (`announcements_only`), so they reach everybody whose browser ever said
@@ -534,7 +566,7 @@ specified:
   **grid** (2026-12-28), `config/level.js` asked about — what is in a
   square, the walk between two, a body kept out of what is solid — ⚠️ and
   the one library that brings an editor: a game holding it has the level
-  editor, whatever its type, from *Add levels* on the Overview. Its version
+  editor, whatever its type, from *Add levels*, a dashed card of Edit. Its version
   2 is a maze's needs: an edge to fall off (`Grid.outside`) and a bounce.
   Tag is played on it, the host picking which of its levels is the arena;
   Roll a ball's template is on it, ⚠️ and a Roll a ball from before keeps
@@ -600,14 +632,14 @@ specified:
   person's **rank**. ⚠️ Settled when asked (`GET /api/quests`), so the first
   ask pays everything already done at once. On the wardrobe, nearest done
   first; a cyan dot marks a game you started that has no hero or no icon, in
-  the sidebar and on See. Fifty chips on an achievement is the most joy it
+  Lately, on its card, on Edit and on Pictures. Fifty chips on an achievement is the most joy it
   gives and makes it a **trophy** — bronze, silver at 100, gold at 200 — in
   the **case** of whoever earns it, on their page. ⚠️ A tweak saved under
   Play is counted on the client's word (`X-Studio-Doing`). Driven in the MCP
   browser at 1280 and 390; never on a finger, never in Safari. A game is
   told its own player's trophies — game, name, icon, `rank`, `tags`, `got` —
   by `Achievements.trophies()` (achievements library v5, `GET /_trophies`),
-  and an achievement takes up to four **tags** under Share. Both seen in the
+  and an achievement takes up to four **tags** on Edit's Achievements page. Both seen in the
   MCP browser: a tag typed, saved and taken off; the call made from a game's
   page signed in, signed out and inside the preview. ⚠️ No game uses it yet.
 - **Avatars** (spec/ §6, ideas/dreams.md §6, built 2026-10-04): a head, a
@@ -643,7 +675,7 @@ specified:
   MCP browser at 1280 and 390 with a real pointer; never on a finger.
 - **Multiplayer** (spec/ §4, §7, built 2026-12-21): any game, of any type,
   played together over the network once a person adds the **multiplayer
-  library** — an extra, from *Add multiplayer* on the Overview. Up to 16
+  library** — an extra, from *Add multiplayer* on the Overview's Playtimes card. Up to 16
   signed-in players in a **room** the studio keeps in memory: seats,
   a host, each player's own state, what all share, and the order changes
   landed in; no game code runs on the server, and ⚠️ a restart ends every
@@ -706,42 +738,41 @@ specified:
 - **One pane** beside the sidebar (since 2026-10-05, spec/ §6 the shell):
   the rail is gone, because on a phone there was only ever room for
   one pane and on a wide screen neither could be closed. The centre is one
-  **mode** at a time — Chat, a game type's editors (Write, Questions), Pics,
-  Hear, Code, Share and, last, **Play**, the game — in a row of pills over it.
+  **mode** at a time (`S.mode`): a tab, or a page inside one (above, *Four
+  big buttons*). Edit's pages: a game type's editors (Write, Questions),
+  Pictures, Sounds, Controls, Achievements, Files.
   The selected thing's fields open **in place**, under the row or cards they
-  belong to, one at a time. Pics shows every picture by kind (a visual novel's
+  belong to, one at a time. Pictures shows every picture by kind (a visual novel's
   Characters and Places, every game's sprites and dressing), opens one full
   width in the pixel editor, and adds one from three buttons rather than a
   dialog — Draw, Upload (straight into the device's picker) and Add from the
-  studio; Hear lists sounds over music, a sound's editor under its row; Code is
+  studio; Sounds lists sounds over music, a sound's editor under its row; Files is
   the tree, opening text and config forms — and on a phone an open file takes
-  the whole pane, ✕ being the way back to the list; Share is the link, the versions,
-  the scoreboard and the achievements editor as one page — the moments a
+  the whole pane, ✕ being the way back to the list; Achievements is the
+  achievements editor — the moments a
   rule can wait for read from the game's own code (`saidMoments`, ⚠️ names
   written out only, and never a comment's), beside the ones the preview
-  hears. The sidebar's games are five groups: started, helped, can help,
+  hears; Scores and Versions are pages of the Overview. Games and Galleries
+  are five groups: started, helped, can help,
   other, archived — ⚠️ *helped* is an editor who did not start it or anybody
   who has asked its builder for something (`helped`, spec/ §6). The pixel editor,
-  the sound editor, the story and the quiz save themselves; Code's text editor
+  the sound editor, the story and the quiz save themselves; Files' text editor
   keeps Save. Everything done to a thing is behind its one `···` (§6,
-  ideas/calm-shell.md). A picture opens on one click, wherever it is pressed;
-  the preview's `···` holds the shape to try the game in, and *Try* opens
-  Play; the camera beside Pin takes the frame on screen as one of the game's
+  ideas/calm-shell.md) — a game's own choices excepted, which are on its
+  Overview. A picture opens on one click, wherever it is pressed;
+  *Shape*, among Test's controls, holds the shape to try the game in, and *Try* opens
+  Test; the camera beside Pin takes the frame on screen as one of the game's
   three reserved images, no upload in it (seen at 1280 and 390, 2D and 3D,
-  ⚠️ never on a finger). ⚠️ The pills are named for the senses — Speak, See, Hear, Touch,
-  Recall, with plain Files, Share and Play — and nothing under them is (spec/
-  §6). On a phone the bar and the pills are the **phone header**: the game's
-  name and `···` on one row, and the **view changer**, ‹ mode ›, holding still
-  over the centre (spec/ §17). Driven at 1280 and 390 in the MCP browser —
-  the paused-off-Play clock measured from inside the game, the shot taken
-  from Speak — never on a finger.
+  ⚠️ never on a finger). Driven at 1280 and 390 in the MCP browser —
+  the paused-off-Test clock measured from inside the game, the shot taken
+  from Chat — never on a finger.
 - **Galleries** (ideas/galleries.md, spec/ §3, §4, §6; 2026-10-27): a
   project kind with no tree — pictures, movies and music in the **media
   store** (`MEDIA_DIR`, by sha256, never deleted, backed up by `npm run
   backup`), named, captioned, ordered, a hero, words and four colours — with
   a game's authors, open flag, archiving and one humans-only room. Their own
-  sidebar tab. The **share link** is built (2026-10-29): the gallery's Share
-  pill makes a secret link on the games origin, and a new one ends the old
+  place. The **share link** is built (2026-10-29): the gallery's Share
+  tab makes a secret link on the games origin, and a new one ends the old
   (spec/ §7). A gallery with any colour picked wears all four, in the studio
   and behind its link, as a person's page does — ⚠️ the Background kept dark
   and the Bright pale, which the link's page did not do before. Steps 5–6 of the plan are still to come: the studio collection
@@ -767,12 +798,15 @@ specified:
 
 Open questions:
 
-- **The modes' names are on trial.** The pills read Speak, See, Hear, Touch,
-  Recall since 2026-09-04; the code and the prompt did not move (spec/ §6).
-  Smell and Taste ended first, on 2026-10-29: they read Share and Files now.
-  What settles the rest is whether Touch and Recall are learned or asked
-  about every time. Ending the trial the other way is one string in
-  `orchestrator.js` (`Controls`).
+- **Lately by last changed, or by what you opened last?** Built as last
+  changed, which needs nothing new kept (ideas/big-buttons.md).
+- **A playtime you have not answered: also in the sidebar,** where you would
+  see it from another game? It is on that game's Overview alone.
+- **The phone's row of tabs and the keyboard**: whether the row should go
+  while a field has the focus, and what is under it on a phone with a home
+  bar. Neither has been seen on a phone.
+- **`tab`, or the plan's word, *section*?** The code and the glossary say
+  tab; the design that was agreed said section.
 - **A transient info panel** sliding in from the right, for a selected thing,
   may come back one day — but it does not translate to a phone, which is why
   the rail went (2026-10-05). On a wide screen the chat and the game are a tab
@@ -810,11 +844,17 @@ Open questions:
 
 ## Budgets (overrides global)
 
-- UI text: the global 50 words a screen holds, with one page let past it by
-  the operator — the **Overview** with a step of its arc opened, where the
-  steps' own words are the point. Closed it is under 50 of the studio's own
-  words, and `test/overview.test.js` holds it there: a new line on that page
-  takes a word from somewhere else on it.
+- UI text: the global 50 words a screen holds, with two pages let past it by
+  the operator. The **Overview**: its cards (2026-12-28, *don't sweat the 50
+  word limit for this, it looks fine*), and a step of its arc opened, where
+  the steps' own words are the point. ⚠️ It is still guarded: at most 65 of
+  the studio's own words with nothing opened, held by
+  `test/overview.test.js`, so a new line on that page takes a word from
+  somewhere else on it. The game's own words are not counted. And the
+  **wardrobe** (2026-12-29), which is a person's whole page — quests, rank,
+  trophies and gear; no test counts it.
+- ⚠️ Not let past, and over: the **search**'s empty state, about 75 of the
+  studio's words (spec/ §6).
 
 ## Git policy (overrides global)
 

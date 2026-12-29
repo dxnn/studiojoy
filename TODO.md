@@ -167,9 +167,14 @@ deliberately deferred.
   (ideas/galleries.md, 5)
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
-- thin out the crowded menus — icons on the pills, gaps between groups, a
-  search for things to do — as a design pass (ideas/calm-shell.md; held by
-  Dann, 2026-12-28)
+- feel the four tabs on a real phone and in Safari, and run `npm run ui`
+  (three files ported to the new shell and never run): the row of tabs
+  against the keyboard and the home bar, three columns of cards at 861 to
+  1,100px, a pale hero under a pale name (ideas/big-buttons.md, *To check*)
 - build the meta game in the studio: an adventure that uses everyone's
   trophies — a game is told only its own player's today, so it needs a
-  second call, by alias (ideas/quests.md §7)
+  second call, by alias, built with it (ideas/quests.md §7; Dann said yes
+  to the call, 2026-12-29)
+- let a helper help with anything, anywhere in the studio — not only a
+  game's own Building — found from wherever you are. Dann wants to think it
+  through first (2026-12-28)

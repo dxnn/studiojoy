@@ -1,8 +1,10 @@
-// Share's achievements (public/achievements-form.js, spec/ §6) as they were
-// asked for on 2026-12-27: one heading; nothing about saving until something
+// A game's achievements (public/achievements-form.js, spec/ §6) as they were
+// asked for on 2026-12-27: said once; nothing about saving until something
 // has changed; the way to the file itself, on the left; an open achievement
 // saying its joy as a number and who holds it; and the file's text, closed,
-// going back to Share as the note over it says.
+// going back to them as the note over it says. They were a section of Share
+// until 2026-12-28 and are a page of Edit now; the link that was Share's
+// first section is on the Overview.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,8 +64,8 @@ globalThis.fetch = async (url, opts = {}) => {
   return new Response('{}', { headers: JSON_TYPE });
 };
 
-// A game on Share, each test its own, since what the studio said about a
-// game's holders is kept for half a minute.
+// A game on its Achievements page, each test its own, since what the studio
+// said about a game's holders is kept for half a minute.
 let games = 0;
 function share(extra = {}) {
   games += 1;
@@ -71,12 +73,15 @@ function share(extra = {}) {
   const read = achievementsModel(TEXT);
   assert.equal(read.ok, true, read.reason);
   Object.assign(S, {
-    slug, mode: 'share', open: null, draw: null, sound: null, dialog: null, menu: null, banner: null,
-    realNames: false, chats: [], chat: null, scores: [],
+    slug, mode: 'achievements', open: null, draw: null, sound: null, dialog: null, menu: null, banner: null,
+    realNames: false, chats: [], chat: null, scores: [], history: [], projects: [], people: [],
+    me: { id: 1, display_name: 'Dann', avatar: {} },
+    icons: new Map(), images: { hero: null, chat: null },
     files: [{ path: FILE, text: true }],
     project: {
       slug, name: 'Tank', kind: 'game', type: null, can_edit: true, archived: false, agents: [], messages: [],
-      mine: true, published: false, scores_on: true, play_url: 'http://games.test/tank/', ...extra,
+      mine: true, originator: true, published: false, scores_on: true, play_url: 'http://games.test/tank/',
+      authors: [{ id: 1, display_name: 'Dann' }], started_by: 1, open_edit: true, playtimes: [], ...extra,
     },
     achievements: {
       text: TEXT, etag: '"1"', model: { entries: read.entries }, dirty: false,
@@ -87,27 +92,33 @@ function share(extra = {}) {
 
 test('the link says one thing, published or not; Publish is green and Unpublish red', () => {
   held = [];
-  const card = (extra) => withClass(share(extra), 'link-card')[0];
+  // On the Overview, at the top, beside the game's picture.
+  const card = (extra) => {
+    share(extra);
+    S.mode = 'overview';
+    return withClass(renderModeBody(), 'overview-top')[0];
+  };
   for (const published of [false, true]) {
     const tree = card({ published });
-    assert.equal(textOf(withClass(tree, 'hint')[0]), 'Anyone with this link can play this game');
-    const press1 = all(tree).find((n) => n.tag === 'button');
+    const [copy, press1] = all(tree).filter((n) => n.tag === 'button');
+    assert.equal(textOf(copy), 'Copy the link');
+    assert.match(copy.attrs.title, /^Anyone with this link can play this game\n/);
     assert.equal(textOf(press1), published ? 'Unpublish' : 'Publish');
     assert.equal(hasClass(press1, 'ok') && hasClass(press1, 'filled'), !published, 'green to publish');
     assert.equal(hasClass(press1, 'danger'), published, 'red to take it off');
+    assert.equal(withClass(tree, 'pill').map(textOf).join(), published ? 'Published' : '', 'the state, said');
   }
-  // Somebody else's game: the words, and no button to wonder about.
-  assert.equal(all(card({ mine: false })).filter((n) => n.tag === 'button').length, 0);
+  // Somebody else's game: the link, and no button to wonder about.
+  assert.deepEqual(all(card({ mine: false, originator: false })).filter((n) => n.tag === 'button').map(textOf), ['Copy the link']);
 });
 
-test('Share says Achievements once, and nothing about saving until something changed', () => {
+test('the page says Achievements once, and nothing about saving until something changed', () => {
   held = [];
   const tree = share();
-  assert.deepEqual(
-    withClass(tree, 'section-label').map(textOf), ['The link', 'Achievements', 'Scoreboard'],
-  );
-  assert.equal(all(tree).filter((n) => textOf(n) === 'Achievements').length, 1, 'said once');
-  assert.doesNotMatch(textOf(tree), /kept forever|2 achievements/);
+  // Its name is on the bar over it (chat.js, subBar): the page has no
+  // heading of its own, and nothing else of Share's came with it.
+  assert.deepEqual(withClass(tree, 'section-label').map(textOf), []);
+  assert.doesNotMatch(words(tree), /Achievements|kept forever|2 achievements|Scoreboard|The link/);
 
   // The way to the file, first in the bar; Save and its words are there for
   // `commit` to show, and not shown.
@@ -116,7 +127,7 @@ test('Share says Achievements once, and nothing about saving until something cha
   assert.ok(hasClass(bar.children[0], 'link'));
   assert.equal(byId(tree, 'ach-save').attrs.hidden, '');
   assert.equal(byId(tree, 'ach-status').attrs.hidden, '');
-  assert.doesNotMatch(textOf(tree), /Saved/);
+  assert.doesNotMatch(words(tree), /Saved/);
   assert.ok(!all(tree).some((n) => n.disabled && n.tag === 'button' && textOf(n) === 'Save'), 'nothing greyed');
 });
 
@@ -344,7 +355,7 @@ test('the moments to wait for are the ones the game’s code names, before anybo
   press(withClass(tree, 'ach-row')[0]);
   tree = renderModeBody();
   assert.match(textOf(withClass(tree, 'ach-open')[0]), /The game says: level · pop · run-over/);
-  assert.doesNotMatch(textOf(tree), /Play the game in the preview/);
+  assert.doesNotMatch(words(tree), /Play the game in the preview/);
 
   // A game whose code names none says so, and what to do about it.
   said = [];
@@ -357,21 +368,21 @@ test('the moments to wait for are the ones the game’s code names, before anybo
 
 /* The file itself ------------------------------------------------------------ */
 
-test('⚠️ the achievements’ text, closed, goes back to Share — ✕ and Save and close alike', async () => {
+test('⚠️ the achievements’ text, closed, goes back to them — ✕ and Save and close alike', async () => {
   held = [];
   share();
   await press(button(renderModeBody(), 'Edit the achievements.js file directly'));
   assert.equal(S.mode, 'code');
   assert.equal(S.open.path, FILE);
   let tree = renderFilesTab();
-  assert.match(words(tree), /This is the text behind the achievements under Share\. Close it here to go back to editing there\./);
+  assert.match(words(tree), /This is the text behind the achievements under Edit\. Close it here to go back to editing there\./);
   // Nothing changed: nothing about saving on screen.
   assert.equal(byId(tree, 'save-bar').attrs.hidden, '');
   assert.doesNotMatch(words(tree).replace(textOf(byId(tree, 'save-bar')), ''), /Saved|Save/);
 
   await press(withClass(tree, 'icon').find((b) => textOf(b) === '✕'));
   assert.equal(S.open, null);
-  assert.equal(S.mode, 'share', '✕ goes back');
+  assert.equal(S.mode, 'achievements', '✕ goes back');
 
   // Changed: Save and close goes back the same way, once the save has landed.
   await press(button(renderModeBody(), 'Edit the achievements.js file directly'));
@@ -383,7 +394,7 @@ test('⚠️ the achievements’ text, closed, goes back to Share — ✕ and Sa
   await press(button(tree, 'Save and close'));
   assert.ok(asked.includes(`PUT /api/projects/${S.slug}/files/${FILE}`));
   assert.equal(S.open, null);
-  assert.equal(S.mode, 'share', 'Save and close goes back');
+  assert.equal(S.mode, 'achievements', 'Save and close goes back');
 });
 
 test('opened from the list under Files, it closes to the list and promises nothing else', async () => {
@@ -393,7 +404,7 @@ test('opened from the list under Files, it closes to the list and promises nothi
   await openFile(FILE);
   assert.equal(S.open.back, null);
   const tree = renderFilesTab();
-  assert.match(words(tree), /This is the text behind the achievements under Share\./);
+  assert.match(words(tree), /This is the text behind the achievements under Edit\./);
   assert.doesNotMatch(words(tree), /go back to editing there/);
   await press(withClass(tree, 'icon').find((b) => textOf(b) === '✕'));
   assert.equal(S.open, null);

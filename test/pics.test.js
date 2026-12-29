@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  install, all, withClass, pressable, hasClass, conventionBreaks, goldIn, press,
+  install, all, withClass, pressable, hasClass, conventionBreaks, goldIn, press, textOf,
 } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
@@ -145,14 +145,14 @@ test('a dressing is drawn here, brought from the device, or picked off the shelf
   S.dialog = null;
 });
 
-// The third way to a dressing: the camera under Play (preview-player.js),
+// The third way to a dressing: the camera under Test (preview-player.js),
 // which takes the frame on screen and asks only which of the three it is.
 const camera = (canEdit) => {
   pics([], { canEdit });
-  return renderPlayerControls().find((n) => n?.textContent === '📷');
+  return renderPlayerControls().find((n) => n && textOf(n) === 'Picture');
 };
 
-test('the camera under Play is for whoever may change the game, and nobody else is shown it', () => {
+test('the camera under Test is for whoever may change the game, and nobody else is shown it', () => {
   assert.ok(pressable(camera(true)), 'an editor has it');
   assert.equal(camera(false), undefined, 'somebody looking has no button they cannot press');
 });

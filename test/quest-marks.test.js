@@ -18,7 +18,9 @@ globalThis.localStorage = {
 
 const { S } = await import('../public/main.js');
 const { renderSidebar } = await import('../public/sidebar.js');
-const { renderModes } = await import('../public/chat.js');
+const { renderTabs } = await import('../public/chat.js');
+const { renderEdit } = await import('../public/edit.js');
+const { renderPlace } = await import('../public/places.js');
 const {
   needsDressing, questSection, trophyCase, doneWords,
 } = await import('../public/quests.js');
@@ -48,38 +50,51 @@ test('the dot is for a game you started that is not dressed, and no other', () =
   S.files = [];
 });
 
-test('the sidebar wears the dot on that game’s row alone, in the studio’s cyan', () => {
+// The trail's first step, wherever the game is listed: its row in Lately and
+// its card on the Games page.
+test('the sidebar and the Games page wear the dot on that game alone, in the studio’s cyan', () => {
   Object.assign(S, {
     me: { id: 1, display_name: 'Dann', admin: false },
     projects: [
       game('bare'),
       game('dressed', { has_hero: true, has_icon: true }),
-      game('theirs', { originator: false, mine: false }),
+      game('theirs', { originator: false, mine: false, helped: true }),
     ],
-    icons: new Map(), people: [], agents: [], sideTab: 'games', sideFind: '', sidebar: true,
-    narrowPane: null, slug: null, project: null,
+    icons: new Map(), heroes: new Map(), people: [], agents: [], place: 'games',
+    narrowPane: null, slug: null, project: null, wardrobe: null, person: null, decorations: null,
   });
-  const rows = all(renderSidebar()).filter((n) => hasClass(n, 'item'));
-  const dotted = rows.filter((r) => withClass(r, 'quest-dot').length).map((r) => withClass(r, 'iname')[0].textContent);
-  assert.deepEqual(dotted, ['bare']);
-  const dot = withClass(rows.find((r) => textOf(r).includes('bare')), 'quest-dot')[0];
-  assert.match(dot.attrs.title, /Not dressed yet/);
-  assert.equal(textOf(dot), '', 'a dot, not a word');
+  for (const [tree, row] of [[renderSidebar(), 'lately-row'], [renderPlace(), 'thing-card']]) {
+    const rows = withClass(tree, row);
+    assert.equal(rows.length, 3);
+    const dotted = rows.filter((r) => withClass(r, 'quest-dot').length).map((r) => textOf(withClass(r, 'lately-name')[0]));
+    assert.deepEqual(dotted, ['bare'], row);
+    const dot = withClass(rows.find((r) => textOf(r).includes('bare')), 'quest-dot')[0];
+    assert.match(dot.attrs.title, /Not dressed yet/);
+    assert.equal(textOf(dot), '', 'a dot, not a word');
+  }
 });
 
-test('See carries the dot while you are somewhere else in the game', () => {
+// The next two steps: the Edit tab, while you are somewhere else in the
+// game, and then the Pictures card on it — where it is dressed.
+test('Edit carries the dot while you are somewhere else in the game, and then Pictures’ card does', () => {
   const p = { ...game('bare'), can_edit: true, chats: [] };
   Object.assign(S, {
-    slug: 'bare', project: p, files: [{ path: 'index.html' }], chats: [], mode: 'chat',
+    slug: 'bare', project: p, files: [{ path: 'index.html' }], chats: [], mode: 'chat', room: false, find: null,
   });
-  const pill = (label) => all(renderModes(p)).find((n) => n.tag === 'button' && textOf(n).startsWith(label));
-  assert.equal(withClass(pill('See'), 'quest-dot').length, 1);
-  assert.equal(withClass(pill('Play'), 'quest-dot').length, 0);
+  const tab = (label) => withClass(renderTabs(p), 'tab').find((n) => textOf(n).startsWith(label));
+  assert.equal(withClass(tab('Edit'), 'quest-dot').length, 1);
+  assert.equal(withClass(tab('Test'), 'quest-dot').length, 0);
+  S.mode = 'edit';
+  assert.equal(withClass(tab('Edit'), 'quest-dot').length, 0, 'you are in it: the card says the rest');
+  const cards = () => withClass(renderEdit(), 'edit-card').filter((c) => withClass(c, 'quest-dot').length);
+  assert.deepEqual(cards().map((c) => textOf(c).slice(0, 8)), ['Pictures']);
   S.mode = 'pics';
-  assert.equal(withClass(pill('See'), 'quest-dot').length, 0, 'you are looking at it');
+  assert.equal(withClass(tab('Edit'), 'quest-dot').length, 0, 'you are looking at it');
   S.mode = 'chat';
   S.files = [{ path: 'hero.png' }, { path: 'icon.png' }];
-  assert.equal(withClass(pill('See'), 'quest-dot').length, 0, 'dressed');
+  assert.equal(withClass(tab('Edit'), 'quest-dot').length, 0, 'dressed');
+  S.mode = 'edit';
+  assert.equal(cards().length, 0);
   Object.assign(S, { slug: null, project: null, files: [] });
 });
 
@@ -125,7 +140,7 @@ test('your page says your rank, and the quests nearest done first', () => {
   // Dressing is one the studio can take you to: the game that needs it.
   const dressed = withClass(page, 'quest').find((n) => textOf(n).startsWith('dressed'));
   const go = all(dressed).find((n) => n.tag === 'button');
-  assert.match(go.attrs.title, /Open bare on See/);
+  assert.match(go.attrs.title, /Open bare on Pictures/);
   assert.equal(all(withClass(page, 'quest')[0]).some((n) => n.tag === 'button'), false, 'nowhere in particular, no button');
   S.quests = null;
   assert.equal(questSection({}), null, 'nothing until the studio has said');

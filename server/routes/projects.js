@@ -35,6 +35,7 @@ import { arcFor } from '../../public/arc.js';
 import { settleJoy } from '../joy.js';
 import { planGlance } from '../plans.js';
 import { upcomingPlaytimes } from '../playtimes.js';
+import { chosenTweaks } from './tweaks.js';
 
 const MAX_PROJECT_NAME = 200;
 const RECENT_MESSAGES = 100;
@@ -58,6 +59,47 @@ function typeOf(ctx, row) {
 // who they are from, as a message says it. The person's name without minding
 // `deleted`, as messagePublic does: what somebody said is still theirs after
 // they have left.
+// The last few things said in a chat, oldest first, for its card under Chat
+// (public/chat.js, roomCard): who, and the first 160 characters. Never a
+// piece's row — those are behind their plan card in the thread as well.
+const RECENT = 3;
+function recentSaid(db, chatId) {
+  return db
+    .prepare(
+      `SELECT m.id, m.body, m.kind, m.user_id, m.agent_id,
+              u.display_name AS user_name, a.name AS agent_name
+         FROM messages m
+         LEFT JOIN users u ON u.id = m.user_id
+         LEFT JOIN agents a ON a.id = m.agent_id
+        WHERE m.chat_id = ? AND m.plan_message_id IS NULL AND m.body <> ''
+        ORDER BY m.id DESC LIMIT ?`,
+    )
+    .all(chatId, RECENT)
+    .reverse()
+    .map((m) => ({ ...m, body: m.body.slice(0, 160) }));
+}
+
+// What a game says it is, from its own SPEC.md: the first paragraph of plain
+// words under its heading, cut at two sentences. ⚠️ Nothing is made up: no
+// file, or a file that opens on a list, is no sentence at all.
+const ABOUT_CHARS = 240;
+export function aboutFrom(text) {
+  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  const prose = blocks.find((b) => !/^(#|[-*+] |\d+\. |\||```|>)/.test(b) && !b.endsWith(':'));
+  if (!prose) return null;
+  const plain = prose.replace(/\s+/g, ' ').replace(/\*\*|__|`/g, '');
+  const two = plain.match(/^(?:.*?[.!?](?=\s|$)){1,2}/)?.[0] ?? plain;
+  return two.length > ABOUT_CHARS ? `${two.slice(0, ABOUT_CHARS - 1).trimEnd()}…` : two;
+}
+
+function aboutGame(dir) {
+  try {
+    return aboutFrom(fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8').slice(0, 4096));
+  } catch {
+    return null;
+  }
+}
+
 function lastSaid(db, column, id) {
   const last = db
     .prepare(
@@ -128,6 +170,8 @@ function projectPublic(ctx, row, user = null) {
     // Whether you made it. The one thing that is the originator's alone is
     // archiving (§11), and the ··· needs to know before offering it.
     originator: user ? row.created_by === user.id : false,
+    // …and who did, for the Overview's list of editors, which says so.
+    started_by: row.created_by,
     // Whether you have had a hand in it without being one of its editors
     // (`hasHelped`, below): the sidebar's *you helped* group.
     helped: user ? hasHelped(db, row, user.id) : false,
@@ -357,8 +401,14 @@ export function projectRoutes(r) {
           mentions: unseenInChat(ctx.db, user.id, c.id),
           unread: chatHasUnread(ctx.db, user.id, c.id),
           ...last,
+          // …and the last few, for its card under Chat.
+          recent: recentSaid(ctx.db, c.id),
         };
       }),
+      // What the game says it is, for the top of its Overview.
+      about: treeless ? null : aboutGame(dir),
+      // Which tweaks this person chose to see beside it, or null for never.
+      tweaks_chosen: treeless ? null : chosenTweaks(ctx.db, user.id, project.id),
       chat: chatPublic(chat),
       // The plan the game is in the middle of, whichever chat it is in, or
       // null (the Overview's Building; a `plan.update` keeps it current).

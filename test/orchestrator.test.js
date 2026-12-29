@@ -826,7 +826,8 @@ test('the context carries the tree and the brief, and the pin rides the last mes
   // on the button, so renaming one in the interface fails here.
   assert.match(system, /"quiz editor"/);
   assert.match(system, /"story editor"/);
-  assert.match(system, /"achievements editor", the Achievements part of/);
+  assert.match(system, /"achievements editor", the Achievements page of Edit/);
+  assert.doesNotMatch(system, /\bShare\b|under Play\b/, 'neither is a place in a game any more');
   assert.match(system, /config\/controls\.js as "Controls"/);
   assert.match(system, /config\/story\.js/);
   assert.match(system, /config\/achievements\.js/);

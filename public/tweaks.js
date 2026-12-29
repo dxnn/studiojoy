@@ -10,12 +10,12 @@
 // as a copy of the file: somebody else's change to the same file meanwhile is
 // kept, because Save splices each tweak into the file as it is then.
 
-import { h } from './dom.js';
+import { h, icon, tile } from './dom.js';
 import {
-  S, send, say, render, frozen, prefs, encodePath, problem,
+  S, api, send, say, render, frozen, prefs, encodePath, problem,
 } from './main.js';
 import {
-  parseConfigFile, literalFor, spliceValue, isConfigPath,
+  parseConfigFile, literalFor, spliceValue, isConfigPath, headingOver,
 } from './config-file.js';
 import { configRows, nodeAt } from './config-form.js';
 import { settlePlayer } from './preview-player.js';
@@ -135,15 +135,14 @@ function setTweak(path, at, kind, raw, input) {
   else if (kind === 'boolean') render();
 }
 
-const fileHead = (path, open, tried) => `${open ? '▾' : '▸'} ${path}${tried ? ` · ${tried} tried` : ''}`;
-
-// One number's row and its file's count, patched as paintCount patches the
-// total: the row is the field's, and the file's head is just before its body.
+// One number's row, patched as paintCount patches the total: the row is the
+// field's.
 function paintRow(path, key, input) {
-  const fileTweaks = stored().list[path] ?? {};
-  input.closest('.cfg-row')?.classList.toggle('tweaked', Boolean(fileTweaks[key]));
-  const head = input.closest('.tweaks-body')?.previousElementSibling;
-  if (head) head.textContent = fileHead(path, true, Object.keys(fileTweaks).length);
+  const changed = Boolean((stored().list[path] ?? {})[key]);
+  input.closest('.cfg-row')?.classList.toggle('tweaked', changed);
+  // What it was, and the way back to that, are in the row all along
+  // (fileRows): shown while it is changed.
+  for (const tool of input.closest('.tweak')?.querySelectorAll('.was, .tweak-back') ?? []) tool.hidden = !changed;
 }
 
 function tweakedValue(path, at, node) {
@@ -156,7 +155,7 @@ function tweakedValue(path, at, node) {
 function paintCount() {
   const n = count();
   const status = document.getElementById('tweaks-count');
-  if (status) status.textContent = n ? `${n} tried, not saved` : '';
+  if (status) status.textContent = n ? `${n} changed` : '';
   for (const id of ['tweaks-save', 'tweaks-undo']) {
     const button = document.getElementById(id);
     if (button) button.hidden = n === 0;
@@ -205,63 +204,227 @@ export function tweaksChanged(paths) {
   }
 }
 
-const opened = new Map(); // `${slug}:${path}` -> open or not, this visit
+/* Which ones are shown ------------------------------------------------------- */
 
-function renderFile(path) {
-  const key = `${S.slug}:${path}`;
-  const open = opened.has(key) ? opened.get(key) : path === FIRST_OPEN;
-  const text = textOf(path);
-  if (open && text === undefined) readText(S.slug, path);
-  const fileTweaks = stored().list[path] ?? {};
-  const tried = Object.keys(fileTweaks).length;
-  const head = h('button', {
-    class: 'link tweaks-file', text: fileHead(path, open, tried),
-    onclick: () => { opened.set(key, !open); render(); },
+// The panel shows the tweaks somebody chose and no others (spec/ §6, since
+// 2026-12-28): a game has dozens of numbers and a person is trying three.
+// ⚠️ Theirs for that game wherever they open it, so the studio keeps it
+// (`tweaks_chosen` on the open project, server/routes/tweaks.js) — unlike
+// what is being tried, which is this browser's. Each is a file and the path
+// to the value in it; one whose value has left the file is not shown and
+// not forgotten. Until somebody chooses, a game shows the first few numbers
+// of its play file, so the panel is never empty the first time it is seen.
+const STARTER = 6;
+const idOf = (path, at) => `${path}#${at.join('.')}`;
+
+// Every plain number in a file's declarations, in the file's order.
+const numbersIn = (node, at) => (node.kind === 'number' ? [at]
+  : node.kind === 'object' ? node.props.flatMap((p) => numbersIn(p.node, [...at, p.key]))
+    : node.kind === 'array' ? node.items.flatMap((item, i) => numbersIn(item, [...at, i])) : []);
+
+function starter() {
+  const text = textOf(FIRST_OPEN);
+  const parsed = text === undefined ? null : parseConfigFile(text);
+  if (!parsed?.ok) return [];
+  return parsed.decls.flatMap((d) => numbersIn(d.node, [d.name])).slice(0, STARTER)
+    .map((at) => ({ path: FIRST_OPEN, at }));
+}
+
+const chosen = () => (Array.isArray(S.project?.tweaks_chosen) ? S.project.tweaks_chosen : starter());
+// What this browser is trying, as the chosen are kept: a file and where.
+const trying = () => Object.entries(stored().list)
+  .flatMap(([path, tweaks]) => Object.values(tweaks).map((t) => ({ path, at: t.at })));
+// What is beside the game: the chosen — ⚠️ and whatever is being tried,
+// chosen or not, so nothing stays changed out of sight. The set is a
+// person's, on every device, and what is tried is one browser's: another
+// browser can drop a value this one has changed.
+const beside = () => [...chosen(), ...trying()];
+const shown = () => new Set(beside().map((c) => idOf(c.path, c.at)));
+
+// Shown at once and then told to the studio: a tick is not worth waiting
+// for, and one that could not be kept says so.
+function choose(path, at, on, { quiet = false } = {}) {
+  const id = idOf(path, at);
+  const list = chosen().filter((c) => idOf(c.path, c.at) !== id);
+  if (on) list.push({ path, at });
+  S.project.tweaks_chosen = list;
+  if (!quiet) render();
+  return api('PUT', `/api/projects/${S.slug}/tweaks/chosen`, { chosen: list }).then((res) => {
+    if (!res.ok) say(problem(res, 'Could not keep that choice.'), true);
   });
-  if (!open) return head;
-  if (text === undefined) return [head, h('div', { class: 'hint muted', text: 'Reading…' })];
-  const parsed = parseConfigFile(tweakedText(text, fileTweaks));
-  if (!parsed.ok) return [head, h('div', { class: 'hint muted', text: `Not as fields: ${parsed.reason}` })];
+}
+
+// A key read as words — `PLANK_SHAKE` is *Plank shake*, `jumpSound` *Jump
+// sound*, the third of a list *#3* — less the name of the group it is in,
+// which a file has one of and a person never says.
+const asWords = (key) => (typeof key === 'number' ? `#${key + 1}`
+  : String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim().toLowerCase());
+const titled = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+export const tweakName = (at) => titled((at.length > 1 ? at.slice(1) : at).map(asWords).join(' '));
+
+// Choosing: every tweak there is, a tick beside each, and a box that finds
+// one by name. By game, for this visit.
+const choosing = new Set();
+const finding = new Map();
+
+// One file's rows: the chosen ones, each with the way to put it back and to
+// stop showing it — or, while choosing, every one that answers the box, with
+// its tick. Null when it has none to show, or has not been read yet.
+function fileRows(path, { pick, find }) {
+  const text = textOf(path);
+  if (text === undefined) return null;
+  const fileTweaks = stored().list[path] ?? {};
+  const tried = tweakedText(text, fileTweaks);
+  const parsed = parseConfigFile(tried);
+  if (!parsed.ok) return null;
   const own = parseConfigFile(text);
+  const ownAt = (at) => (own.ok ? nodeAt(own.decls, at) : null);
+  // Beside the game is the chosen and the tried; a tick says chosen alone.
+  const set = shown();
+  const picked = new Set(chosen().map((c) => idOf(c.path, c.at)));
+  // What the rows being walked are under, while choosing: the comment over
+  // their run of values (`// Jumping`), else the group they are in, else the
+  // file — *Play*, for config/play.js. Said once, over the first row shown.
+  let group = titled(asWords(path.replace(/^.*\//, '').replace(/\.js$/, '')));
+  let said = null;
   const how = {
-    set: (at, kind, raw, input) => setTweak(path, at, kind, raw, input),
+    flat: true,
+    label: tweakName,
+    // The comment over a run is the run's name, said once over it (below):
+    // it is not also the line of the value it happens to sit on.
+    comment: (node) => {
+      const over = headingOver(tried, node.start);
+      return over && node.comment?.endsWith(over) ? null : node.comment;
+    },
+    // ⚠️ Changing one chooses it: a number tried is a number wanted beside
+    // the game. Its tick is set in place, since a render would take the
+    // field out from under the hand that is on it.
+    set: (at, kind, raw, input) => {
+      setTweak(path, at, kind, raw, input);
+      if (!pick || chosen().some((c) => idOf(c.path, c.at) === idOf(path, at))) return;
+      choose(path, at, true, { quiet: Boolean(input) });
+      const tick = input?.closest('.tweak')?.querySelector('input[type=checkbox]');
+      if (tick) tick.checked = true;
+    },
     typing: () => {},
     id: (at) => `tweak.${path}.${at.join('.')}`,
     marked: (at) => Boolean(fileTweaks[at.join('.')]),
     // The file's own number, which a slider is laid out around: never the
     // one being tried, or the range would move each time the rows are drawn.
-    base: (at) => {
-      const node = own.ok ? nodeAt(own.decls, at) : null;
-      return node?.kind === 'number' ? node.value : null;
+    base: (at) => (ownAt(at)?.kind === 'number' ? ownAt(at).value : null),
+    wrap: (at, row, node) => {
+      const id = idOf(path, at);
+      const key = at.join('.');
+      const name = tweakName(at);
+      const was = ownAt(at);
+      // ⚠️ Asked when it is pressed, never remembered from when the row was
+      // drawn: a number changed lights its row in place (paintRow), with no
+      // render in between to tell a closure about it.
+      const back = () => {
+        const tweak = stored().list[path]?.[key];
+        if (tweak && was) setTweak(path, at, tweak.kind, String(was.value));
+      };
+      // ⚠️ Out of the set, and one being tried is put back first: nothing
+      // stays changed out of sight.
+      const drop = () => { back(); return choose(path, at, false); };
+      group = headingOver(tried, node.start) ?? group;
+      if (pick) {
+        if (find && !`${name} ${at.join(' ')} ${node.comment ?? ''}`.toLowerCase().includes(find)) return null;
+        const on = picked.has(id);
+        const box = h('input', {
+          type: 'checkbox', 'aria-label': `Show ${name} beside the game`,
+          onchange: (e) => (e.currentTarget.checked ? choose(path, at, true) : drop()),
+        });
+        box.checked = on;
+        const label = group === said ? null : h('div', { class: 'section-label', text: group });
+        said = group;
+        // Touching one chooses it — anywhere on it that is not a control of
+        // its own, which does what it does.
+        return [label, h('div', {
+          class: `tweak pick${on ? ' on' : ''}`,
+          onclick: (e) => {
+            if (e.target?.closest?.('input, select, textarea, button')) return undefined;
+            return on ? drop() : choose(path, at, true);
+          },
+        }, box, row)];
+      }
+      if (!set.has(id)) return null;
+      // What the file says and the way back to it: in every row, and shown
+      // only while the value is being tried — which paintRow does in place.
+      const changed = Boolean(fileTweaks[key]);
+      return h('div', { class: 'tweak' }, row, h('div', { class: 'tweak-tools' },
+        was ? h('span', { class: 'hint muted was', text: `was ${was.value}`, hidden: !changed }) : null,
+        was ? h('button', {
+          class: 'icon tweak-back', title: `Put ${name} back`, 'aria-label': `Put ${name} back`, hidden: !changed,
+          onclick: () => { back(); render(); },
+        }, icon('reset', 18)) : null,
+        h('button', {
+          class: 'icon', title: `Stop showing ${name}`, 'aria-label': `Stop showing ${name}`, onclick: drop,
+        }, icon('close', 18))));
     },
   };
-  // `cfg` for the config form's own layout: these are its rows.
-  return [head, h('div', { class: 'tweaks-body cfg' }, parsed.decls.map((d) => configRows(d.name, d.node, [d.name], how)))];
+  const rows = parsed.decls.flatMap((d) => {
+    if (d.node.kind === 'object' || d.node.kind === 'array') group = titled(asWords(d.name));
+    return configRows(d.name, d.node, [d.name], how) ?? [];
+  }).flat(Infinity).filter(Boolean);
+  return rows.length ? rows : null;
 }
 
-// Under the preview, when nothing in the centre has claimed the rail: the
-// game's tuning files, one open to begin with.
+// Beside the game under Test, or under it where there is no room beside
+// (preview.css): the tweaks somebody chose, and Choose for the rest.
 export function renderTweaks() {
   const files = S.files.map((f) => f.path).filter(tweakable).sort((a, b) => (
     (a === FIRST_OPEN ? -1 : b === FIRST_OPEN ? 1 : a.localeCompare(b))));
   if (!files.length) return null;
   const n = count();
-  return h('div', { class: 'scroll tweaks', 'data-scroll': 'tweaks' },
+  const pick = choosing.has(S.slug);
+  const find = (finding.get(S.slug) ?? '').trim().toLowerCase();
+  // Only the files that are needed are read: all of them to choose from, and
+  // otherwise the ones a chosen tweak is in, or one being tried — the play
+  // file until one is.
+  const held = beside();
+  const needed = files.filter((path) => pick || path === FIRST_OPEN || held.some((c) => c.path === path));
+  const unread = needed.filter((path) => textOf(path) === undefined);
+  for (const path of unread) readText(S.slug, path);
+  const groups = needed.map((path) => ({ path, rows: fileRows(path, { pick, find }) })).filter((g) => g.rows);
+  const box = h('input', {
+    id: 'tweaks-find', type: 'search', placeholder: 'Find a tweak', 'aria-label': 'Find a tweak',
+    oninput: (e) => { finding.set(S.slug, e.currentTarget.value); render(); },
+  });
+  box.value = finding.get(S.slug) ?? '';
+  return h('div', { class: `scroll tweaks${pick ? ' picking' : ''}`, 'data-scroll': 'tweaks' },
     h('div', { class: 'tweaks-head' },
-      h('span', { class: 'section-label', text: 'Tweaks' }),
-      h('span', { class: 'hint muted', id: 'tweaks-count', text: n ? `${n} tried, not saved` : '' })),
-    h('p', {
-      class: 'hint muted',
-      text: 'Try numbers here: the game takes them at once, and nothing changes for good until you save.',
-    }),
-    ...files.flatMap((path) => [renderFile(path)].flat()),
-    h('div', { class: 'row tweaks-bar' },
+      tile('tweaks', { tint: 'play' }),
+      h('h3', { text: pick ? 'Choose tweaks' : 'Tweaks' }),
+      h('div', { class: 'spacer' }),
       h('button', {
-        class: 'quiet tiny', id: 'tweaks-undo', text: 'Undo', hidden: n === 0,
+        class: pick ? 'filled' : 'quiet',
+        title: pick ? 'Back to the ones you chose' : 'Everything the game can be tuned by: tick the ones to show here',
+        // What was typed to find one goes with Done: a filter left behind is
+        // a list with things missing the next time.
+        onclick: () => {
+          if (pick) { choosing.delete(S.slug); finding.delete(S.slug); } else choosing.add(S.slug);
+          render();
+        },
+      }, pick ? null : icon('plus', 18), h('span', { text: pick ? 'Done' : 'Choose' }))),
+    pick ? box : null,
+    groups.length
+      // `cfg` for the config form's own layout: these are its rows.
+      ? groups.map((g) => h('div', { class: 'tweaks-body cfg' }, g.rows))
+      : h('p', {
+        class: 'hint muted',
+        text: unread.length ? 'Reading…'
+          : pick ? 'Nothing by that name.' : 'None chosen. Press Choose, and tick the ones you want beside the game.',
+      }),
+    h('div', { class: 'row tweaks-bar' },
+      h('span', { class: 'hint muted', id: 'tweaks-count', text: n ? `${n} changed` : '' }),
+      h('div', { class: 'spacer' }),
+      h('button', {
+        class: 'quiet', id: 'tweaks-undo', text: 'Reset all', hidden: n === 0,
         title: 'Back to the numbers the files say', onclick: undoTweaks,
       }),
       frozen() ? null : h('button', {
-        class: 'filled tiny', id: 'tweaks-save', text: 'Save them', hidden: n === 0,
+        class: 'filled', id: 'tweaks-save', text: 'Save them', hidden: n === 0,
         title: 'Write these numbers into the game for good', onclick: saveTweaks,
       })));
 }

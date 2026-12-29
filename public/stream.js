@@ -3,7 +3,7 @@
 // dispatch of everything the server pushes onto it.
 
 import {
-  S, api, render, say, urlAs, loadProjects, loadMe, setConnected, sizeText, openProject,
+  S, api, render, say, urlAs, loadProjects, loadMe, setConnected, sizeText, openProject, inRoom,
 } from './main.js';
 import { dropArtIndex } from './story-guide.js';
 import { applyReactionDelta } from './chat.js';
@@ -15,7 +15,7 @@ import { loadQuests } from './quests.js';
 import { achievementsChanged } from './achievements-form.js';
 import { stickToBottom, readChat } from './chats.js';
 import {
-  refreshFiles, ICON_IMAGE, CHAT_IMAGE, HERO_IMAGE, refreshIcon,
+  refreshFiles, ICON_IMAGE, CHAT_IMAGE, HERO_IMAGE, refreshIcon, refreshHero,
   loadReservedImages, openFile, countVersions, saving,
 } from './files.js';
 import { LOOK_FILE, loadPalette } from './drawing.js';
@@ -97,7 +97,7 @@ export async function catchUp() {
         if (!entry.error && !res.body.agents.some((a) => a.agent_id === id && a.responding)) live.delete(id);
       }
       // On screen is read: what landed while away is not news to anybody.
-      if (S.mode === 'chat') readChat();
+      if (inRoom()) readChat();
     }
   }
   render();
@@ -272,6 +272,15 @@ export function applyMessage(data) {
   // And the open game's own row for that chat, which the Overview lists.
   const room = mine(data) ? S.chats.find((c) => c.id === data.chat_id) : null;
   if (room && row) Object.assign(room, { preview: row.preview, preview_from: row.preview_from });
+  // …and the last few, which its card under Chat shows: never a piece's row,
+  // which is behind its plan card there too, and never the same one twice —
+  // your own send arrives by its POST and by the stream.
+  if (room && data.body && (data.plan_message_id ?? null) === null && !room.recent?.some((m) => m.id === data.id)) {
+    room.recent = [...(room.recent ?? []), {
+      id: data.id, body: data.body.slice(0, 160), kind: data.kind, user_id: data.user_id,
+      agent_id: data.agent_id, user_name: data.user_name, agent_name: data.agent_name ?? null,
+    }].slice(-3);
+  }
   // Something you said where a helper listens is a hand in that game: the
   // sidebar's *you helped*, as the list will say it next time it is asked for.
   if (room?.bots && row && data.user_id === S.me?.id) row.helped = true;
@@ -280,7 +289,7 @@ export function applyMessage(data) {
   // thread and marks nothing unread — the card did that when it arrived. It is
   // still told to whoever asked for the plan, every piece (tellsMe, below).
   if (data.plan_message_id) {
-    if (!(here(data) && S.mode === 'chat') && tellsMe(data)) notifyMessage(data);
+    if (!(here(data) && inRoom()) && tellsMe(data)) notifyMessage(data);
     if (here(data)) render();
     return;
   }
@@ -293,7 +302,7 @@ export function applyMessage(data) {
   // so it is made here rather than a second time somewhere else
   // (notify.js, ideas/notifications.md).
   if (data.user_id !== S.me?.id) {
-    if (here(data) && S.mode === 'chat') {
+    if (here(data) && inRoom()) {
       api('POST', `/api/projects/${data.project_slug}/chats/${data.chat_id}/seen`);
     } else {
       if (tellsMe(data)) notifyMessage(data);
@@ -458,7 +467,8 @@ function onEvent(name, data) {
           chat_id: data.chat_id, message_id: data.message_id, status: data.plan.status,
           summary: data.plan.summary, pieces: data.plan.pieces.map((p) => ({ title: p.title, status: p.status })),
         } : null;
-        if (S.mode === 'overview') render();
+        // Its room's card says how far it has got (chat.js, renderRooms).
+        if (S.mode === 'chat' && !inRoom()) render();
       }
       if (!here(data)) return;
       const msg = S.project?.messages.find((m) => m.id === data.message_id);
@@ -530,6 +540,8 @@ function onEvent(name, data) {
       // Any game's icon: the sidebar wears them all, so this one is looked at
       // before the guard that keeps the rest to the open game.
       if (data.paths.includes(ICON_IMAGE)) refreshIcon(data.project_slug);
+      // And its hero, which its card and its row in Lately wear.
+      if (data.paths.includes(HERO_IMAGE)) refreshHero(data.project_slug);
       // Any game's row moves up its group: the tree changed, which is what the
       // list sorts on (sidebar.js). This tab's clock, and now is newest.
       const row = S.projects.find((p) => p.slug === data.project_slug);
@@ -601,6 +613,8 @@ function onEvent(name, data) {
       // otherwise leave an entry behind.
       S.historyStale = true;
       if (S.mode === 'versions') urlAs('replace', () => loadHistory(S.historyPath));
+      // The Overview's card shows the last few of every one.
+      if (S.mode === 'overview') urlAs('replace', () => loadHistory(null));
       // The open file has one more version than it had a moment ago —
       // including when this is the commit our own saves just became.
       if (S.open && data.paths.includes(S.open.path)) countVersions();

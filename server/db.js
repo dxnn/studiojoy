@@ -553,6 +553,14 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (playtime_id, user_id)
   )`,
+  // Which tweaks somebody chose to see beside a game under Test
+  // (server/routes/tweaks.js): a list of {path, at}, as JSON.
+  `CREATE TABLE IF NOT EXISTS tweaks_chosen (
+    user_id INTEGER NOT NULL REFERENCES users,
+    project_id INTEGER NOT NULL REFERENCES projects,
+    chosen TEXT NOT NULL,
+    PRIMARY KEY (user_id, project_id)
+  )`,
 ];
 
 export function openDb(dbPath) {

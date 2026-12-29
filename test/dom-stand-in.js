@@ -110,6 +110,8 @@ export function install() {
     documentElement: element('html'),
     title: '',
     createElement: (tag) => element(tag),
+    // An icon (dom.js): a node like any other, since nothing here draws.
+    createElementNS: (ns, tag) => element(tag),
     createTextNode: (text) => ({ tag: '#text', textContent: String(text), children: [] }),
     getElementById: (id) => (id === 'root' ? root : null),
     querySelector: () => null,

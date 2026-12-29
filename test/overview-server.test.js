@@ -5,6 +5,20 @@ import assert from 'node:assert/strict';
 import { setup, signIn } from './helpers.js';
 import { createPlan, setPlanStatus, planGlance } from '../server/plans.js';
 
+// The studio is one page, whatever is on it: a place's address typed or
+// reloaded has to answer with it, or a bookmark is a 404 (public/places.js).
+test('every place has an address, and each answers with the studio’s one page', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const home = await (await app.client.get('/')).text();
+  for (const at of ['/games', '/chats', '/galleries', '/crew', '/wardrobe']) {
+    const res = await app.client.get(at);
+    assert.equal(res.status, 200, at);
+    assert.equal(await res.text(), home, at);
+  }
+  assert.equal((await app.client.get('/nowhere')).status, 404);
+});
+
 test('each chat of an open game says the last thing said in it, and who said it', async (t) => {
   const app = await setup();
   t.after(() => app.close());
@@ -24,6 +38,76 @@ test('each chat of an open game says the last thing said in it, and who said it'
   });
   assert.equal(after.chats.find((c) => c.id !== humans.id).preview, '', 'one chat\'s words are not another\'s');
   assert.equal(after.preview, 'shall we add a boss?', 'and the game\'s own line is still its last, wherever');
+});
+
+test('each chat says the last three things said in it, oldest first, for its card', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  const dann = await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank' } });
+  const { chats } = (await app.client.json('GET', '/api/projects/tank')).body;
+  const humans = chats.find((c) => !c.bots);
+  assert.deepEqual(humans.recent, []);
+  for (const body of ['one', 'two', 'three', `four ${'x'.repeat(200)}`]) {
+    await app.client.json('POST', '/api/projects/tank/messages', { body: { body, chat_id: humans.id } });
+  }
+  const after = (await app.client.json('GET', '/api/projects/tank')).body.chats;
+  const { recent } = after.find((c) => c.id === humans.id);
+  assert.deepEqual(recent.map((m) => m.body.slice(0, 5)), ['two', 'three', 'four '], 'the last three, the oldest first');
+  assert.equal(recent[2].body.length, 160, 'cut short');
+  assert.equal(recent[0].user_id, dann.id);
+  assert.equal(recent[0].user_name, 'Dann');
+  assert.equal(recent[0].agent_id, null);
+  assert.deepEqual(after.find((c) => c.id !== humans.id).recent, [], 'one chat\'s are not another\'s');
+});
+
+test('a game says what it is from its own SPEC.md, and nothing when it has none', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank', type: null } });
+  const spec = (text) => app.client.json('PUT', '/api/projects/tank/files/SPEC.md', { rawBody: text });
+  const about = async () => (await app.client.json('GET', '/api/projects/tank')).body.about;
+
+  await spec('# Tank\n\nA **tank** drives round a `maze`. It shoots.\nIt never stops. A fourth thing.\n\nMore.\n');
+  assert.equal(await about(), 'A tank drives round a maze. It shoots.', 'the first paragraph, two sentences of it');
+  await spec('# Tank\n\n## What you do\n\nDrive the tank\nto the flag.\n');
+  assert.equal(await about(), 'Drive the tank to the flag.', 'under whatever headings, on one line');
+  await spec('# Tank\n\nRules, as shipped:\n\n- one\n- two\n');
+  assert.equal(await about(), null, 'a list is not a sentence, and nothing is made up');
+  await spec(`# Tank\n\n${'word '.repeat(100)}\n`);
+  assert.equal((await about()).length, 240, 'and a long one is cut');
+});
+
+test('the tweaks somebody chose for a game are theirs, on whatever device', async (t) => {
+  const app = await setup();
+  t.after(() => app.close());
+  await signIn(app);
+  await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank' } });
+  const open = (client = app.client) => client.json('GET', '/api/projects/tank').then((r) => r.body.tweaks_chosen);
+  assert.equal(await open(), null, 'never chosen is not the same as chosen none');
+
+  const chosen = [{ path: 'config/play.js', at: ['PLAY', 'GRAVITY'] }, { path: 'config/play.js', at: ['SPEEDS', 0] }];
+  const put = await app.client.json('PUT', '/api/projects/tank/tweaks/chosen', { body: { chosen } });
+  assert.equal(put.status, 200);
+  assert.deepEqual(await open(), chosen);
+
+  const robin = app.newClient();
+  await signIn(app, { email: 'robin@example.com', displayName: 'Robin', client: robin });
+  assert.equal(await open(robin), null, 'and nobody else\'s');
+  await robin.json('PUT', '/api/projects/tank/tweaks/chosen', { body: { chosen: [] } });
+  assert.deepEqual(await open(robin), [], 'somebody who does not edit the game chooses too');
+  assert.deepEqual(await open(), chosen);
+
+  for (const bad of [
+    'config/play.js', [{ path: '../x', at: ['A'] }], [{ path: 'config/play.js', at: [] }],
+    [{ path: 'config/play.js', at: [{}] }], [{ path: 'config/play.js' }], [null],
+    Array.from({ length: 201 }, () => ({ path: 'a.js', at: ['A'] })),
+  ]) {
+    const res = await app.client.json('PUT', '/api/projects/tank/tweaks/chosen', { body: { chosen: bad } });
+    assert.equal(res.status, 400, JSON.stringify(bad).slice(0, 60));
+  }
+  assert.deepEqual(await open(), chosen, 'a refused list changes nothing');
 });
 
 test('the plan a game is in the middle of, until it is done or dropped', async (t) => {

@@ -37,6 +37,9 @@
 
   --text: #f2effe;
   --muted: #9a8fd0;
+  /* The line under a name: quieter than the name and still read at a glance,
+     which --muted on a picture is not. */
+  --muted-hi: #cfc7f3;
 
   /* primary */
   --accent: oklch(0.82 0.13 195);

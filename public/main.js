@@ -12,7 +12,7 @@
 // the game's colours), sound-editor.js, files-tab.js (Code), pics-hear.js,
 // history.js (Versions), scoreboard.js, chats.js and people.js.
 
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import { isFileDrag } from './upload.js';
 import {
   loadAchievements, parkAchievements, renderAchievementsTab,
@@ -22,8 +22,10 @@ import {
   editorsFor, modesFor, allEditors, firstEditor,
 } from './game-types.js';
 import { renderVersionsTab } from './versions.js';
-import { renderChat, renderPhoneHeader } from './chat.js';
+import { renderChat } from './chat.js';
 import { renderSidebar, wordmark } from './sidebar.js';
+import { renderPlace, openPlace, isPlace } from './places.js';
+import { renderSearch } from './search.js';
 import { dialogFor } from './dialogs.js';
 import {
   setReservedImages, loadReservedImages, chooseFile, closeOpenFile, openFile,
@@ -45,11 +47,14 @@ import {
   readChat, openChat, stickToBottom, sendMessage, followAt, keyAt, closeAtMenu, placeAtMenu,
 } from './chats.js';
 import { renderProblems, renderMoments, resetGameNodes } from './telemetry.js';
-import { renderPlayerControls, renderRobotNote, settlePlayer } from './preview-player.js';
+import {
+  renderPlayerControls, renderRobotNote, settlePlayer, tool,
+} from './preview-player.js';
 import { renderWardrobe, openWardrobe, closeWardrobe } from './wardrobe.js';
 import { renderPerson, openPerson, closePerson } from './person.js';
 import { renderDecorations, openDecorations, closeDecorations } from './decorations.js';
 import { renderOverview } from './overview.js';
+import { renderEdit } from './edit.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
 import { loadQuests } from './quests.js';
@@ -174,6 +179,9 @@ export const S = {
   // "reserved images" section for why they are held rather than pointed at.
   images: { chat: null, hero: null },
   icons: new Map(),
+  // And every unarchived game's hero, the same way: its card and its row in
+  // Lately wear it (places.js, sidebar.js).
+  heroes: new Map(),
   // Why a picture is not open for drawing on, or a sound not open for
   // changing, when they are not.
   drawRefused: null,
@@ -237,19 +245,21 @@ export const S = {
   photo: null,
   autoscroll: true,
   narrowPane: 'chat',
+  // Whether the sidebar is beside the centre on a wide screen, or put away
+  // by the « in its wordmark's row, per browser. A phone has one pane at a
+  // time and does not ask.
   sidebar: prefs.get('sidebar', 'open') !== 'closed',
-  // Which of the sidebar's four lists is showing — games, chats, galleries or
-  // crew (the people and the helpers, in that order). Stacked sections fought
-  // each other for the height of the pane; one list at a time, with tabs over
-  // it, is the same things and one decision. Remembered per browser, because
-  // it is a place you work from rather than a step in a task.
-  sideTab: ['games', 'chats', 'galleries', 'crew'].includes(prefs.get('side-tab', 'games'))
-    ? prefs.get('side-tab', 'games')
-    : 'games',
-  // What is typed in the sidebar's search box: a filter over the list on
-  // screen, not a query. Deliberately not remembered — a filter still in force
-  // tomorrow is a list with things missing from it.
-  sideFind: '',
+  // Which of the four places is the centre while nothing is open — games,
+  // chats, galleries or crew (places.js). Always one: Games is the studio's
+  // front door.
+  place: 'games',
+  // Whether the open game's chat is in one of its rooms — the thread and the
+  // composer — or on the cards that lead to each (chat.js). A chat project
+  // and a gallery have one room and are always in it.
+  room: false,
+  // The search over everything (search.js) while it is open: {text, at}, what
+  // is typed and which hit is lit; or null. Never remembered.
+  find: null,
   // Which shape the preview is trying the game in — see PREVIEW_SHAPES.
   // Remembered per browser: it is how you are working, not a step in the work.
   previewShape: prefs.get('preview-shape', 'normal'),
@@ -301,9 +311,10 @@ export async function sendComposer() {
 // The node surviving is not enough: removing it from the document blurs it
 // and drops the caret. Both are put back after the tree is rebuilt.
 export const EDITOR_AREA = 'editor-area';
-// The sidebar's filter box. Every keystroke in it re-renders the pane it is
-// in, so without this it would lose the caret on its own second character.
-export const SIDE_SEARCH = 'side-find';
+// The search's box (search.js). Every keystroke in it re-renders the list
+// under it, so without this it would lose the caret on its own second
+// character.
+export const SEARCH_BOX = 'search-box';
 
 function focusSnapshot() {
   const el = document.activeElement;
@@ -532,7 +543,8 @@ const slugFromUrl = () => {
 // other stranger fall back to the game's own default.
 const modeFromOld = (edit, tab) => edit ?? (tab === 'files' ? 'code'
   : tab === 'versions' ? 'versions'
-    : ['scoreboard', 'achievements'].includes(tab) ? 'share' : null);
+    : tab === 'scoreboard' ? 'scores'
+      : tab === 'achievements' ? 'achievements' : null);
 
 // The URL is the view: which game, which mode, which file, which version — so
 // what someone is looking at is always the thing they can send to somebody
@@ -558,10 +570,22 @@ const saveAutosaved = (opts) => Promise.all(
 const editorOf = (id) => (editorsFor(S.project?.type).some((e) => e.id === id) ? id : null);
 export const hasEditor = (id) => editorOf(id) === id;
 // A mode the open project has, or null. An unknown one in an address falls
-// back to the chat rather than to an empty pane.
-const modeOf = (id) => (modesFor(S.project).some((m) => m.id === id) ? id : null);
+// back to the chat rather than to an empty pane. A game's Share was one page
+// until 2026-12-28 — its link is on the Overview now, with the way to its
+// scores, and its achievements are a page of Edit — so an address or a
+// browser that remembers it means the Overview, which has the link.
+const WAS = { share: 'overview' };
+const modeOf = (id) => {
+  const has = (x) => modesFor(S.project).some((m) => m.id === x);
+  return has(id) ? id : has(WAS[id]) ? WAS[id] : null;
+};
 // The editor the centre is showing, when the mode is one.
 export const editorShowing = () => editorsFor(S.project?.type).find((e) => e.id === S.mode) ?? null;
+// The mode on screen, as game-types.js lists it, and the tab it is in.
+export const modeNow = () => modesFor(S.project).find((m) => m.id === S.mode) ?? null;
+// Whether a thread is on screen: the chat mode, and in a game one of its
+// rooms rather than the cards that lead to them (chat.js).
+export const inRoom = () => S.mode === 'chat' && (!hasTree() || S.room);
 
 // Which mode the centre is in, remembered per game. Leaving one is where a
 // version belongs: the last lines typed go in, and then the game's pending
@@ -584,9 +608,9 @@ export function showMode(id) {
   if (S.player.trying && ![S.player.trying.mode, 'play'].includes(mode)) S.player.trying = null;
 }
 
-// Share shows what the public holds, so arriving there reads it: the scores,
-// fresh every time because the public posts while the studio idles, and the
-// achievements.
+// Scores and Achievements show what the public holds, so arriving at either
+// reads it: the scores, fresh every time because the public posts while the
+// studio idles, and the achievements.
 export async function loadShare() {
   await loadScores();
   if (!S.achievements || S.achievements.grown) await loadAchievements();
@@ -611,9 +635,10 @@ export function commitNow(slug = S.slug, { keepalive = false } = {}) {
 // the listener at the foot of this file closes it on a click anywhere else.
 // Clicks stop here: the row a ··· sits in usually opens something on a click.
 //
-// One menu wears another face: the view changer's name, which opens the list
-// of modes (chat.js) — `face` is its class and what it shows, and there an
-// item can be `on`, the one on screen, and carry a `sub` saying what it is.
+// One menu wears another face: Shape, among Test's controls, which opens the
+// list of shapes to try the game in — `face` is its class and what it shows,
+// and there an item can be `on`, the one chosen, and carry a `sub` saying
+// what it is.
 export function more(key, items, { label = 'More', small = true, face = null } = {}) {
   const list = items.filter(Boolean);
   if (list.length === 0) return null;
@@ -675,14 +700,15 @@ export async function openMode(id) {
   if (S.open) return closeOpenFile(() => openMode(id));
   await urlAs('hold', async () => {
     showMode(id);
-    // Speak pressed is the chat opened: what was waiting in it has been seen.
-    // Without this its mark — on the pill and on the sidebar's row — came
-    // back every time another mode was up, in a gallery most of all, which
-    // opens on itself rather than on its room.
-    if (S.mode === 'chat') readChat();
+    // A room come back to is the chat opened: what was waiting in it has
+    // been seen. Without this its mark — on the tab and on the sidebar's row
+    // — came back every time another mode was up, in a gallery most of all,
+    // which opens on itself rather than on its room.
+    if (inRoom()) readChat();
     // A gallery's Share is its link, which came with the gallery.
-    if (S.mode === 'share' && hasTree()) await loadShare();
-    if (S.mode === 'versions' && historyNeedsLoad(null)) await loadHistory(null);
+    if (['achievements', 'scores'].includes(S.mode)) await loadShare();
+    // The Overview's card shows the last few versions.
+    if (['versions', 'overview'].includes(S.mode) && historyNeedsLoad(null)) await loadHistory(null);
     // Questions is the quiz file: arriving opens it.
     if (S.mode === 'quiz') await openQuiz();
     if (S.mode === 'controls') await openControls();
@@ -700,6 +726,8 @@ async function homeMode() {
   if (editor?.home) editor.home();
   else editor?.applyView?.(null);
   if (S.open && !['quiz', 'controls'].includes(S.mode)) await closeOpenFile();
+  // Chat pressed from inside a room is the way back to the cards.
+  if (S.mode === 'chat' && hasTree()) S.room = false;
   S.galleryOpen = null;
   S.galleryDesign = false;
   S.photo = null;
@@ -720,7 +748,8 @@ function urlNow() {
   if (S.wardrobe) return '/wardrobe';
   if (S.person) return `/people/${S.person.id}`;
   if (S.decorations) return '/decorations';
-  if (!S.slug) return '/';
+  // Nothing open is one of the four places, and Games is the front door.
+  if (!S.slug) return S.place === 'games' ? '/' : `/${S.place}`;
   const q = new URLSearchParams();
   // What the centre shows. A mode other than the chat, and what it is about —
   // the story's scene when it is not the first, Code's open file, Share's
@@ -737,7 +766,9 @@ function urlNow() {
       if (S.historyPath) q.set('file', S.historyPath);
       if (S.diff) q.set('version', S.diff.sha);
     }
-  } else if (S.chat && S.chats.length > 1 && S.chat.id !== S.chats[0].id) {
+  } else if (S.chat && (hasTree() ? S.room : S.chats.length > 1 && S.chat.id !== S.chats[0].id)) {
+    // A game's chat without one is the cards that lead to its rooms, so a
+    // room there is always named.
     q.set('chat', String(S.chat.id));
   }
   const query = q.toString();
@@ -814,10 +845,18 @@ async function applyView({
   // stop to ask one. It waits behind until its mode comes back.
   if (S.open && want !== S.mode && !S.open.dirty) await closeOpenFile();
   if (want === 'chat') {
-    const wanted = chat === null || chat === undefined ? S.chats[0]?.id : Number(chat);
-    if (wanted && wanted !== S.chat?.id) await openChat(wanted);
-    // Back to the chat is opening it too (openMode).
-    else if (S.mode !== 'chat') readChat();
+    const named = chat !== null && chat !== undefined;
+    const wanted = named ? Number(chat) : S.chats[0]?.id;
+    // In a game the address without a chat is the cards, and whichever room
+    // was last open waits behind them as it was.
+    if (hasTree() && !named) S.room = false;
+    else {
+      const there = inRoom();
+      S.room = true;
+      if (wanted && wanted !== S.chat?.id) await openChat(wanted);
+      // Back to the room is opening it too (openMode).
+      else if (!there) readChat();
+    }
   }
   showMode(want);
   // The scene the address names, else the first: a missing ?scene= is the
@@ -835,9 +874,11 @@ async function applyView({
       if (version) await loadDiff(version, { goTo: true });
       else S.diff = null;
     }
-  } else if (want === 'share') {
-    await loadScores();
-    if (!S.achievements || S.achievements.grown) await loadAchievements();
+  } else if (want === 'overview') {
+    // Its Versions card shows the last few.
+    if (historyNeedsLoad(null)) await loadHistory(null);
+  } else if (want === 'achievements' || want === 'scores') {
+    await loadShare();
   } else if (want === 'code' || want === 'pics' || want === 'hear') {
     // Back is a way out of a file as much as into one, and either way it goes
     // through the same question the ✕ asks when there is unsaved work. Answer
@@ -878,7 +919,15 @@ const followUrl = () => {
       if (!S.decorations) await openDecorations();
       return;
     }
+    const place = location.pathname.slice(1);
+    if (isPlace(place) && place !== 'games') {
+      await openPlace(place);
+      return;
+    }
     const slug = slugFromUrl();
+    // `/` is Games: on a phone the sidebar is over it to begin with
+    // (openProject), which is where everything starts from.
+    if (!slug) S.place = 'games';
     const view = viewFromUrl();
     if (slug && slug === S.slug && !S.wardrobe && !S.person && !S.decorations) await applyView(view);
     else await openProject(slug, { view });
@@ -995,9 +1044,10 @@ export async function openProject(slug, { view = null } = {}) {
   if (slug !== S.slug) S.player = { paused: false, speed: 1, robot: false, trying: null, broke: null };
 
   if (!slug) {
-    // No game open is the games list on a phone: there is no "on the left"
-    // for the empty pane to point at. The wardrobe sets its own pane after.
-    S.narrowPane = 'games';
+    // No game open is a place's page, on a phone as anywhere (places.js):
+    // the centre is never empty now, so it is never the sidebar by default —
+    // that is behind the bar's menu button.
+    S.narrowPane = 'chat';
     S.slug = null;
     S.project = null;
     S.files = [];
@@ -1070,9 +1120,12 @@ export async function openProject(slug, { view = null } = {}) {
   S.live = liveMapFor(slug, S.chat?.id);
   S.pending = pendingMapFor(slug, S.chat?.id);
   S.autoscroll = true;
-  // Opening the chat is reading it. Behind another mode it is not on screen,
-  // so its marks wait for the pill to be pressed.
-  if (S.mode === 'chat') readChat();
+  // A game's chat opens on its cards unless the address names a room; a chat
+  // project and a gallery have the one, and are in it.
+  S.room = res.body.kind !== 'game' || (view?.chat !== null && view?.chat !== undefined);
+  // Opening a room is reading it. Behind another mode, or behind the cards,
+  // it is not on screen, so its marks wait until it is.
+  if (inRoom()) readChat();
   S.palette = null;
   // The last project's colours off too: a game puts its own back from
   // config/look.js below, a gallery from its row, and a chat wears none.
@@ -1117,7 +1170,7 @@ export async function openProject(slug, { view = null } = {}) {
   // there the missing chat is the address talking. The mode is named for the
   // same reason.
   await applyView({
-    ...(view ?? {}), chat: S.chat?.id, mode: S.mode, scene: view?.scene,
+    ...(view ?? {}), chat: S.room ? S.chat?.id : null, mode: S.mode, scene: view?.scene,
   });
 }
 
@@ -1205,8 +1258,10 @@ export const PREVIEW_SHAPES = [
 const previewShape = () => PREVIEW_SHAPES.find((s) => s.id === S.previewShape) ?? PREVIEW_SHAPES[0];
 
 // What Play keeps of its own height for the controls and the note under the
-// game, so the game is as big as the pane allows with its foot still showing.
-const FOOT_ROOM = 104;
+// game, so the game is as big as the pane allows with its foot still showing:
+// the big pause button and a row of tools, a picture over a word each
+// (preview.css).
+const FOOT_ROOM = 140;
 // How much of Play the game and its foot take with the tweaks under them,
 // where Play is too narrow to put them beside (preview.css): the rest is the
 // tweaks', so a number can be tried with the game still on screen.
@@ -1244,7 +1299,8 @@ function placePreview() {
   const { ratio } = previewShape();
   const room = slot.getBoundingClientRect().width;
   const scroller = slot.closest('[data-scroll]');
-  const split = slot.closest('.play-split.has-tweaks');
+  // The tweaks put away take no room, at either width.
+  const split = slot.closest('.play-split.has-tweaks:not(.tweaks-shut)');
   const pane = split && getComputedStyle(split).flexDirection === 'column'
     ? split.clientHeight * GAME_SHARE
     : scroller?.clientHeight ?? window.innerHeight;
@@ -1312,17 +1368,6 @@ function renderPlayMode() {
   // button that does it is only there beside.
   const tweaks = renderTweaks();
   const shut = Boolean(tweaks) && S.tweaksShut;
-  const shutBtn = tweaks ? h('button', {
-    class: 'icon tweaks-toggle',
-    text: shut ? 'Show tweaks' : 'Hide tweaks',
-    title: shut ? 'Put the tweaks back beside the game' : 'Put the tweaks away, for a bigger game',
-    'aria-expanded': String(!shut),
-    onclick: () => {
-      S.tweaksShut = !shut;
-      prefs.set('tweaks-panel', S.tweaksShut ? 'shut' : 'open');
-      render();
-    },
-  }) : null;
   return h('div', { class: 'play-mode' }, h('div', {
     class: `play-split${tweaks ? ' has-tweaks' : ''}${shut ? ' tweaks-shut' : ''}`,
   },
@@ -1333,22 +1378,35 @@ function renderPlayMode() {
         // The preview is its own player (preview-player.js): its clock is the
         // studio's to stop, and nothing it scores reaches a board.
         ...renderPlayerControls(),
-        best === null ? null : h('span', { class: 'best', text: `BEST ${showScore(best)}` }),
-        h('div', { class: 'spacer' }),
-        shutBtn,
-        // The preview is a thing, so what changes it is in its ···: the shape
-        // to try the game in, with a tick on the one it is in now.
+        tweaks ? tool('tweaks', 'Tweaks', {
+          on: !shut,
+          title: shut ? 'Put the tweaks back beside the game' : 'Put the tweaks away, for a bigger game',
+          onclick: () => {
+            S.tweaksShut = !shut;
+            prefs.set('tweaks-panel', S.tweaksShut ? 'shut' : 'open');
+            render();
+          },
+        }) : null,
+        // The shape to try the game in, the one it is in now lit.
         more('preview', PREVIEW_SHAPES.map((shape) => ({
-          text: `${shape.id === previewShape().id ? '✓ ' : '\u2007 '}${shape.label}`,
+          text: shape.label,
           title: shape.title,
+          on: shape.id === previewShape().id,
           onPick: () => {
             S.previewShape = shape.id;
             prefs.set('preview-shape', shape.id);
             render();
           },
-        })), { label: 'What shape to try the game in' }),
-        h('a', { href: S.project.play_url, target: '_blank', rel: 'noreferrer' },
-          h('button', { class: 'icon', text: 'Open', title: 'Play it in its own tab' }))),
+        })), {
+          label: 'What shape to try the game in',
+          face: { class: 'tool', kids: [icon('shape', 22), h('span', { text: 'Shape' })] },
+        }),
+        h('a', {
+          class: 'tool', href: S.project.play_url, target: '_blank', rel: 'noreferrer',
+          title: 'Play it in its own tab',
+        }, icon('open', 22), h('span', { text: 'Open' })),
+        h('div', { class: 'spacer' }),
+        best === null ? null : h('span', { class: 'best', text: `BEST ${showScore(best)}` })),
       // Said once, under the game, because a maker testing the board will
       // otherwise wonder where their score went — unless the robot has just
       // broken the game, which matters more.
@@ -1368,44 +1426,21 @@ export function renderModeBody() {
   const editor = editorShowing();
   if (editor) return editor.render();
   if (S.mode === 'overview') return renderOverview();
+  if (S.mode === 'edit') return renderEdit();
   if (S.mode === 'play') return renderPlayMode();
   if (S.mode === 'pics') return renderPicsMode();
   if (S.mode === 'hear') return renderHearMode();
   if (S.mode === 'controls') return renderControlsEditor();
   if (S.mode === 'code') return renderFilesTab();
   if (S.mode === 'versions') return renderVersionsTab();
-  if (S.mode === 'share') return hasTree() ? renderShareMode() : renderGalleryShare();
+  // What a player can earn, under Edit; and what players did with it, behind
+  // the Overview's card. One page with the game's link until 2026-12-28,
+  // which is on the Overview now (overview.js).
+  if (S.mode === 'achievements') return renderAchievementsTab();
+  if (S.mode === 'scores') return renderScoreboardTab();
+  if (S.mode === 'share') return renderGalleryShare();
   if (S.mode === 'gallery') return renderGalleryMode();
   return null;
-}
-
-// Share: the game's public face — the address and whether it is in the games
-// list, then the achievements and the scoreboard (spec.md §6). Each was a tab
-// of the rail; here they are sections of one page in one scroller, each
-// keeping the rendering it had. Achievements first, and the same order in the
-// rail: they are the game's own words about itself, and the board is whatever
-// the public did with them.
-function renderShareMode() {
-  const p = S.project;
-  const section = (label) => h('div', { class: 'section-label', text: label });
-  return h('div', { class: 'share scroll', 'data-scroll': 'share' },
-    section('The link'),
-    h('div', { class: 'pad link-card' },
-      // A link looks at something: the game, where the public plays it.
-      h('a', {
-        class: 'play-link mono', href: p.play_url, target: '_blank', rel: 'noopener', text: p.play_url,
-      }),
-      // The same words published or not (Dann, 2026-12-27): what changes is
-      // the button, green to put the game on the games page and red to take
-      // it off, and the dialog behind it says what that means.
-      h('p', { class: 'hint muted', text: 'Anyone with this link can play this game' }),
-      p.mine && !p.archived ? h('button', {
-        class: p.published ? 'danger tiny' : 'filled ok tiny',
-        text: p.published ? 'Unpublish' : 'Publish',
-        onclick: () => { S.dialog = { kind: 'publish' }; render(); },
-      }) : null),
-    section('Achievements'), renderAchievementsTab(),
-    section('Scoreboard'), renderScoreboardTab());
 }
 
 /* Render ------------------------------------------------------------------ */
@@ -1574,21 +1609,21 @@ export function render() {
     return;
   }
 
-  // Two panes: the list and the centre (spec.md §6 — the rail that was a
-  // third is Play now, a mode of the centre).
+  // Two panes: the sidebar and the centre (spec.md §6), one at a time on a
+  // phone, where the sidebar is a page of its own.
   // The open game lends the studio its four colours, as an inline style on the
   // shell — the chat pane, its buttons, the composer, the drawer and Play read
   // them and nothing else does. A game that names none of them leaves the
   // studio's own defaults standing, so a partial look is fine.
-  // The phone header is over the centre and not over the games list, which
-  // has a bar of its own. Only narrow.css ever shows it.
-  const head = S.project && S.narrowPane !== 'games' ? renderPhoneHeader() : null;
   const app = h('div', {
-    class: `app${S.sidebar ? '' : ' side-closed'}${head ? ' has-head' : ''}${lookStyle() ? ' own-look' : ''}`,
+    class: `app${S.sidebar ? '' : ' side-closed'}${lookStyle() ? ' own-look' : ''}`,
     style: lookStyle(),
-  }, head, renderSidebar(),
-  S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : S.decorations ? renderDecorations() : renderChat());
+  }, renderSidebar(),
+  S.wardrobe ? renderWardrobe() : S.person ? renderPerson() : S.decorations ? renderDecorations()
+    : S.project ? renderChat() : renderPlace());
   root.append(app);
+  // The search is over everything, the sidebar included.
+  if (S.find) root.append(renderSearch());
 
   // At the top, where the banner is at the bottom: this one is not a thing
   // that just happened, it is how things are until they are not.

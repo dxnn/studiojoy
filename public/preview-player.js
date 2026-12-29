@@ -4,9 +4,9 @@
 // how fast, and whether the robot is playing. Per tab and per game, sent again
 // whenever the preview loads, since a reload is a new page that knows nothing.
 
-import { h, SVG_NS } from './dom.js';
+import { h, icon } from './dom.js';
 import {
-  S, render, say, previewWindow, more, openMode, playOnScreen, frozen,
+  S, render, say, previewWindow, openMode, playOnScreen, frozen,
 } from './main.js';
 import { gamesOrigin, grabShot } from './telemetry.js';
 import { liveTweaks } from './tweaks.js';
@@ -30,18 +30,11 @@ const SPEED_WORDS = {
   0.25: '¼×', 0.5: '½×', 1: '1×', 2: '2×', 4: '4×', 16: '16×',
 };
 
-// One frame on: one arrow to a bar, drawn rather than ⏭, which is two arrows
-// — the next *track* — and is drawn as an emoji somewhere or other.
-function stepIcon() {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  for (const [k, v] of Object.entries({
-    viewBox: '0 0 24 24', width: 13, height: 13, fill: 'currentColor', 'aria-hidden': 'true',
-  })) svg.setAttribute(k, v);
-  const path = document.createElementNS(SVG_NS, 'path');
-  path.setAttribute('d', 'M5 4l11 8-11 8z M17 4h3v16h-3z');
-  svg.append(path);
-  return svg;
-}
+// One of the controls under the game: its picture over its word, lit while
+// it is on (preview.css). The word is the label; the title says the rest.
+export const tool = (glyph, word, { title, on = false, onclick }) => h('button', {
+  class: `tool${on ? ' on' : ''}`, title, 'aria-pressed': on ? 'true' : null, onclick,
+}, icon(glyph, 22), h('span', { text: word }));
 
 function tell(data) {
   const frame = previewWindow();
@@ -143,27 +136,26 @@ export function renderRobotNote() {
 export function renderPlayerControls() {
   const { paused, speed } = S.player;
   return [
+    // The one that is pressed most, so the big round one.
     h('button', {
-      class: `icon${paused ? ' on' : ''}`, text: paused ? '▶' : '⏸',
-      title: paused ? 'Carry on' : 'Pause the game',
+      class: `pause${paused ? ' on' : ''}`,
+      title: paused ? 'Carry on' : 'Pause the game', 'aria-label': paused ? 'Carry on' : 'Pause the game',
       onclick: () => { S.player.paused = !paused; settle(); render(); },
-    }),
+    }, icon(paused ? 'play' : 'pause', 26)),
+    // One frame on: one arrow to a bar, drawn rather than ⏭, which is two
+    // arrows — the next *track*.
     paused ? h('button', {
-      class: 'icon', title: 'One frame on', 'aria-label': 'One frame on', onclick: () => tell({ step: true }),
-    }, stepIcon()) : null,
-    // How fast, pressed for the list of every speed, the one running lit.
-    more('speed', SPEEDS.map((s) => ({
-      text: SPEED_WORDS[s],
-      on: s === speed,
-      onPick: () => { S.player.speed = s; settle(); render(); },
-    })), {
-      label: 'How fast the game runs here',
-      face: { class: `icon speed${speed === 1 ? '' : ' on'}`, kids: [SPEED_WORDS[speed]] },
-    }),
+      class: 'quiet frame-step', title: 'One frame on', 'aria-label': 'One frame on', onclick: () => tell({ step: true }),
+    }, icon('step', 18)) : null,
+    // How fast: every speed in a row, slowest first, the one running lit.
+    h('div', { class: 'speeds', role: 'group', 'aria-label': 'How fast the game runs here' }, SPEEDS.map((s) => h('button', {
+      class: `speed${s === speed ? ' on' : ''}`, text: SPEED_WORDS[s], 'aria-pressed': String(s === speed),
+      onclick: () => { S.player.speed = s; settle(); render(); },
+    }))),
     // The robot plays it for you, run after run, and keeps playing through a
     // save; your own key or tap takes over.
-    h('button', {
-      class: `icon${S.player.robot ? ' on' : ''}`, text: '🤖',
+    tool('robot', 'Robot', {
+      on: S.player.robot,
       title: S.player.robot ? 'Stop the robot' : 'Let the robot play',
       // Letting it play is letting the game run, so it carries on if paused.
       onclick: () => {
@@ -175,13 +167,8 @@ export function renderPlayerControls() {
     }),
     // One savepoint a game: Pin takes it, again replaces it, and Back puts
     // the game there with the numbers as they are now.
-    h('button', {
-      class: 'icon', text: '📌',
-      title: 'Pin this moment, to come back to it',
-      onclick: () => tell({ pin: true }),
-    }),
-    savepoints.has(S.slug) ? h('button', {
-      class: 'icon', text: '↩',
+    tool('pin', 'Pin', { title: 'Pin this moment, to come back to it', onclick: () => tell({ pin: true }) }),
+    savepoints.has(S.slug) ? tool('return', 'Back', {
       title: 'Back to the pinned moment, with the numbers as they are now',
       onclick: () => tell({ back: savepoints.get(S.slug) }),
     }) : null,
@@ -191,8 +178,7 @@ export function renderPlayerControls() {
     // game can say so, so that is found out by pressing. ⚠️ What comes back is
     // a string from a page of the game's own code, and it becomes an <img>'s
     // address: a PNG as a data URI or it is nothing.
-    frozen() ? null : h('button', {
-      class: 'icon', text: '📷',
+    frozen() ? null : tool('camera', 'Picture', {
       title: 'Take a picture of the game, to dress it with',
       onclick: async () => {
         const shot = await grabShot(S.slug, true);

@@ -170,21 +170,37 @@ function configField(node, path, how) {
 // in a racing game, the levels in a platformer — comes out as one block per
 // item, which is how it reads in the file too.
 export function configRows(label, node, path, how = FORM) {
-  const comment = node.comment;
+  // `comment` is a form's say over what a value's line is: the tweaks leave
+  // out one they have already said as the name of a run.
+  const comment = how.comment ? how.comment(node) : node.comment;
   if (node.kind === 'array' || node.kind === 'object') {
     const kids = node.kind === 'array'
       ? node.items.map((item, i) => configRows(`#${i + 1}`, item, [...path, i], how))
       : node.props.map((p) => configRows(p.key, p.node, [...path, p.key], how));
+    // A form that is one list (`flat`: the tweaks beside the game) has no
+    // groups, only their rows.
+    if (how.flat) {
+      const rows = kids.flat(Infinity).filter(Boolean);
+      return rows.length ? rows : null;
+    }
+    // A form that leaves rows out (`wrap`, below) leaves out a group with
+    // none left in it.
+    if (how.wrap && !kids.some(Boolean)) return null;
     return h('div', { class: 'cfg-group' },
       h('div', { class: 'cfg-group-head' },
         h('span', { class: 'cfg-name mono', text: label }),
         comment ? h('span', { class: 'hint muted', text: comment }) : null),
       h('div', { class: 'cfg-group-body' }, kids));
   }
-  return h('label', { class: `cfg-row${how.marked(path) ? ' tweaked' : ''}` },
-    h('span', { class: 'cfg-name mono', text: label }),
+  // `label` is a form's own name for a value — words, where the file has a
+  // key — and is not set in type, since it is not what the file says.
+  const row = h('label', { class: `cfg-row${how.marked(path) ? ' tweaked' : ''}` },
+    h('span', { class: how.label ? 'cfg-name' : 'cfg-name mono', text: how.label ? how.label(path) : label }),
     configField(node, path, how),
     comment ? h('span', { class: 'hint muted', text: comment }) : null);
+  // `wrap` is a form's say over each row: what goes round it, or null for a
+  // row it does not show (tweaks.js shows the chosen ones).
+  return how.wrap ? how.wrap(path, row, node) : row;
 }
 
 export function renderConfigForm(decls) {

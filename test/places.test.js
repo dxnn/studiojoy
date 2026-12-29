@@ -1,17 +1,19 @@
-// The games list's groups (spec/ §6): five of them, Archived last, each
-// folding away behind its own heading, Archived folded to begin with. The
-// four things worth holding are that an archived game leaves the other
-// groups whatever else is true of it, that folding is remembered, that a
-// filter can never hide a match behind a shut heading, and that within a
-// group the game that changed last comes first.
+// The sidebar and the four places (public/sidebar.js, public/places.js,
+// spec/ §6): the sidebar lists nothing in full — New game, the places, the
+// few things you were last in, you — and each place is a page of everything
+// of its kind. A games page has five groups: three that are yours to do
+// something with, and two — everybody else's, and the archived — shut behind
+// a button at the foot. What is worth holding: an archived game is only ever
+// in Archived, opening a shut group is remembered, and within a group the
+// published come first and then whatever changed last.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  install, all, withClass, hasClass, pressable, press, textOf,
+  install, all, withClass, hasClass, pressable, press, textOf, conventionBreaks,
 } from './dom-stand-in.js';
 
-// ⚠️ Before main.js, which reads `document` and the stored rail width on the
-// way in — and a real store, because what is remembered is half of this.
+// ⚠️ Before main.js, which reads `document` on the way in — and a real
+// store, because what is remembered is half of this.
 install();
 const store = new Map();
 globalThis.localStorage = {
@@ -20,7 +22,8 @@ globalThis.localStorage = {
 };
 
 const { S } = await import('../public/main.js');
-const { renderSidebar, lastSaid } = await import('../public/sidebar.js');
+const { renderSidebar, lastSaid, lately } = await import('../public/sidebar.js');
+const { renderPlace, changedWhen } = await import('../public/places.js');
 
 const game = (slug, extra) => ({
   slug, name: slug, kind: 'game', mine: false, open_edit: false, archived: false,
@@ -36,32 +39,43 @@ const GAMES = [
   game('old-maze', { archived: true }),
 ];
 
-function open({ find = '', projects = GAMES } = {}) {
-  S.me = { id: 1, display_name: 'Dann', admin: false };
+function studio({ place = 'games', projects = GAMES } = {}) {
+  S.me = {
+    id: 1, display_name: 'Dann', admin: false, joy: 12, stash: 7,
+  };
   S.projects = projects;
   S.icons = new Map();
+  S.heroes = new Map();
   S.people = [];
   S.agents = [];
-  S.sideTab = 'games';
-  S.sideFind = find;
-  S.sidebar = true;
-  S.narrowPane = null;
+  S.place = place;
+  S.narrowPane = 'chat';
   S.slug = null;
   S.project = null;
-  return renderSidebar();
+  S.wardrobe = null;
+  S.person = null;
+  S.decorations = null;
+  S.find = null;
 }
+const open = (how) => { studio(how); return renderPlace(); };
 
-const headings = (tree) => all(tree)
-  .filter((n) => hasClass(n, 'section-label'))
-  .map((n) => withClass(n, 'glabel')[0]?.textContent ?? n.textContent);
+// A heading is its words and then how many it holds.
+const counts = (tree) => withClass(tree, 'place-heading').map((n) => textOf(n));
+const headings = (tree) => counts(tree).map((text) => text.replace(/\d+$/, ''));
+const names = (tree) => withClass(tree, 'thing-card').map((n) => textOf(withClass(n, 'lately-name')[0]));
+const shut = (tree) => all(withClass(tree, 'place-foot')[0]).filter((n) => n.tag === 'button');
 
-const names = (tree) => withClass(tree, 'iname').map((n) => n.textContent);
-
-test('five groups, Archived last', () => {
+test('three groups on the page, and two behind a button each at its foot', () => {
   store.clear();
-  assert.deepEqual(headings(open()), [
-    'Games you started', 'Games you helped', 'Games you can help', 'Other games', 'Archived games',
-  ]);
+  const tree = open();
+  assert.deepEqual(headings(tree), ['You started', 'You helped', 'You can help']);
+  assert.deepEqual(shut(tree).map(textOf), ['Other games1', 'Archived2'], 'each says how many it holds');
+  for (const button of shut(tree)) assert.equal(button.attrs['aria-expanded'], 'false');
+  assert.deepEqual(conventionBreaks(tree), []);
+  // The page says what it is, makes the one thing it is for, and finds.
+  const [bar] = withClass(tree, 'bar');
+  assert.equal(textOf(withClass(bar, 'title')[0]), 'Games');
+  assert.ok(withClass(bar, 'search-button').length, 'the search is at the end of every bar');
 });
 
 // ⚠️ Started and helped were one group, *Yours*, until 2026-12-28. Helped is
@@ -70,6 +84,7 @@ test('five groups, Archived last', () => {
 // not the game is still open to them. Never the game you made yourself.
 test('a game you helped is one somebody else started', () => {
   store.clear();
+  store.set('gs.group-others', 'open');
   const tree = open({
     projects: [
       game('made', { mine: true, originator: true, helped: true }),
@@ -81,82 +96,63 @@ test('a game you helped is one somebody else started', () => {
     ],
   });
   assert.deepEqual(names(tree), ['made', 'edits', 'asked', 'asked-once', 'could', 'theirs']);
-  assert.deepEqual(
-    withClass(tree, 'group-head').map((head) => `${textOf(withClass(head, 'glabel')[0])} ${textOf(withClass(head, 'gcount')[0])}`),
-    ['Games you started 1', 'Games you helped 3', 'Games you can help 1', 'Other games 1'],
-  );
+  assert.deepEqual(counts(tree), ['You started1', 'You helped3', 'You can help1', 'Other games1']);
 });
 
-// A list of galleries says galleries, and folds apart from the games.
+// A page of galleries says galleries, and remembers apart from the games.
 test('galleries are grouped the same way, under their own noun', () => {
   store.clear();
-  store.set('gs.group-mine', 'closed');
+  store.set('gs.group-archived', 'open');
   const projects = [
     game('trip', { kind: 'gallery', mine: true, originator: true }),
     game('pets', { kind: 'gallery', helped: true }),
+    game('theirs', { kind: 'gallery' }),
     game('old', { kind: 'gallery', archived: true }),
   ];
-  open({ projects });
-  S.sideTab = 'galleries';
-  const tree = renderSidebar();
-  assert.deepEqual(headings(tree), ['Galleries you started', 'Galleries you helped', 'Archived galleries']);
-  assert.deepEqual(names(tree), ['trip', 'pets'], 'the games’ folding is not theirs');
-  S.sideTab = 'games';
+  const tree = open({ place: 'galleries', projects });
+  assert.deepEqual(headings(tree), ['You started', 'You helped']);
+  assert.deepEqual(shut(tree).map(textOf), ['Other galleries1', 'Archived1']);
+  assert.deepEqual(names(tree), ['trip', 'pets'], 'the games’ archive being open is not theirs');
+  assert.equal(textOf(withClass(tree, 'title')[0]), 'Galleries');
+  assert.ok(all(tree).some((n) => n.tag === 'button' && textOf(n) === 'New gallery'));
 });
 
-// The four groups above Archived are about what you may do to a game. There
-// is nothing you may do to an archived one, so being yours does not keep it
-// up there — which is what the italic rows scattered through them were.
+// The groups above Archived are about what you may do to a game. There is
+// nothing you may do to an archived one, so being yours does not keep it up
+// there — which is what the italic rows scattered through them were.
 test('an archived game is only ever in Archived', () => {
   store.clear();
-  assert.deepEqual(names(open()), ['tank', 'pong', 'kart', 'maze']);
+  assert.deepEqual(names(open()), ['tank', 'pong', 'kart']);
   store.set('gs.group-archived', 'open');
-  assert.deepEqual(names(open()), ['tank', 'pong', 'kart', 'maze', 'old-tank', 'old-maze']);
-});
-
-test('Archived is shut to begin with and says how many are in it', () => {
-  store.clear();
   const tree = open();
-  const heads = withClass(tree, 'group-head');
-  assert.equal(heads.length, 5, 'every heading is the control that folds it');
-  for (const head of heads) assert.ok(pressable(head), 'a heading can be pressed');
-  const archived = heads.at(-1);
-  assert.equal(archived.attrs['aria-expanded'], 'false');
-  assert.equal(withClass(archived, 'gcount')[0].textContent, '2');
-  assert.equal(withClass(archived, 'caret')[0].textContent, '▸');
+  assert.deepEqual(names(tree), ['tank', 'pong', 'kart', 'old-tank', 'old-maze']);
+  assert.deepEqual(headings(tree).at(-1), 'Archived');
 });
 
-test('a group folded away is remembered, and so is one opened', () => {
+test('the button that opens a shut group shuts it again, and either is remembered', () => {
   store.clear();
-  store.set('gs.group-mine', 'closed');
-  const tree = open();
-  assert.deepEqual(names(tree), ['pong', 'kart', 'maze'], 'the ones you started are folded away');
-  // The heading stays: it is how you get the group back, and it still counts.
-  assert.deepEqual(headings(tree).slice(0, 1), ['Games you started']);
-  assert.equal(withClass(withClass(tree, 'group-head')[0], 'gcount')[0].textContent, '1');
-});
-
-// A filter that hides a match is a filter that lies, and a control that
-// cannot do anything should not be offered.
-test('a filter opens every group and takes the folding away', () => {
-  store.clear();
-  store.set('gs.group-archived', 'closed');
-  const tree = open({ find: 'tank' });
-  assert.deepEqual(names(tree), ['tank', 'old-tank']);
-  assert.deepEqual(headings(tree), ['Games you started', 'Archived games']);
-  assert.equal(withClass(tree, 'group-head').length, 0, 'plain labels while filtering');
+  const [others] = shut(open());
+  assert.ok(pressable(others));
+  press(others);
+  assert.equal(store.get('gs.group-others'), 'open');
+  const tree = renderPlace();
+  assert.deepEqual(names(tree), ['tank', 'pong', 'kart', 'maze']);
+  assert.equal(shut(tree)[0].attrs['aria-expanded'], 'true', 'the same control, saying so');
+  press(shut(tree)[0]);
+  assert.deepEqual(names(renderPlace()), ['tank', 'pong', 'kart']);
 });
 
 // The server sends the list newest made first; each group re-sorts it by
 // when the game last changed, and only within itself — a busy game of
-// somebody else's never climbs into Yours.
+// somebody else's never climbs into yours.
 test('each group lists the most recently changed first', () => {
   store.clear();
+  store.set('gs.group-others', 'open');
   const at = (day) => `2026-09-0${day}T12:00:00.000Z`;
   const tree = open({
     projects: [
-      game('tank', { mine: true, updated_at: at(1) }),
-      game('bomb', { mine: true, updated_at: at(3) }),
+      game('tank', { mine: true, originator: true, updated_at: at(1) }),
+      game('bomb', { mine: true, originator: true, updated_at: at(3) }),
       game('kart', { open_edit: true, updated_at: at(2) }),
       game('maze', { updated_at: at(2) }),
       game('pipe', { updated_at: at(4) }),
@@ -165,63 +161,210 @@ test('each group lists the most recently changed first', () => {
   assert.deepEqual(names(tree), ['bomb', 'tank', 'kart', 'pipe', 'maze']);
 });
 
-// Published games come first in their group, faintly lit, and each half keeps
-// its own most-recent-first order.
+// Published games come first in their group, each wearing the globe, and
+// each half keeps its own most-recent-first order.
 test('a group lists its published games first, each half newest first', () => {
   store.clear();
   const at = (day) => `2026-09-0${day}T12:00:00.000Z`;
+  const mine = { mine: true, originator: true };
   const tree = open({
     projects: [
-      game('tank', { mine: true, updated_at: at(4) }),
-      game('bomb', { mine: true, published: true, updated_at: at(1) }),
-      game('kite', { mine: true, published: true, updated_at: at(3) }),
-      game('sled', { mine: true, updated_at: at(2) }),
+      game('tank', { ...mine, updated_at: at(4) }),
+      game('bomb', { ...mine, published: true, updated_at: at(1) }),
+      game('kite', { ...mine, published: true, updated_at: at(3) }),
+      game('sled', { ...mine, updated_at: at(2) }),
     ],
   });
   assert.deepEqual(names(tree), ['kite', 'bomb', 'tank', 'sled']);
-  const lit = withClass(tree, 'item').filter((n) => hasClass(n, 'published'));
-  assert.equal(lit.length, 2);
+  const badges = withClass(tree, 'thing-badge');
+  assert.equal(badges.length, 2);
+  assert.equal(badges[0].attrs.title, 'Published');
+  assert.ok(!pressable(badges[0]), 'a state, not a control');
 });
 
-// Your face and your name at the foot are one button: both light up, and a
-// press on either opens your wardrobe and turns the list to the Crew, where
-// your own row is lit.
-test('your avatar and your name are one button to your wardrobe, in the Crew', async () => {
+test('a card is its hero or its own colour and initials, its name and one line; pressed anywhere, it opens', () => {
   store.clear();
-  const tree = open();
-  const [who] = withClass(tree, 'who');
-  const [button] = withClass(who, 'name');
-  assert.equal(button.tag, 'button');
-  assert.ok(pressable(button));
-  assert.equal(withClass(button, 'avatar')[0].textContent, 'D', 'the initial, until a head is worn');
-  assert.equal(withClass(button, 'name-text')[0].textContent, 'Dann');
+  studio({
+    projects: [
+      game('tank', { name: 'Tank Battle', mine: true, originator: true, updated_at: new Date().toISOString() }),
+      game('kart', { open_edit: true, authors: [{ id: 2, display_name: 'Robin' }] }),
+      game('pong', { mine: true, authors: [{ id: 1, display_name: 'Dann' }, { id: 2, display_name: 'Robin' }] }),
+    ],
+  });
+  S.heroes.set('kart', 'blob:hero');
+  const [tank, pong, kart] = withClass(renderPlace(), 'thing-card');
+  assert.equal(tank.tag, 'button');
+  assert.ok(pressable(tank));
+  assert.equal(textOf(withClass(tank, 'thing-initials')[0]), 'TB');
+  assert.match(withClass(tank, 'thing-hero')[0].attrs.style, /^--hue:\d+$/);
+  assert.equal(textOf(withClass(tank, 'lately-sub')[0]), 'Changed today', 'yours: when it last changed');
+  assert.equal(textOf(withClass(pong, 'lately-sub')[0]), 'With Robin', 'one you help: with whom');
+  assert.equal(textOf(withClass(kart, 'lately-sub')[0]), 'By Robin', 'somebody else\'s: whose');
+  assert.equal(withClass(kart, 'thing-hero')[0].attrs.style, '--hero-image:url(blob:hero)');
+  assert.equal(withClass(kart, 'thing-initials').length, 0);
+});
+
+test('when a thing changed is said as a person would', () => {
+  const now = Date.parse('2026-12-28T15:00:00');
+  const ago = (days) => new Date(now - days * 24 * 3600 * 1000).toISOString();
+  assert.equal(changedWhen(ago(0), now), 'Changed today');
+  assert.equal(changedWhen(ago(1), now), 'Changed yesterday');
+  assert.equal(changedWhen(ago(3), now), 'Changed 3 days ago');
+  assert.match(changedWhen(ago(30), now), /^Changed .*28|^Changed .*Nov/);
+  assert.equal(changedWhen(undefined, now), '');
+});
+
+/* The sidebar ---------------------------------------------------------------- */
+
+test('the sidebar is New game, the four places, Lately and you — and lists nothing in full', () => {
+  store.clear();
+  studio();
+  const tree = renderSidebar();
+  assert.deepEqual(conventionBreaks(tree), []);
+  assert.equal(textOf(withClass(tree, 'new-game')[0]), 'New game');
+  press(withClass(tree, 'new-game')[0]);
+  assert.deepEqual(S.dialog, { kind: 'new-project' });
+  S.dialog = null;
+
+  const places = withClass(tree, 'place');
+  assert.deepEqual(places.map(textOf), ['Games', 'Chats', 'Galleries', 'Crew']);
+  assert.deepEqual(places.map((p) => hasClass(p, 'on')), [true, false, false, false], 'the one on screen');
+  assert.equal(places[0].attrs['aria-current'], 'page');
+  // No tabs, no filter box, no groups: the pages have those.
+  assert.equal(all(tree).filter((n) => n.tag === 'input').length, 0);
+  assert.deepEqual(withClass(tree, 'section-label').map(textOf), ['Lately']);
+  assert.equal(all(tree).some((n) => /Sign out/.test(n.textContent ?? '')), false, 'Sign out is on your wardrobe');
+});
+
+// The whole pane can be put away on a wide screen, from the wordmark's row;
+// the button at the head of every bar brings it back.
+test('the sidebar is put away from its wordmark’s row, and remembered', () => {
+  const kept = new Map();
+  globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  studio({ projects: [game('tank', { mine: true })] });
+  S.sidebar = true;
+  const side = renderSidebar();
+  const [away] = withClass(side, 'side-away');
+  assert.ok(hasClass(away, 'only-wide'), 'a phone has one pane at a time, and its own ✕');
+  assert.ok(hasClass(all(side).find((n) => n.children.includes(away)), 'brand-bar'));
+  press(away);
+  assert.equal(S.sidebar, false);
+  assert.equal(kept.get('gs.sidebar'), 'closed');
+  // Away, the menu button is there at every width; pressed, the pane is back.
+  const [menu] = withClass(renderPlace(), 'menu-button');
+  assert.equal(hasClass(menu, 'only-narrow'), false);
+  press(menu);
+  assert.equal(S.sidebar, true);
+  assert.equal(kept.get('gs.sidebar'), 'open');
+  assert.ok(hasClass(withClass(renderPlace(), 'menu-button')[0], 'only-narrow'), 'beside the centre, only a phone needs it');
+});
+
+test('a place lights for the thing on screen, and a dot says something in one is new', () => {
+  store.clear();
+  studio({
+    projects: [
+      game('tank', { mine: true, originator: true }),
+      game('talk', { kind: 'chat', unread: true }),
+      game('pix', { kind: 'gallery' }),
+    ],
+  });
+  const lit = () => withClass(renderSidebar(), 'place').filter((p) => hasClass(p, 'on')).map(textOf);
+  const dotted = () => withClass(renderSidebar(), 'place').filter((p) => withClass(p, 'place-dot').length).map(textOf);
+  assert.deepEqual(dotted(), ['Chats']);
+  S.project = S.projects[2];
+  S.slug = 'pix';
+  assert.deepEqual(lit(), ['Galleries'], 'a gallery’s is Galleries');
+  S.project = null;
+  S.slug = null;
+  S.wardrobe = { tab: 'you' };
+  assert.deepEqual(lit(), ['Crew'], 'your own page is the Crew’s');
+  S.wardrobe = null;
+});
+
+// Lately is what you have a hand in — started, may change, helped — or that
+// holds something unread, whatever moved last first; never an archived one,
+// and never somebody else's quiet game.
+test('Lately is the few things you were last in, the one that moved last first', () => {
+  store.clear();
+  const at = (day) => `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+  studio({
+    projects: [
+      game('made', { mine: true, originator: true, updated_at: at(1), last_message_at: at(1) }),
+      game('said', { mine: true, updated_at: at(1), last_message_at: at(9) }),
+      game('helped', { helped: true, updated_at: at(5) }),
+      game('theirs', { updated_at: at(20) }),
+      game('theirs-new', { updated_at: at(2), unread: true }),
+      game('away', { mine: true, originator: true, archived: true, updated_at: at(30) }),
+      game('talk', { kind: 'chat', mine: true, updated_at: at(3), last_message_at: at(7) }),
+      game('news', { kind: 'chat', announce: true, updated_at: at(28) }),
+    ],
+  });
+  assert.deepEqual(lately().map((p) => p.slug), ['said', 'talk', 'helped', 'theirs-new', 'made']);
+  const rows = withClass(renderSidebar(), 'lately-row');
+  assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['said', 'talk', 'helped', 'theirs-new', 'made']);
+  for (const row of rows) assert.ok(pressable(row), 'a row that lights up opens');
+
+  // Five at most, and the one on screen always among them.
+  const many = Array.from({ length: 9 }, (_, i) => game(`g${i}`, { mine: true, updated_at: at(10 + i) }));
+  studio({ projects: [...many, game('theirs', { updated_at: at(1) })] });
+  assert.equal(lately().length, 5);
+  S.slug = 'theirs';
+  assert.equal(lately().length, 5);
+  assert.equal(lately().at(-1).slug, 'theirs');
+  const on = withClass(renderSidebar(), 'lately-row').filter((r) => hasClass(r, 'on'));
+  assert.deepEqual(on.map((r) => textOf(withClass(r, 'lately-name')[0])), ['theirs']);
+  S.slug = null;
+});
+
+test('the announcements head Lately while something in them is new, and not otherwise', () => {
+  store.clear();
+  const news = game('news', {
+    kind: 'chat', announce: true, name: 'Announcements', preview: 'Tag night on Friday', preview_from: { kind: null, user_id: 2, user_name: 'Robin', agent_id: null },
+  });
+  studio({ projects: [news, game('tank', { mine: true })] });
+  const first = () => textOf(withClass(renderSidebar(), 'lately-row')[0]);
+  assert.equal(first(), 'tank', 'read: they are on the Chats page');
+  news.unread = true;
+  assert.equal(first(), 'AnnouncementsRobin: Tag night on Friday');
+  news.unread = false;
+});
+
+// Your face, your name and your two numbers at the foot are one button to
+// your own page; the bell is beside it.
+test('you, at the foot, are one button to your wardrobe, with your joy and chips', async () => {
+  store.clear();
+  studio();
+  const [who] = withClass(renderSidebar(), 'who');
+  const [you] = withClass(who, 'you');
+  assert.equal(you.tag, 'button');
+  assert.equal(withClass(you, 'avatar')[0].textContent, 'D', 'the initial, until a head is worn');
+  assert.equal(withClass(you, 'name-text')[0].textContent, 'Dann');
+  assert.equal(withClass(you, 'you-numbers')[0].textContent, '12 joy, 7 chips');
 
   const real = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}', { headers: { 'content-type': 'application/json' } });
   try {
-    await press(button);
+    await press(you);
   } finally {
     globalThis.fetch = real;
   }
-  assert.equal(S.sideTab, 'crew');
   assert.ok(S.wardrobe, 'the wardrobe is open');
-  S.people = [{ id: 1, display_name: 'Dann', avatar: {} }, { id: 2, display_name: 'Robin', avatar: {} }];
-  const rows = withClass(renderSidebar(), 'srow');
-  assert.deepEqual(rows.filter((r) => hasClass(r, 'sel')).map((r) => withClass(r, 'hname')[0].children.at(-1).textContent), ['Dann']);
   S.wardrobe = null;
 });
+
+/* The Crew ------------------------------------------------------------------- */
 
 // The Crew is everybody lined up: a whole figure each — every piece in its
 // place, the bare shape where nothing is worn — over their name.
 test('the Crew shows everybody\'s whole avatar, not only a head', () => {
   store.clear();
-  open();
-  S.sideTab = 'crew';
+  studio({ place: 'crew' });
   S.people = [
     { id: 1, display_name: 'Dann', avatar: {} },
     { id: 2, display_name: 'Robin', avatar: { head: 7, versions: { head: 2 } } },
   ];
-  const [line] = withClass(renderSidebar(), 'crew-line');
+  const tree = renderPlace();
+  const [line] = withClass(tree, 'crew-line');
   const cards = withClass(line, 'crew-card');
   assert.equal(cards.length, 2);
   for (const card of cards) {
@@ -231,6 +374,15 @@ test('the Crew shows everybody\'s whole avatar, not only a head', () => {
     assert.ok(pressable(withClass(card, 'hname')[0]), 'the whole card opens their page');
   }
   assert.equal(withClass(cards[1], 'head')[0].attrs.src, '/api/gear/7/picture?v=2', 'the version its wearer sees');
+  assert.deepEqual(conventionBreaks(tree), []);
+  // The helpers and the way to make one. The way out of the studio is on
+  // your own page.
+  assert.deepEqual(counts(tree), ['Humans2', 'Helpers0']);
+  assert.ok(all(tree).some((n) => n.tag === 'button' && textOf(n) === 'New helper'));
+  assert.ok(!all(tree).some((n) => textOf(n) === 'Sign out'));
+  assert.ok(!all(tree).some((n) => textOf(n) === 'Studio settings'), 'an admin’s alone');
+  S.me.admin = true;
+  assert.ok(all(renderPlace()).some((n) => n.tag === 'button' && textOf(n) === 'Studio settings'));
 });
 
 // Both names: the alias they chose — who they are on every scoreboard — and
@@ -238,39 +390,56 @@ test('the Crew shows everybody\'s whole avatar, not only a head', () => {
 // the Crew is where the two are matched up. Your own is the one you just set,
 // not the list's copy of it; the row at the foot of the sidebar keeps the
 // studio's name alone.
-test('the Crew shows each person\'s real name under their chosen one, and finds them by either', () => {
+test('the Crew shows each person\'s real name under their chosen one', () => {
   store.clear();
-  open();
-  S.sideTab = 'crew';
+  studio({ place: 'crew' });
   S.me.alias = 'Captain';
   S.people = [
     { id: S.me.id, display_name: S.me.display_name, alias: 'Alias 1', avatar: {} },
     { id: 2, display_name: 'Robin', alias: 'Sparrow', avatar: {} },
   ];
-  const names = () => withClass(renderSidebar(), 'crew-card').map((card) => withClass(card, 'hname')[0].children
+  const said = () => withClass(renderPlace(), 'crew-card').map((card) => withClass(card, 'hname')[0].children
     .filter((n) => n.tag === 'span').map(textOf));
-  assert.deepEqual(names(), [['Captain', S.me.display_name], ['Sparrow', 'Robin']]);
-  const small = withClass(renderSidebar(), 'crew-under').map(textOf);
-  assert.deepEqual(small, [S.me.display_name, 'Robin'], 'the real name is the small one');
+  assert.deepEqual(said(), [['Captain', S.me.display_name], ['Sparrow', 'Robin']]);
+  assert.deepEqual(withClass(renderPlace(), 'crew-under').map(textOf), [S.me.display_name, 'Robin'], 'the real name is the small one');
   const foot = withClass(renderSidebar(), 'who')[0];
   assert.equal(textOf(withClass(foot, 'name-text')[0]), S.me.display_name);
   assert.ok(!textOf(foot).includes('Captain'), 'the foot keeps the real name');
-
-  S.sideFind = 'sparr';
-  assert.deepEqual(names(), [['Sparrow', 'Robin']], 'found by the alias');
-  S.sideFind = 'robi';
-  assert.deepEqual(names(), [['Sparrow', 'Robin']], 'and by the name');
-  S.sideFind = '';
   // Somebody with no alias yet is their name, once.
   S.people = [{ id: 2, display_name: 'Robin', alias: null, avatar: {} }];
-  assert.deepEqual(names(), [['Robin']]);
+  assert.deepEqual(said(), [['Robin']]);
 });
 
-// The line under a game of yours says who spoke last: You, as the thread says
-// it; a person by name; every helper as Bot; the studio's own notices — a
-// paused plan, a fork's first line — as Studio, even when one carries the
-// builder's id.
-test('the line under a game says who said the last thing', () => {
+test('Chats is every chat with the last thing said in it, the announcements first', () => {
+  store.clear();
+  const from = { kind: null, user_id: 2, user_name: 'Robin', agent_id: null };
+  studio({
+    place: 'chats',
+    projects: [
+      game('tank', { mine: true }),
+      game('old', { kind: 'chat', name: 'Old talk', last_message_at: '2026-09-01T12:00:00.000Z' }),
+      game('new', {
+        kind: 'chat', name: 'New talk', last_message_at: '2026-09-05T12:00:00.000Z', preview: 'hello', preview_from: from, unread: true,
+      }),
+      game('news', { kind: 'chat', name: 'Announcements', announce: true, last_message_at: '2026-08-01T12:00:00.000Z' }),
+    ],
+  });
+  const tree = renderPlace();
+  const rows = withClass(tree, 'chat-card');
+  assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['Announcements', 'New talk', 'Old talk']);
+  assert.equal(textOf(withClass(rows[1], 'lately-sub')[0]), 'Robin: hello');
+  assert.equal(textOf(withClass(rows[2], 'lately-sub')[0]), 'Nothing said yet');
+  assert.ok(hasClass(rows[1], 'marked'));
+  for (const row of rows) assert.ok(pressable(row));
+  assert.deepEqual(conventionBreaks(tree), []);
+  assert.ok(all(tree).some((n) => n.tag === 'button' && textOf(n) === 'New chat'));
+});
+
+// The line under a thing says who spoke last: You, as the thread says it; a
+// person by name; every helper as Bot; the studio's own notices — a paused
+// plan, a fork's first line — as Studio, even when one carries the builder's
+// id.
+test('the line under a thing says who said the last thing', () => {
   S.me = { id: 1, display_name: 'Dann' };
   const from = (extra) => ({ kind: null, user_id: null, user_name: null, agent_id: null, ...extra });
   const line = (previewFrom) => lastSaid({ preview: 'hi', preview_from: previewFrom }, 'No messages yet');

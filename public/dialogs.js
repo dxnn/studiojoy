@@ -15,7 +15,7 @@ import {
   problem,
 } from './main.js';
 import {
-  syncAttached, attachAgent, createChat,
+  syncAttached, attachAgent,
 } from './chats.js';
 import {
   openFile, afterClose, saveOpenFile, saveAndClose, createFile, renameFile, duplicateFile,
@@ -863,9 +863,9 @@ export function dialogFor(d) {
     const landing = d.file
       ? `Lands as ${outPath}.`
       : outPath === d.path
-        ? `Replaces ${d.path}; the picture as it is now stays in Recall.`
+        ? `Replaces ${d.path}; the picture as it is now stays in Versions.`
         : `Replaces ${d.path} with ${outPath} — the game will have to ask for the new name, `
-          + 'and your helpers can do that for you. The picture as it is now stays in Recall.';
+          + 'and your helpers can do that for you. The picture as it is now stays in Versions.';
 
     const paintStage = () => {
       const { source, box } = d;
@@ -1391,23 +1391,6 @@ export function dialogFor(d) {
         h('button', { class: 'filled', text: 'Done', onclick: close })));
   }
 
-  // Add a new chat
-  if (d.kind === 'new-chat') {
-    const name = h('input', { placeholder: 'Art, Music, Bug Hunt -- that kind of thing' });
-    return wrap('Start a chat',
-      h('label', { text: "What's it called?" }), name,
-      h('p', { class: 'hint muted', text: 'The Builder comes along, so this is a place to build the next thing. Every new chatroom is a new opportunity to be your best self' }),
-      h('div', { class: 'actions' }, cancel, h('button', {
-        class: 'filled', text: 'Do it',
-        onclick: async () => {
-          const called = name.value.trim();
-          if (!called) return;
-          close();
-          await createChat(called);
-        },
-      })));
-  }
-
   // The + at the right of the chat bar. Everyone in the studio who is not
   // already in this room, one click each — the other way in is to type their
   // name, which the note says, because a button is how you find out that the
@@ -1452,7 +1435,7 @@ export function dialogFor(d) {
   // because there is nothing there yet to lose.
   if (d.kind === 'replace-face') {
     return wrap(`Replace ${d.person}'s ${d.mood} face?`,
-      h('p', { text: 'A face is already drawn for this mood. Picking one from the shelf overwrites it — you can still bring the old one back from Recall.' }),
+      h('p', { text: 'A face is already drawn for this mood. Picking one from the shelf overwrites it — you can still bring the old one back from Versions.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Replace it', onclick: d.proceed,
       })));
@@ -1493,7 +1476,7 @@ export function dialogFor(d) {
   // the thing that makes this safe to offer at all, and worth saying.
   if (d.kind === 'unshare-art') {
     return wrap(`Take ${d.art.name} out of the collection?`,
-      h('p', { text: 'Nobody will be offered it again, and this is the only copy — there is no Recall to bring it back from.' }),
+      h('p', { text: 'Nobody will be offered it again, and this is the only copy — there are no Versions to bring it back from.' }),
       h('p', { class: 'hint muted', text: 'Any game that already used it keeps its own copy. Taking it out here changes nothing in a game.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Take it out',
@@ -1504,7 +1487,7 @@ export function dialogFor(d) {
   // A gallery has no Recall, so this one says so (server/galleries.js).
   if (d.kind === 'remove-item') {
     return wrap(`Take ${d.item.name} out of the gallery?`,
-      h('p', { text: 'There is no Recall in a gallery to bring it back from — you would have to add it again.' }),
+      h('p', { text: 'A gallery keeps no Versions to bring it back from — you would have to add it again.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Take it out',
         onclick: async () => {
@@ -1535,7 +1518,7 @@ export function dialogFor(d) {
 
   if (d.kind === 'delete-file') {
     return wrap(`Delete ${d.path}?`,
-      h('p', { text: 'You can always bring it back from Recall.' }),
+      h('p', { text: 'You can always bring it back from Versions.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Delete it',
         onclick: async () => { close(); await deleteFile(d.path); },

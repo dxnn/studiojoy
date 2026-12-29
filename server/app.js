@@ -27,6 +27,7 @@ import { decorationRoutes } from './routes/decorations.js';
 import { pushRoutes } from './routes/push.js';
 import { planRoutes } from './routes/plans.js';
 import { playtimeRoutes } from './routes/playtimes.js';
+import { tweakRoutes } from './routes/tweaks.js';
 import { galleryRoutes } from './routes/galleries.js';
 import { tell } from './notify.js';
 import { ensureAnnouncements } from './announcements.js';
@@ -115,6 +116,7 @@ export function createApp({
   pushRoutes(r);
   planRoutes(r);
   playtimeRoutes(r);
+  tweakRoutes(r);
   galleryRoutes(r);
 
   // Unknown /api paths are 404 for every method. Without this the static
@@ -133,9 +135,12 @@ export function createApp({
   const sendIndex = (ctx) => serveFile(ctx.req, ctx.res, path.join(publicDir, 'index.html'));
 
   // Client-side routing: every entry point serves the same shell — the studio,
-  // a game, the wardrobe (public/wardrobe.js) and a person's page
+  // which is its Games page, and the three other places (public/places.js); a
+  // game, the wardrobe (public/wardrobe.js) and a person's page
   // (public/person.js).
   r.get('/', sendIndex);
+  // `/games` is Games too, which the client writes as `/`.
+  for (const place of ['games', 'chats', 'galleries', 'crew']) r.get(`/${place}`, sendIndex);
   r.get('/p/:slug', sendIndex);
   r.get('/wardrobe', sendIndex);
   r.get('/people/:id', sendIndex);

@@ -101,6 +101,8 @@ const GOLD_TEXT = new Map([
   ['.commit .meta .sha', 'a version, mixed toward muted'],
   ['.ach-joy', 'the joy an achievement gives whoever earns it'],
   ['.wardrobe-joy', 'joy and chips, in the wardrobe and on somebody’s page'],
+  ['.who .you-numbers', 'your joy and chips, under your name in the sidebar'],
+  ['.num', 'a number on a card: a score, how many steps of how many'],
 ]);
 
 test('gold paints a number and nothing else', () => {

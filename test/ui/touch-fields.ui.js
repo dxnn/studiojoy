@@ -63,9 +63,17 @@ test('no field in a game is under 16px on a touchscreen', async (t) => {
   const { app, browser } = await game(t);
   const page = await pageFor(browser, app, app.client, { touch: true });
   await page.goto(`${app.base}/p/tank`);
-  await page.locator('.chat-tab').first().waitFor();
+  // Chat's cards first, each with a box to say something in…
+  await page.locator('.room-card').first().waitFor();
   await assertCoarse(page);
 
+  const cards = await measureFields(page);
+  assert.ok(cards.length >= 1, 'a room’s card has a field');
+  assert.deepEqual(under(cards), [], `every field is at least ${FLOOR}px`);
+
+  // …and then a room, whose composer is the field everybody types in.
+  await page.locator('.room-open').first().click();
+  await page.locator('.composer textarea').waitFor();
   const fields = await measureFields(page);
   assert.ok(fields.length >= 1, 'the composer is a field on this surface');
   assert.deepEqual(under(fields), [], `every field is at least ${FLOOR}px`);

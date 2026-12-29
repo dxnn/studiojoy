@@ -1,0 +1,78 @@
+/* The places ----------------------------------------------------------------- */
+
+/* Games, Chats, Galleries and Crew (places.js): the centre, when nothing is
+   open. Each is everything of one kind — which the sidebar no longer lists —
+   so each is a page of cards with room to be looked at, and the search is
+   how one is found by name. */
+.pane.place > .bar .title { font-size: 26px; margin: 0; }
+.pane.place > .bar .tile { width: 44px; height: 44px; border-radius: 13px; }
+.place-body { padding: 8px 28px 32px; }
+.place-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 22px 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.place-foot { margin-top: 26px; gap: 10px; }
+.place-foot .count { margin-left: 2px; }
+
+/* A game or a gallery: its hero across the top — or a colour of its own with
+   its initials, the same every time — over its icon, its name and one line.
+   Four across on a laptop; as many as fit. */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }
+button.panel.thing-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.thing-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92px;
+  background: linear-gradient(135deg, oklch(0.5 0.14 var(--hue, 290)), oklch(0.34 0.12 calc(var(--hue, 290) + 60)));
+}
+.thing-hero.has-hero { background: var(--hero-image) center / cover no-repeat; }
+.thing-initials { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; color: oklch(1 0 0 / 0.85); }
+/* On the games page for the public: a state, said by a globe. */
+.thing-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: oklch(0.16 0.04 290 / 0.82);
+  color: var(--accent);
+}
+.thing-foot { display: flex; align-items: center; gap: 11px; padding: 12px 14px 14px; }
+.thing-icon { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; object-fit: cover; image-rendering: pixelated; }
+.thing-card.archived .lately-name { color: var(--muted); font-style: italic; }
+.thing-card.marked .lately-sub { color: var(--text); }
+
+/* A chat, and a helper: a row a thing, the whole width of the page. */
+.card-rows { display: flex; flex-direction: column; gap: 10px; max-width: 860px; }
+button.panel.chat-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 16px; }
+.chat-card .tile { width: 46px; height: 46px; border-radius: 13px; }
+.chat-card.marked .lately-sub { color: var(--text); }
+
+/* The crew lined up: everybody's whole figure over their names. */
+.crew-card { position: relative; padding: 8px 4px 4px; border-radius: 14px; }
+.crew-card button.hname {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.crew-card button.hname:hover:not(:disabled) { background: var(--hover); color: var(--accent); }
+.crew-card .tag { position: absolute; top: 4px; right: 4px; }

@@ -329,9 +329,11 @@ born in Game Design (type `'design'`) has `Humans only` alone until Make it
 opens `Building` — there is nothing decided yet to build — and ⚠️ the boot
 migration that hands every project a room for helpers (`intoChats`) passes it
 by. Every
-chat added to a game (`Add chat…`) is another builder room under the name it
-was given — a place to build the next thing, the builder seated at once. A
-game may have up to 20. ⚠️ Since 2026-09-15 a game has **no room for a
+chat added to a game (`POST …/chats`) is another builder room under the name
+it was given — a place to build the next thing, the builder seated at once. A
+game may have up to 20 — ⚠️ but nothing in the studio adds one since
+2026-12-28 (§6, Chat): a game is its two rooms, and one that holds more
+keeps them. ⚠️ Since 2026-09-15 a game has **no room for a
 person's helper**: those live in *chat projects*, blind to any tree, which is
 the simpler shape for a kid to hold — the game is where the Builder is, a
 chat is where a chatbot is. There is no delete: a chat holds what people said
@@ -825,7 +827,7 @@ own player (`GET /_trophies` on the games origin, `Achievements.trophies()`;
 
 An achievement's **tags** (`public/tags.js`, the level's own rules: four at
 most, twenty characters, trimmed) are an optional sixth key in
-`config/achievements.js` — `tags: ["boss", "secret"]` — set under Share,
+`config/achievements.js` — `tags: ["boss", "secret"]` — set on Edit's Achievements page,
 written only when there are some. ⚠️ Read kindly: what is not a tag is left
 out and the entry stands, because the achievements library's copy of the
 shape does not read tags at all, and one that could skip an entry would be
@@ -1028,7 +1030,12 @@ game will be played together. Anybody in the studio sets one, for any game
 that holds the library, up to 60 days ahead and ten a game; whoever set it
 or may change the game calls it off, which deletes the row — the one thing
 here that is deleted, since a time nobody is coming to is not a record of
-anything. There is no guest list, as there is no membership of a game. A
+anything. There is no guest list to be *on* — anybody plays — but there is
+who has said they are coming (2026-12-28): `playtime_goers`, `playtime_id`
+and `user_id` as its key, deleted with its playtime. Whoever sets one is in;
+anybody signed in adds or takes back their own row (§6), and nobody
+another's. It is sent with each playtime as `going`, ids and names, and
+changes nothing about who is reminded. A
 playtime is listed until an hour after it began. Two reminders, each said
 once (`reminded`), looked for three times a minute: ten minutes ahead and at
 its start, to every open studio (`playtime.soon`, §9) and by web push to
@@ -1038,7 +1045,26 @@ long it really is — a playtime set for five minutes from now is not *in 10
 minutes*. ⚠️ One that was missed by more than ten minutes — the studio was
 down — is not said late, a push service keeps one ten minutes and no
 longer, and a player with no studio access has no bell to ring. ⚠️ On the
-games site a playtime is shown only to a signed-in player (§7).
+games site a playtime is shown only to a signed-in player (§7), and who is
+coming is never shown there at all: it sends a playtime's time and room.
+
+### `tweaks_chosen`
+
+| column | type | note |
+|---|---|---|
+| `user_id` | INTEGER NOT NULL | → `users.id` |
+| `project_id` | INTEGER NOT NULL | → `projects.id` |
+| `chosen` | TEXT NOT NULL | JSON: `[{path, at}]`, a config file of the game and the keys and indexes down to one value in it |
+
+Primary key `(user_id, project_id)`. The **tweaks** a person has beside a
+game under Play (§6, since 2026-12-28): theirs, on whatever device, and
+nobody else's. Written whole by `PUT …/tweaks/chosen`, 200 at most, and
+sent on the open project as `tweaks_chosen` — `null` while there is no row,
+which is when the client shows its starting six; an empty list is somebody
+who chose none. ⚠️ It names values and holds none: what is being *tried*
+stays in the browser, and what is saved is in the game's files. A choice
+whose value has left the file stays in the row and is skipped by the
+client.
 
 ### `collection_art`
 

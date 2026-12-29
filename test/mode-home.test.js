@@ -74,6 +74,25 @@ test('Questions over no file asks for nothing and says so in the pane', async (t
   assert.ok(seen.some((url) => String(url).includes('/files/config/questions.js')));
 });
 
+// A game's Share was a page until 2026-12-28. Its link is on the Overview
+// now, so that is what an address or a browser remembering it means — and a
+// gallery's Share, which is still a page, is still itself.
+test('an old address for a game’s Share opens its Overview', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async () => new Response('{"commits":[],"total":0}');
+  inGame(null, { mode: 'chat', files: [] });
+  await openMode('share');
+  assert.equal(S.mode, 'overview');
+
+  Object.assign(S, {
+    slug: 'pics', mode: 'gallery', open: null,
+    project: { kind: 'gallery', type: null, agents: [], messages: [], gallery: { items: [] } },
+  });
+  await openMode('share');
+  assert.equal(S.mode, 'share');
+});
+
 test('the pill you are on goes back to how its mode opens', async () => {
   inGame(null, { mode: 'code', open: { path: 'js/game.js', dirty: false } });
   await openMode('code');

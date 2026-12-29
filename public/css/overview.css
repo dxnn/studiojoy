@@ -1,79 +1,93 @@
-/* The Overview (overview.js): everything about a game, a click away ------------ */
+/* The Overview (overview.js): a game's first tab ------------------------------ */
 
-.overview { display: flex; flex-direction: column; padding-bottom: 28px; }
-.overview .section-row { margin-top: 10px; }
+/* The game itself across the top — its hero, what it is, its link — then a
+   card a thing, three across where there is room, and the rarer choices at
+   the foot. Everything on it is somewhere else too, one press away. */
+.overview { padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 16px; }
 
-/* Play, beside the game's icon. */
-.overview-top { display: flex; align-items: center; gap: 16px; padding: 16px 16px 4px; }
-.overview-icon { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; image-rendering: pixelated; flex-shrink: 0; }
+.panel.overview-top { display: flex; align-items: center; gap: 22px; padding: 16px; }
+.overview-hero { width: min(416px, 46%); aspect-ratio: 8 / 3; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
+.overview-icon { width: 96px; height: 96px; border-radius: 16px; object-fit: cover; image-rendering: pixelated; flex-shrink: 0; }
+.overview-about { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* What the game says it is: its own words, the biggest on the page. */
+.overview-sentence { font-size: 20px; font-weight: 600; line-height: 1.35; }
+.overview-facts { font-size: 15px; color: var(--muted-hi); }
+.overview-about .row { gap: 10px; }
 
-/* The list: a line a thing — what it is, a word about it, the one button
-   that changes it — in one card, so the page reads top to bottom. */
-.overview-list {
-  display: flex; flex-direction: column; margin: 12px 12px 0;
-  border: 1px solid var(--border); border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--panel) 80%, transparent);
+.overview-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.panel.overview-card { display: flex; flex-direction: column; gap: 10px; }
+.overview-card-head { display: flex; align-items: center; gap: 11px; }
+.overview-card-head h3 { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; }
+.overview-card-head .num { font-size: 15px; }
+.overview-card > button.link, .overview-card > button.quiet { align-self: flex-start; }
+.overview-card button.link { font-size: 15px; }
+.overview-strong { font-size: 17px; font-weight: 700; }
+.overview-principle { font-size: 15px; line-height: 1.45; color: var(--muted-hi); }
+.overview-card > .arc-checks { margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.overview-card-head h3 .muted { font-weight: 400; }
+.overview-card-head button.icon { width: 40px; height: 40px; border: 1px solid var(--border-soft); border-radius: 11px; color: var(--accent); }
+
+/* A line in a card: who or what on the left, a number or a word on the
+   right. It says something and does nothing, so it does not light up. */
+.overview-row { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; }
+.overview-row .avatar-head { width: 28px; height: 28px; }
+.overview-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overview-row-sub { flex: 0 0 auto; font-size: 13px; color: var(--muted-hi); }
+
+/* A playtime: its day on a block, when, who set it up and who is in, and
+   the one thing to do about it. On now, it is edged in green. */
+.overview-playtime { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: oklch(0.18 0.05 290 / 0.7); }
+.overview-playtime.on { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ok) 60%, transparent); }
+.overview-playtime .row { gap: 11px; }
+.overview-playtime .going { gap: 6px; }
+.overview-playtime .going .avatar-head { width: 26px; height: 26px; }
+.day-block {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  height: 54px;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+  color: var(--accent-hi);
+  line-height: 1.1;
 }
-.overview-line {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px;
-  min-height: 48px; padding: 8px 14px; text-align: left;
-  color: inherit; font: inherit; text-decoration: none;
-}
-button.overview-line, a.overview-line { width: 100%; border: 0; border-radius: 0; background: none; cursor: pointer; }
-button.overview-line:hover:not(:disabled), a.overview-line:hover { background: var(--hover); }
-/* A rule between every two, a line that is a button included: said after the
-   button's own `border: 0`, and by more than it. */
-.overview-list > :not(:first-child) { border-top: 1px solid var(--border); }
-.overview-line-name { flex: 0 0 auto; font-weight: 700; }
-.overview-line-about {
-  flex: 1 1 6rem; min-width: 0; color: var(--muted);
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
-}
-.overview-line .caret { color: var(--muted); }
-/* Published is the studio saying so, in its own cyan. */
-.overview-line.on .overview-line-name { color: var(--accent); }
-.overview-person { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
-.overview-person .avatar-head { width: 24px; height: 24px; }
-/* A playtime: the line is the way in, its ··· beside it. */
-.overview-playtime { display: flex; align-items: center; padding-right: 8px; }
-.overview-playtime .overview-line { flex: 1; min-width: 0; width: auto; }
+.day-month { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.day-number { font-size: 22px; font-weight: 700; }
 
-/* A chat: a row that opens on a click anywhere in it. */
-.overview-row {
-  display: flex; align-items: baseline; gap: 12px; text-align: left;
-  margin: 2px 12px; padding: 8px 10px; border: 0; border-radius: 7px;
-  background: none; color: inherit; font: inherit; cursor: pointer;
+/* What it is made of: a page of Edit a line, two across. */
+.overview-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.overview-counts button.link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text);
+  text-align: left;
 }
-.overview-row:hover:not(:disabled) { background: var(--hover); }
-.overview-row-name { flex: 0 0 auto; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-.overview-row-sub { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.overview-row.marked .overview-row-sub { color: var(--text); }
+.overview-counts button.link svg { flex-shrink: 0; color: oklch(0.76 0.13 290); }
+.overview-counts button.link:hover:not(:disabled) { color: var(--accent-hi); }
 
-/* Every step of the arc, once its line is pressed: a number until it is
+/* Every step of the arc, once its button is pressed: a number until it is
    earned, then a tick in the studio's cyan; the one the game is on, opened. */
-.arc-steps { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.arc-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .arc-step { border: 1px solid transparent; border-radius: var(--radius); color: var(--muted); }
 .arc-step.earned, .arc-step.next { color: var(--text); }
 .arc-step.next { border-color: var(--border); background: var(--bg); }
-.arc-step-head { display: flex; align-items: center; gap: 10px; padding: 6px 12px; }
+.arc-step-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
 .arc-step-head .arc-tick { width: 1.4em; margin: 0; text-align: center; }
 .arc-step.earned .arc-tick { color: var(--accent); }
 .arc-step-head .arc-next { flex: 1; min-width: 0; font-weight: 500; }
 .arc-step.next .arc-next { font-weight: 700; }
 
-/* Its pictures, small, each a way into See. */
-.overview-thumbs { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 8px; }
-.overview-thumb {
-  width: 64px; height: 64px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--checker) 0 0 / 12px 12px; cursor: pointer;
-}
-.overview-thumb:hover:not(:disabled) { border-color: var(--accent); background: var(--checker) 0 0 / 12px 12px; }
-.overview-thumb img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; display: block; }
-.overview-counts { padding: 0 16px; gap: 16px; }
-
-/* The choices made once in a while, last and quiet. */
-.overview-foot { margin-top: 22px; padding: 14px 16px 0; gap: 8px; border-top: 1px solid var(--border); }
+/* The choices made once in a while, last: quiet, and Archive alone at the
+   far end, where a thumb does not land on it by mistake. */
+.overview-foot { margin-top: 6px; padding-top: 16px; gap: 10px; border-top: 1px solid var(--border); }
 
 @media (max-width: 860px) {
-  .overview-row { flex-direction: column; gap: 2px; align-items: stretch; }
+  .overview { padding: 14px 14px 24px; }
+  .panel.overview-top { flex-direction: column; align-items: stretch; }
+  .overview-hero { width: 100%; }
 }

@@ -1,0 +1,77 @@
+/* The search ------------------------------------------------------------------ */
+
+/* ⌘K, or the box at the end of any bar (search.js): everything there is and
+   everything that can be done, found by saying it. Over the whole studio,
+   near the top where the eye already is; on a phone a sheet the size of the
+   screen (narrow.css). */
+.search-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 9vh 16px 16px;
+  background: oklch(0.1 0.03 290 / 0.66);
+  backdrop-filter: blur(3px);
+}
+.search {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: min(640px, 82vh);
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  border-radius: 18px;
+  background: oklch(0.2 0.06 290);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 40px color-mix(in oklab, var(--accent) 16%, transparent);
+  overflow: hidden;
+}
+.search-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid var(--border);
+  color: var(--accent);
+}
+.search-row input {
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  font-size: 20px;
+  font-weight: 500;
+}
+.search-row input:focus-visible { outline: none; }
+/* The browser's own ✕ in a search field: the box has one beside it. */
+.search-row input::-webkit-search-cancel-button { display: none; }
+.search-row button.icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; }
+.search-hits { padding: 8px; }
+.search-hits .section-label { padding: 8px 12px 6px; }
+button.search-hit {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+.search-hit .tile { width: 42px; height: 42px; border-radius: 12px; }
+button.search-hit:hover:not(:disabled) { background: var(--hover); color: var(--text); border-color: transparent; }
+/* The one Enter would press. */
+button.search-hit.on {
+  background: color-mix(in oklab, var(--tint, var(--accent)) 14%, transparent);
+  border-color: color-mix(in oklab, var(--tint, var(--accent)) 60%, transparent);
+}
+/* Where it is: the tab, then the page. */
+.search-path { flex: 0 0 auto; font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
