@@ -763,6 +763,55 @@ test('a person changes a draft, and Build sizes their words again', async (t) =>
   assert.equal((await build(app, 999999)).status, 404);
 });
 
+// ⚠️ Build it is billed to whoever pressed, so theirs is the day that is asked
+// about. The fire asked the last person to *speak* instead: Sam's build was
+// stopped because Robin had run out, the plan stayed pressed, and the next
+// thing anybody said there built it instead of being answered.
+test('Build it is asked of the presser\'s tokens, not of whoever spoke last', async (t) => {
+  const llm = createFakeLlm([
+    calls([write('index.html', '<h1>Tank</h1>')]),
+    says(''),
+    calls([write('js/tank.js', 'drive()')]),
+    says(''),
+  ], [
+    sized({ size: 'pieces', pieces: PIECES, summary: 'A tank game.', assumptions: [] }),
+    confirmed(),
+  ]);
+  const { app, chatId } = await studio(t, { llm });
+  const robin = app.newClient();
+  await signIn(app, { email: 'kid@example.com', password: 'hunter2', displayName: 'Robin', client: robin });
+  const robinId = app.db.prepare("SELECT id FROM users WHERE email = 'kid@example.com'").get().id;
+  const status = (id) => app.db.prepare('SELECT status FROM plans WHERE message_id = ?').get(id).status;
+  const stream = await openStream(app.client);
+  t.after(() => stream.close());
+
+  // Robin asks, so Robin spoke last; then Robin's day runs out.
+  await robin.json('POST', '/api/projects/tank/messages', { body: { body: 'build me a tank game', chat_id: chatId } });
+  const card = await stream.waitFor((e) => e.event === 'message.new' && e.data.kind === 'plan');
+  app.db.prepare('UPDATE users SET daily_tokens = 0 WHERE id = ?').run(robinId);
+
+  // Robin's own press is refused where it was made, and the plan still waits.
+  const refused = await robin.json('POST', `/api/plans/${card.data.id}/build`);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /used up today's tokens/);
+  assert.equal(status(card.data.id), 'draft');
+
+  // Dann's is built, on Dann's day, with nothing said about Robin's.
+  assert.equal((await build(app, card.data.id)).status, 202);
+  const done = await stream.waitFor((e) => e.event === 'plan.update' && e.data.plan.status === 'done');
+  assert.deepEqual(done.data.plan.pieces.map((p) => p.status), ['done', 'done']);
+  assert.equal(stream.events.some((e) => e.event === 'message.new' && e.data.kind === 'system'
+    && /used up/.test(e.data.body)), false);
+
+  // And a plan pressed by somebody whose day ran out before the builder got
+  // to it goes back to waiting for the press, with a note that names them.
+  app.db.prepare("UPDATE plans SET status = 'queued', built_by = ? WHERE message_id = ?").run(robinId, card.data.id);
+  await send(app, chatId, 'is it done?');
+  const note = await stream.waitFor((e) => e.event === 'message.new' && e.data.kind === 'system');
+  assert.match(note.data.body, /Robin has used up today's tokens/);
+  assert.equal(status(card.data.id), 'draft');
+});
+
 // Piece rows from before the column existed are filed behind their card on
 // open, from the plan, which already named them.
 test('piece rows from before the column are filed behind their card', (t) => {

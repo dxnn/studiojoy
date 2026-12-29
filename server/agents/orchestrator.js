@@ -1848,12 +1848,8 @@ export function createOrchestrator({
   // changed, a sizing over their words, which may split a piece but is told
   // to keep the words, and whose answer becomes the pieces still to do.
   async function runQueued(fire, queued) {
+    // Billed to whoever pressed: the fire's asker is already them (fireAgent).
     const { row, project, chat, agent, dir } = fire;
-    if (queued.built_by) {
-      fire.asker = db
-        .prepare('SELECT id, display_name, daily_tokens FROM users WHERE id = ?')
-        .get(queued.built_by) ?? fire.asker;
-    }
     if (await writeSpecIfAbsent(fire, queued)) {
       fire.context = await buildContext({
         db, project, chat, dir, agent, lastFiredMaxId: lastFired.get(row.id) ?? 0,
@@ -1916,6 +1912,14 @@ export function createOrchestrator({
       .get(plan.chat_id);
     if (!row) return { ok: false, reason: 'the builder is not in that room' };
     if (firing.has(row.id)) return { ok: false, reason: 'the builder is busy in that room — wait for it to finish' };
+    // Said at the press, to whoever pressed, with the plan still waiting —
+    // rather than as a note in the room after the plan had been taken.
+    if (!hasBudget(db, studioLimit(db, dailyTokenBudget))) {
+      return { ok: false, reason: 'the studio is out of tokens for today' };
+    }
+    if (!userHasBudget(db, user)) {
+      return { ok: false, reason: "you have used up today's tokens — it starts again tomorrow" };
+    }
     announcePlanRow(db, broker, row.slug, queuePlan(db, plan.message_id, user.id));
     db.prepare('UPDATE chat_agents SET response_pending = 1 WHERE id = ?').run(row.id);
     schedule(row.id, row.cooldown_until ? new Date(row.cooldown_until).getTime() : 0);
@@ -2081,19 +2085,38 @@ export function createOrchestrator({
     const state = { live: false };
 
     try {
+      // A builder room sizes first (spec.md §8); a chat project's room is the
+      // one fire it always was.
+      const builderRoom = row.builder === 1 && hasTree(row);
+      // Build it pressed: the newest turn is the builder's own card, and the
+      // fire adds the turn there is to answer (runQueued).
+      const queued = builderRoom ? queuedPlan(db, chat.id) : null;
       // Billed to whoever asked: the newest human message in this chat is
       // whose turn this reply answers. A continuation has no new human turn,
       // so it goes on the same person's day — it is the rest of their answer.
-      const asker = db
-        .prepare(
-          `SELECT u.id, u.display_name, u.daily_tokens
-             FROM messages m JOIN users u ON u.id = m.user_id
-            WHERE m.chat_id = ? AND m.user_id IS NOT NULL
-            ORDER BY m.id DESC LIMIT 1`,
-        )
-        .get(chat.id) ?? null;
+      // ⚠️ A plan somebody pressed Build it on is theirs, whoever spoke last:
+      // asking the last speaker's day about it stopped Sam's build because
+      // Robin was out of tokens, and ran it on Sam's empty day when Sam was.
+      const asker = (queued?.built_by
+        ? db.prepare('SELECT id, display_name, daily_tokens FROM users WHERE id = ?').get(queued.built_by)
+        : null)
+        ?? db
+          .prepare(
+            `SELECT u.id, u.display_name, u.daily_tokens
+               FROM messages m JOIN users u ON u.id = m.user_id
+              WHERE m.chat_id = ? AND m.user_id IS NOT NULL
+              ORDER BY m.id DESC LIMIT 1`,
+          )
+          .get(chat.id) ?? null;
+      // A pressed plan that cannot start goes back to waiting for the press,
+      // as it does over a restart: left queued, the next thing anybody said
+      // here would build it instead of being answered.
+      const unpress = () => {
+        if (queued) announcePlanRow(db, broker, row.slug, setPlanStatus(db, queued.message_id, 'draft'));
+      };
 
       if (!hasBudget(db, studioLimit(db, dailyTokenBudget))) {
+        unpress();
         postSystemMessage(db, broker, {
           project,
           chat,
@@ -2104,6 +2127,7 @@ export function createOrchestrator({
       }
       // One person's day running out stops their helpers and nobody else's.
       if (!userHasBudget(db, asker)) {
+        unpress();
         postSystemMessage(db, broker, {
           project,
           chat,
@@ -2132,15 +2156,10 @@ export function createOrchestrator({
       // swallow them, and the problems the preview filed against those saves
       // are HEAD's by the time the context reads them (files/pending.js).
       if (dir !== null && pending) await pending.settle(row.slug);
-      // A builder room sizes first (spec.md §8); a chat project's room is the
-      // one fire it always was. Its context names the small budget, since
-      // that is what a small ask there runs under and the sizing shares the
-      // prefix; a piece builds its own.
-      const builderRoom = row.builder === 1 && dir !== null;
+      // A builder room's context names the small budget, since that is what
+      // a small ask there runs under and the sizing shares the prefix; a
+      // piece builds its own.
       const limits = builderRoom ? smallLimits : roomLimits;
-      // Build it pressed: the newest turn is the builder's own card, and the
-      // fire adds the turn there is to answer (runQueued).
-      const queued = builderRoom ? queuedPlan(db, chat.id) : null;
       const context = await buildContext({
         db, project, chat, dir, agent, lastFiredMaxId: lastFired.get(row.id) ?? 0,
         maxAssistantTurns: limits.turns, maxToolCalls: limits.tools, historyFloor,
