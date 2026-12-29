@@ -8,7 +8,7 @@
 
 import { h, icon, tile } from './dom.js';
 import {
-  S, render, prefs, api, openProject, urlAs,
+  S, render, prefs, api, openProject, urlAs, loadMe,
 } from './main.js';
 import { readMark, marked } from './chats.js';
 import { avatarFigure } from './avatar.js';
@@ -34,6 +34,9 @@ export async function openPlace(id) {
   S.place = isPlace(id) ? id : 'games';
   S.narrowPane = 'chat';
   render();
+  // An admin's Crew says who is waiting to join: asked again on the way in,
+  // and never waited for — somebody may have asked since the studio loaded.
+  if (S.place === 'crew' && S.me?.admin) loadMe().then(render);
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -85,8 +88,8 @@ export const startedWhen = dated('Started');
 // says nothing.
 //
 // The first three are the page; the last two are `shut` — a button at the
-// foot with how many it holds, which opens them in place and closes them
-// again — because neither is what you came for. Archived is its own group
+// foot with how many it holds, which opens them in place, where *Hide* in
+// their heading shuts them again — because neither is what you came for. Archived is its own group
 // rather than rows scattered through the rest, because that is what archiving
 // a game means. Galleries are grouped the same way, for the same reasons:
 // they have authors, an open flag and archiving because a game does.
@@ -149,8 +152,8 @@ function card(p) {
     readMark(p)));
 }
 
-const heading = (text, count) => h('h2', { class: 'place-heading' },
-  text, count === undefined ? null : h('span', { class: 'count', text: String(count) }));
+const heading = (text, count, ...more) => h('h2', { class: 'place-heading' },
+  text, count === undefined ? null : h('span', { class: 'count', text: String(count) }), ...more);
 
 // The top of a place: what it is, the search, and the one thing it makes.
 const placeBar = (place, make) => pageBar(
@@ -173,22 +176,25 @@ function thingsPage(place, kind, { things, make, empty }) {
     group,
     list: all.filter((p) => Boolean(p.archived) === Boolean(group.archived)).filter(group.of).sort(byUpdated),
   })).filter((x) => x.list.length);
+  const turn = (group, to) => () => { prefs.set(groupKey(group, kind), to); render(); };
+  // A group that was opened is shut again from its own heading, where it is.
   const section = ({ group, list }) => [
-    heading(group.label(things), list.length),
+    heading(group.label(things), list.length, group.shut ? h('button', {
+      class: 'link', text: 'Hide', 'aria-expanded': 'true', onclick: turn(group, 'closed'),
+    }) : null),
     h('div', { class: 'card-grid' }, list.map(card)),
   ];
+  // ⚠️ A group is its button at the foot or its cards on the page, never
+  // both: the button of one that was open stayed at the foot, saying what it
+  // said shut, and read as a second group nobody had opened.
+  const shut = found.filter((x) => !groupOpen(x.group, kind));
   return page(place, make,
     found.length ? null : h('p', { class: 'muted', text: empty }),
     found.filter((x) => groupOpen(x.group, kind)).map(section),
-    // The same control opens a group and closes it, its count on it: a shut
-    // group with no number is a question.
-    h('div', { class: 'row wrap place-foot' }, found.filter((x) => x.group.shut).map(({ group, list }) => {
-      const open = groupOpen(group, kind);
-      return h('button', {
-        class: 'quiet', 'aria-expanded': String(open),
-        onclick: () => { prefs.set(groupKey(group, kind), open ? 'closed' : 'open'); render(); },
-      }, group.label(things), h('span', { class: 'count', text: String(list.length) }));
-    })));
+    // Its count on it: a shut group with no number is a question.
+    shut.length ? h('div', { class: 'row wrap place-foot' }, shut.map(({ group, list }) => h('button', {
+      class: 'quiet', 'aria-expanded': 'false', onclick: turn(group, 'open'),
+    }, group.label(things), h('span', { class: 'count', text: String(list.length) })))) : null);
 }
 
 // A chat is a game with the game taken out: the same thread and the same
@@ -221,7 +227,18 @@ function chatsPage(place) {
 // helpers. Both belong to the studio rather than to one game.
 function crewPage(place) {
   const aliasOf = (p) => (p.id === S.me.id ? S.me.alias : p.alias) ?? '';
+  const settings = () => { S.dialog = { kind: 'studio' }; render(); };
   return page(place, { label: 'New helper', dialog: { kind: 'new-agent' } },
+    // Somebody has asked to join from the games page: an admin's to answer,
+    // in Studio settings, and said here because nothing else ever did — the
+    // list is in a dialog behind a button at the foot of this page, and is
+    // not even there until somebody is on it.
+    S.me.admin && S.me.waiting > 0 ? h('div', { class: 'card-rows' }, h('button', {
+      class: 'panel chat-card marked', title: 'Let them in, or turn them away', onclick: settings,
+    }, tile('people'),
+    h('span', { class: 'lately-words' },
+      h('span', { class: 'lately-name', text: 'Waiting to join' }),
+      h('span', { class: 'lately-sub', text: S.me.waiting === 1 ? '1 person asked' : `${S.me.waiting} people asked` })))) : null,
     heading('Humans', S.people.length),
     // Lined up, each their whole avatar over both their names — the alias
     // they chose, which is who they are on every scoreboard, and under it
@@ -256,7 +273,7 @@ function crewPage(place) {
     S.me.admin ? h('div', { class: 'row wrap place-foot' }, h('button', {
       class: 'quiet', text: 'Studio settings',
       title: 'People, passwords and what each of them may spend',
-      onclick: () => { S.dialog = { kind: 'studio' }; render(); },
+      onclick: settings,
     })) : null);
 }
 

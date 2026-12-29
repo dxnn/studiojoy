@@ -22,6 +22,9 @@ export async function loadStudio() {
     return false;
   }
   S.admin = res.body;
+  // How many are waiting to join is on the Crew too (places.js, sidebar.js),
+  // from `/api/me`: kept in step with the list just read.
+  if (S.me) S.me.waiting = res.body.waiting.length;
   return true;
 }
 

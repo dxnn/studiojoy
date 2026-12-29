@@ -16,6 +16,7 @@ import {
   personPage, readYourPage, writeYourPage, yourPage,
 } from '../people.js';
 import { clientIp } from './helpers.js';
+import { waitingSignups } from '../players.js';
 
 export function authRoutes(r) {
   // Still no signup route on this origin: studio accounts come from
@@ -128,6 +129,11 @@ export function authRoutes(r) {
       // The studio's only role, so the interface knows whether to offer the
       // panel. Every route behind it checks for itself.
       admin: user.admin === 1,
+      // How many people have asked to join and not been answered — a number
+      // and nothing about them, an admin's alone. It is what marks the Crew:
+      // the list itself is in Studio settings, and with nobody waiting it is
+      // not there, so there was no way to know a request had ever arrived.
+      ...(user.admin === 1 ? { waiting: waitingSignups(ctx.db).length } : {}),
       // What this person's helpers may spend in a day, and what they have
       // spent: shown to them, not only to whoever set it.
       daily_tokens: user.daily_tokens ?? null,

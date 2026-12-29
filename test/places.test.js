@@ -60,11 +60,13 @@ function studio({ place = 'games', projects = GAMES } = {}) {
 }
 const open = (how) => { studio(how); return renderPlace(); };
 
-// A heading is its words and then how many it holds.
-const counts = (tree) => withClass(tree, 'place-heading').map((n) => textOf(n));
+// A heading is its words and then how many it holds — and, on a group that
+// was opened from the foot, Hide (`hides`, below).
+const counts = (tree) => withClass(tree, 'place-heading').map((n) => textOf(n).replace(/Hide$/, ''));
 const headings = (tree) => counts(tree).map((text) => text.replace(/\d+$/, ''));
 const names = (tree) => withClass(tree, 'thing-card').map((n) => textOf(withClass(n, 'lately-name')[0]));
-const shut = (tree) => all(withClass(tree, 'place-foot')[0]).filter((n) => n.tag === 'button');
+const shut = (tree) => withClass(tree, 'place-foot').flatMap((foot) => all(foot).filter((n) => n.tag === 'button'));
+const hides = (tree) => withClass(tree, 'place-heading').flatMap((n) => all(n).filter((k) => k.tag === 'button'));
 
 test('three groups on the page, and two behind a button each at its foot', () => {
   store.clear();
@@ -130,17 +132,35 @@ test('an archived game is only ever in Archived', () => {
   assert.deepEqual(headings(tree).at(-1), 'Archived');
 });
 
-test('the button that opens a shut group shuts it again, and either is remembered', () => {
+// ⚠️ An open group's button used to stay at the foot, saying what it said
+// shut: "the Other galleries button appears at the bottom of the list even
+// when it's open". A group is its button or its cards, never both, and one
+// that was opened is shut from its own heading.
+test('a shut group is its button at the foot; opened, it is on the page and Hide is in its heading', () => {
   store.clear();
+  assert.equal(hides(open()).length, 0, 'the three that are always there have nothing to hide');
   const [others] = shut(open());
   assert.ok(pressable(others));
   press(others);
   assert.equal(store.get('gs.group-others'), 'open');
   const tree = renderPlace();
   assert.deepEqual(names(tree), ['tank', 'pong', 'kart', 'maze']);
-  assert.equal(shut(tree)[0].attrs['aria-expanded'], 'true', 'the same control, saying so');
-  press(shut(tree)[0]);
+  assert.deepEqual(shut(tree).map(textOf), ['Archived2'], 'its button has gone from the foot');
+  assert.deepEqual(counts(tree).at(-1), 'Other games1');
+  const [hide] = hides(tree);
+  assert.equal(textOf(hide), 'Hide');
+  assert.equal(hide.attrs['aria-expanded'], 'true');
+  assert.ok(hasClass(hide, 'link'), 'it looks at something: a link');
+  assert.deepEqual(conventionBreaks(tree), []);
+  press(hide);
+  assert.equal(store.get('gs.group-others'), 'closed');
   assert.deepEqual(names(renderPlace()), ['tank', 'pong', 'kart']);
+  assert.deepEqual(shut(renderPlace()).map(textOf), ['Other games1', 'Archived2']);
+
+  // Both open: no foot at all, rather than an empty row.
+  store.set('gs.group-others', 'open');
+  store.set('gs.group-archived', 'open');
+  assert.equal(withClass(renderPlace(), 'place-foot').length, 0);
 });
 
 // The server sends the list newest made first; each group re-sorts it by
@@ -479,6 +499,36 @@ test('the Crew shows everybody\'s whole avatar, not only a head', () => {
   assert.ok(!all(tree).some((n) => textOf(n) === 'Studio settings'), 'an admin’s alone');
   S.me.admin = true;
   assert.ok(all(renderPlace()).some((n) => n.tag === 'button' && textOf(n) === 'Studio settings'));
+});
+
+// Somebody asking to join made no mark anywhere: the list is in Studio
+// settings, behind a button at the foot of the Crew, and only drawn when it
+// holds somebody. An admin's Crew says so at its head, and the sidebar dots it.
+test('an admin’s Crew says somebody is waiting to join, at its head and in the sidebar', () => {
+  store.clear();
+  studio({ place: 'crew' });
+  const row = () => withClass(renderPlace(), 'chat-card').find((n) => /Waiting to join/.test(textOf(n)));
+  const dotted = () => withClass(renderSidebar(), 'place').filter((p) => withClass(p, 'place-dot').length).map(textOf);
+  S.me.admin = true;
+  S.me.waiting = 0;
+  assert.equal(row(), undefined, 'nobody waiting: nothing said');
+  assert.deepEqual(dotted(), []);
+
+  S.me.waiting = 2;
+  assert.equal(textOf(withClass(row(), 'lately-sub')[0]), '2 people asked');
+  assert.ok(pressable(row()));
+  assert.deepEqual(dotted(), ['Crew']);
+  assert.equal(withClass(renderSidebar(), 'place-dot')[0].attrs.title, 'Somebody is waiting to join');
+  assert.deepEqual(conventionBreaks(renderPlace()), []);
+  press(row());
+  assert.deepEqual(S.dialog, { kind: 'studio' }, 'where they are let in or turned away');
+  S.dialog = null;
+
+  S.me.waiting = 1;
+  assert.equal(textOf(withClass(row(), 'lately-sub')[0]), '1 person asked');
+  // The server tells nobody else; were it to, they would still see nothing.
+  S.me.admin = false;
+  assert.equal(row(), undefined);
 });
 
 // Both names: the alias they chose — who they are on every scoreboard — and

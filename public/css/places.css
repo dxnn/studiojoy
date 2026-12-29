@@ -15,6 +15,8 @@
   font-size: 20px;
   font-weight: 700;
 }
+/* Hide, on a group that was opened from the foot: the heading's, and small. */
+.place-heading .link { font-size: 14px; margin-left: 4px; }
 .place-foot { margin-top: 26px; gap: 10px; }
 .place-foot .count { margin-left: 2px; }
 

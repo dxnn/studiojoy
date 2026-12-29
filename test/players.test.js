@@ -314,6 +314,33 @@ test('only an admin decides the waiting list', async (t) => {
   }
 });
 
+// ⚠️ "Where do I see new signup requests? I don't see any." The list is in a
+// dialog behind a button at the foot of the Crew, and is not drawn at all
+// with nobody on it — so nothing anywhere said a request had come. An admin
+// is told how many are waiting with who they are, which marks the Crew.
+test('an admin is told how many are waiting to join, and nobody else is told anything', async (t) => {
+  const { app, games } = await origins(t);
+  const waiting = async (client = app.client) => (await client.json('GET', '/api/me')).body.waiting;
+  assert.equal(await waiting(), 0);
+  for (const name of ['robin', 'wren']) {
+    await games.client.json('POST', '/_signup', {
+      body: { name, email: `${name}@example.com`, password: 'secret7' },
+    });
+  }
+  assert.equal(await waiting(), 2, 'a number, and nothing about them');
+
+  const plain = app.newClient();
+  await signIn(app, { email: 'pal@example.com', displayName: 'Pal', client: plain });
+  assert.equal(await waiting(plain), undefined, 'not somebody else’s to know');
+
+  // Answered, either way, is no longer waiting.
+  const list = (await app.client.json('GET', '/api/admin/studio')).body.waiting;
+  await app.client.json('POST', `/api/admin/signups/${list[0].id}/approve`, { body: {} });
+  assert.equal(await waiting(), 1);
+  await app.client.json('POST', `/api/admin/signups/${list[1].id}/refuse`, { body: {} });
+  assert.equal(await waiting(), 0);
+});
+
 test('the catalog signs its player in and out, and defends its form', async (t) => {
   const { app, games } = await origins(t);
   await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank' } });

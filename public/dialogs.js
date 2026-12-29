@@ -1269,9 +1269,11 @@ export function dialogFor(d) {
     const who = h('input', { placeholder: 'Their name' });
     const pass = h('input', { placeholder: 'A password they can remember' });
     box.append(
+      // First, over a list of accounts that is taller than the dialog: it is
+      // the one thing in here that is waiting for an answer.
+      waitBox,
       h('div', { class: 'section-label', text: 'Accounts' }),
       list,
-      waitBox,
       h('div', { class: 'section-label', text: 'Add somebody' }),
       h('div', { class: 'person' }, who, email, pass, h('button', {
         class: 'filled tiny', text: 'Add them',

@@ -192,15 +192,19 @@ const placeLit = () => (S.decorations ? null
   : S.wardrobe || S.person ? 'crew'
     : S.project ? TAB_OF[S.project.kind] : S.place);
 
-// The four places, two by two. A dot says something in that place is new.
+// The four places, two by two. A dot says something in that place is new —
+// and on the Crew, for an admin, that somebody has asked to join.
 // ⚠️ Returned: each opens a place.
+const dotFor = (place) => {
+  if (place.id === 'crew' && S.me.admin && S.me.waiting > 0) return 'Somebody is waiting to join';
+  return S.projects.some((p) => TAB_OF[p.kind] === place.id && !p.archived && marked(p)) ? 'Something new' : null;
+};
 const places = () => h('div', { class: 'places' }, PLACES.map((place) => h('button', {
   class: `place${placeLit() === place.id ? ' on' : ''}`,
   'aria-current': placeLit() === place.id ? 'page' : null,
   onclick: () => openPlace(place.id),
 }, tile(place.icon), h('span', { text: place.label }),
-S.projects.some((p) => TAB_OF[p.kind] === place.id && !p.archived && marked(p))
-  ? h('span', { class: 'place-dot', title: 'Something new', 'aria-label': 'Something new' }) : null)));
+dotFor(place) ? h('span', { class: 'place-dot', title: dotFor(place), 'aria-label': dotFor(place) }) : null)));
 
 // Whether the studio may tell you things while you are away — about you
 // rather than about any game, which is why it is in the row that is also
