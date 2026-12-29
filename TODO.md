@@ -16,9 +16,6 @@ deliberately deferred.
   the noise. It wants a bigger ask list and more reps before another go
   — `probes/probe-prompt-eval.mjs` is that list's start (the freeze ask
   sized as work 8 times in 9 on 2026-10-06)
-- press the microphone in a multiplayer game in desktop Safari, after a
-  sweep: version 2 takes the audio session for it, and no Safari has run it
-  (spec/ §7)
 - ! keep a render that throws from emptying the page: `render()` clears the
   root before it builds, so one editor throwing on one game's data leaves no
   sidebar to leave by, and the address brings a reload straight back. Wants
@@ -133,7 +130,9 @@ deliberately deferred.
   A test that cries wolf gets ignored, so it wants the `${…}` handling right
   before it goes in
 - ⚠️ before exposing this beyond a trusted group, revisit the v1 security list
-  in spec/ §11: no CSRF token (bounded to logout now), in-memory lockouts,
+  in spec/ §11: no CSRF token — a write from the games origin is refused
+  now, one from another hostname of the same site is not, and *Origin must
+  be ours* needs the proxy to pass `Host` (spec/ §7) — in-memory lockouts,
   no rate limit outside login, and sessions that never expire or rotate
 - give Knock it down levels and kinds of body it makes up, the way Roll a ball
   has them — ideas/knockdown-levels.md, three questions waiting
@@ -167,10 +166,18 @@ deliberately deferred.
   (ideas/galleries.md, 5)
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
-- feel the four tabs on a real phone and in Safari, and run `npm run ui`
-  (three files ported to the new shell and never run): the row of tabs
-  against the keyboard and the home bar, three columns of cards at 861 to
-  1,100px, a pale hero under a pale name (ideas/big-buttons.md, *To check*)
+- ! work through the two reviews of 2026-12-29, its suspected bugs first:
+  ideas/simplify.md (B2 to B7 — Build it checks the last speaker's tokens,
+  parked story and achievement edits lost when a re-read fails, a failed
+  helper delete that says nothing) and ideas/lower-levels.md (an edit made
+  during a save marked saved, in four editors; two gear pieces from a
+  double press). ⚠️ An agent's findings: two were checked and both were
+  real, the rest are unverified
+- fold a gallery's leftover rooms into its one room, or delete them: a
+  restart gave every gallery a `Building`, now shut and still there
+  (spec/ §12) — wants a decision, and a script rather than a boot step
+- keep Tag's robots' round numbers across a change of host: the host counts
+  them, so a new host's cards start the robots from nothing (games/tag)
 - build the meta game in the studio: an adventure that uses everyone's
   trophies — a game is told only its own player's today, so it needs a
   second call, by alias, built with it (ideas/quests.md §7; Dann said yes

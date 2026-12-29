@@ -40,10 +40,22 @@ any body not declared `application/json` (tested), so a forged `POST` either
 carries a CORS-safelisted type like `text/plain` — sent without preflight,
 bounced before its handler runs — or declares JSON and needs a preflight the
 studio never grants; and every other write method (`PUT`, `PATCH`, `DELETE`)
-preflights regardless of its declared type. What a page on another origin can
-still drive is `POST /api/logout`, the one `POST` that reads no body — a
-forged one costs the operator a sign-in and nothing else. Separate hostnames
-in production remove the shared cookie domain that makes even that reachable.
+preflights regardless of its declared type.
+
+⚠️ This section said until 2026-12-29 that the one `POST` reading no body
+was logout. There were eleven more — approve or refuse a signup, cancel a
+reply, mark seen, commit, a gallery's original back and its new share link,
+Build it, archive, unarchive, add to the collection — and a form on a game's
+page archived its player's game, in a test. So a fourth thing bounds it:
+`forgedWrite` (`server/http/origin.js`, asked in `app.js` before any route)
+answers 403 to anything but a GET or a HEAD whose `Origin` is the games
+origin's host, or `null` — a sandboxed frame, a `data:` page (tested, on a
+studio told its games origin and on one that derives it). ⚠️ Narrow on
+purpose: the studio knows the games' address and not its own, so *Origin
+must be ours* could refuse every write behind a proxy that rewrites `Host`.
+No `Origin` at all passes — a script, a test. A page on another site is held
+by `SameSite=Lax`; a page on another hostname of the *same* site is held by
+nothing here, and can still drive a body-less `POST`.
 
 ⚠️ Player sign-in put a password form on the origin that serves LLM-written
 code, and that is the new edge of this boundary. A game is same-origin with
@@ -241,8 +253,9 @@ Header posture:
   and `COOP: same-origin`, for the password form above.
 
 No CSRF token in v0: the session cookie is `HttpOnly`, `SameSite=Lax`,
-`Secure` when `NODE_ENV=production`. The content-type guard above stands in
-for it — a token would close the logout residue and nothing else.
+`Secure` when `NODE_ENV=production`. The content-type guard and `forgedWrite`
+above stand in for it — a token would close what is left: a body-less `POST`
+from another hostname of the studio's own site.
 
 Each origin is also its own installable PWA — a manifest and service worker
 are scoped per-origin, so one studio person installing the studio and the

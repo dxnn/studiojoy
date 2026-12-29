@@ -1174,6 +1174,18 @@ galleries show it, and an edit's new bytes get a row of their own. An item
 shows `compressed_hash` where there is one and its own `hash` otherwise; its
 **original** is `original_hash ?? hash`, the bytes it was added with.
 
+### `dressing`
+
+What a chat or a gallery wears in the studio (§6, *dressing*,
+`server/dressing.js`, 2026-12-29): `project_id` → `projects`, `slot` — one
+of `chat`, `hero`, `icon` — `bytes` (BLOB, a PNG of at most 2 MB and 2,048 a
+side), `set_by` → `users`, `updated_at`; PK `(project_id, slot)`, so putting
+one on replaces what was there. ⚠️ Bytes in the row, as `collection_art`'s
+are, so `npm run backup` covers them — and a real DELETE, since taking a
+picture off is meant to remove it. ⚠️ Never a row for a game: a game's
+dressing is the three *reserved images* in its tree, and the route refuses
+it one (409).
+
 ### `studio_state`
 
 Single row, `id = 1`.

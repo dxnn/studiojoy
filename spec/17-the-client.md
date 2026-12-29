@@ -222,6 +222,13 @@ because there a missing `?chat=` is the address talking. `openProject`'s own
 leaves parked story edits where the reader was while a followed address
 resets to the first scene.
 
+⚠️ Leaving a project for a page that is not a place — the wardrobe, the
+tree, somebody's page — is `openProject(null, { paint: false })`, and the
+page then renders itself at once, empty. With nothing open the centre is a
+place's cards, and painting them for the moment before the page was a flash
+of the Games page on every press of your own face (`test/arrive.test.js`
+watches every render on the way).
+
 ⚠️ **The tab you are on, pressed again, goes back to how it opens**, and so
 does a page asked for while it is up: no page inside the tab, no room (the
 cards), no open file, no gallery thing, no diff, no verb, the first scene,
@@ -266,10 +273,21 @@ already written covers a dead network. A proxy's 502, 503 or 504 page counts
 as no connection too — the studio's own refusals are JSON — and every failure
 is worded by `problem(res, 'Could not …')`: the studio's own words when it
 answered, else "Check your network connection or try again soon (could not
-…)" when it could not be reached. A failed request also sets
-`S.connected = false`, which paints a pill at the top of the window until the
-**stream** reopens — the SSE is the only thing holding a connection open, so
-it is what says whether there is one. A banner would have timed out and left
+…)" when it could not be reached. `S.connected = false` paints a pill at the
+top of the window until the **stream** reopens — the SSE is the only thing
+holding a connection open, so it is what says whether there is one.
+⚠️ Three rules keep the pill true (2026-12-29: it came up on every open and
+every send for somebody plainly connected, cause never reproduced). Down is
+said only once it has **lasted** `DOWN_MS`, 5 s (`setConnected`): a stream
+drops and is back inside a browser's retry every time a phone brings the
+studio to the front. A request that never arrived does not say down by
+itself — it **asks** the stream afresh (`doubtStream`, at most once in 10 s),
+which is back at once if the studio is there and an error, then the pill, if
+it is not. And a stream the browser has **given up** on — one answered by a
+proxy's own page, which is every deploy — is asked for again after 3 s, and
+at once when the tab comes back on screen or the network returns; *Trying
+again…* used to be on screen with nothing trying. A banner would have timed
+out and left
 somebody typing into a studio that could not hear them. Without it a dropped
 connection looked like a picture pane blank with nothing said, a click that
 did nothing, and a message wiped out of the composer.
@@ -331,11 +349,12 @@ holds something git cannot recover.
   ⚠️ Both writes are guarded against writing the value they already hold —
   this runs on every scroll event in the window, and a style write before a
   rectangle read is a forced reflow each time.
-- ⚠️ The three reserved images are held as object URLs replaced on
-  `files.changed`, never as a `src` pointed at the file routes — those send
-  `no-store`, and a background rebuilt by every render would refetch on every
-  keystroke. `has_icon` on the project list keeps the sidebar from probing
-  every game for an icon it does not have.
+- ⚠️ What a project wears (§6, *Dressing*) is held as object URLs in
+  `S.worn`, replaced when the stream says a picture changed, never as a `src`
+  pointed at the route — it sends `no-store`, and a background rebuilt by
+  every render would refetch on every keystroke. `dressing` on the project
+  list keeps the sidebar from probing every project for a picture it does
+  not have. Ask `worn(slug, slot)`; nothing else reads the cache.
 - ⚠️ `spotOf` answers null for a canvas of no size: the arithmetic gives NaN,
   and `drawLine` walks towards NaN forever — a frozen page rather than a
   missed stroke. See §6 for the three css rules that keep the canvas open.

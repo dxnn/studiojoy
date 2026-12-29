@@ -208,7 +208,19 @@ pieces*, and the list — over a `plans` row (§3), shown as a checklist that
 ticks. The card is the plan's one reply. Each piece's own row is filed behind
 it (`messages.plan_message_id`, §3): left out of the thread and of history,
 opened from its line on the card by id (§6), keeping its commit, its receipt
-and its working. The card's token note is the pieces' summed, written onto
+and its working. A done piece's line says three things, each once
+(`renderPiece`, since 2026-12-29): the files it changed, each a link to what
+changed in Versions (`version`, the piece's one commit); the start of its
+headline — its first sentence, or as far as a dash, or fifteen words,
+whichever is least (`previewOf`, the client's: the headline itself is kept
+whole, since it is what later fires read); and **more**, after that, only
+when there is more — the headline was cut, or the row says something the
+headline does not (`more`). It opens the row's whole words in place of the
+start, with its working folded under them, and is **less** while open.
+⚠️ Until then every line had `Details`, behind which was the whole row under
+a line that had already said its files and the start of its words, and the
+files a second time as chips. ⚠️ What went with it: a piece's own receipt is
+no longer opened from its line — the card's is the pieces' as one. The card's token note is the pieces' summed, written onto
 the card's row as each lands, so the plan costs what a reply shows itself
 costing; each piece's receipt stays on its own row. ⚠️ The sizing and the
 confirmation are billed and shown on no row — the same as a small reply,

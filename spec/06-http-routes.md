@@ -131,10 +131,12 @@ outside your page. Cyan — the studio's own voice, ⚠️ never crimson — and
 8px, with words only in its title: on the sidebar row of a game **you
 started** that has no `hero.png` or no `icon.png`, and on that game's See
 pill while you are on another. Never on somebody else's game, an archived
-one, or one still in Game Design. The list's rows carry `has_hero` beside
-`has_icon` for it; the open game is read from its own files, which a save
-changes at once. Every person's message in
-a chat has their head beside the name; your own head replaces your initial
+one, or one still in Game Design. The list's rows carry `dressing` for it —
+what each project wears, a flag a slot (below, *Dressing*) — which the
+stream keeps current as a picture is saved or taken off. Every person's message in
+a chat has their head beside the name, and every message says roughly when
+it was said beside who said it — *recently*, *2 hours ago*, *5 days ago*
+(`agoWhen`), the moment itself under the pointer; your own head replaces your initial
 once you wear a head or hair. A head shown alone is the square at the top of
 the figure, 48×48, its hair around it, in a box half as big again as the face
 in it. On the games origin each catalog card shows whoever made
@@ -160,7 +162,10 @@ the bell's 518 pixels sticking; never on a finger.
 
 | method | path | body | effect |
 |---|---|---|---|
-| GET | `/api/projects` | — | all projects incl. archived, with last-message preview and who it is from (`preview_from`); each game says whether `icon.png` is at its root (`has_icon`) — the one *reserved image* the sidebar needs for games not open (§6) |
+| GET | `/api/projects` | — | all projects incl. archived, with last-message preview and who it is from (`preview_from`); each says what it wears, `dressing: {chat, hero, icon}`, a flag a slot — so nothing is asked for a picture a project lacks (§6, *Dressing*) |
+| GET | `/api/projects/:slug/dressing/:slot` | — | the PNG a project wears in `chat`, `hero` or `icon`, whatever kind it is: a game's out of its tree, a chat's or a gallery's out of its `dressing` row (§3). `no-store`. 404 for a slot nothing is worn in, or a name that is no slot |
+| PUT | `/api/projects/:slug/dressing/:slot` | a PNG, as the body, `image/png` | put one on a **chat** or a **gallery**: whoever may change it. 415 for another type, 413 over 2 MB, 400 for bytes that are not a PNG or over 2,048 a side, 409 for a game — its dressing is a file. `{dressing}`, and `dressing.changed` to everybody (§9) |
+| DELETE | `/api/projects/:slug/dressing/:slot` | — | take one off a chat or a gallery; 404 when nothing is worn there. `{dressing}`, and `dressing.changed` |
 | POST | `/api/projects` | `{name, slug?, kind?, template?, scheme?, design?}` | create row, and for a game its directory and git repo; slug derived from name when omitted; `kind` defaults to `game`; `template` copies a game-template starter tree in as a third commit — games only, validated against `public/game-templates/index.json`; no template means the blank start page instead. `design: true` — what New game sends — is a game born in **Game Design**: type `'design'`, the blank page, the default scheme, and `Humans only` alone; 400 beside a template or a scheme, which the cards decide. Answers with the project plus `chats` and `chat` — the conversation to open: `Building`, where the *builder* is waiting, `Humans only` for a game in Game Design, and a chat project's one room |
 | POST | `/api/projects/:slug/design` | `{template?, scheme?, libraries?}` | Game Design's **Make it**, an editor's, once (409 after): the template's tree over the blank page — or none — the scheme's seed, the extras, and `SPEC.md` as the answers over the template's own spec, every heading of that one level down; all one commit, `make it: <title>`, the pending commit landed first. A template decides its own scheme and extras, as at creation; without one they are the body's, checked against the two indexes. Then the type is set, `Building` opened with the builder, and the answer is the project with `chats` and `chat` (`Building`) |
 | GET | `/api/projects/:slug` | — | project, attached agents, recent messages |
@@ -296,6 +301,7 @@ change to it, so neither authorship nor archiving stands in the way.
 | POST | `/api/projects/:slug/files/duplicate` | `{from, to}` — copies the bytes into a new file, commits; 409 if `to` exists |
 | POST | `/api/projects/:slug/files/import` | `{from_slug, from_path, to_path?}` — copies a file **in from another game**, commits; 409 if `to_path` exists |
 | POST | `/api/projects/:slug/libraries` | `{name}` — an **extra** studio library into the game, the studio's bytes, one commit `added the <name> library`; 400 for a name that is not an extra, 409 if held (§4) |
+| GET | `/api/playtimes` | — | every playtime coming, whichever game's, soonest first, each with its game's slug and name and who is `going`: the sidebar's rows. Anybody signed in — everybody is asked to each |
 | POST | `/api/projects/:slug/playtimes` | `{at}` — a **playtime** (§3): an ISO time ahead of now, at most 60 days. **Anybody in the studio**, whoever's game it is; 409 unless the game holds the multiplayer library, and past ten coming; 201 `{playtimes}` — the game's list, as on the open project |
 | DELETE | `/api/projects/:slug/playtimes/:id` | call one off: whoever set it, or anybody who may change the game; 403 otherwise, 404 for one that is not this game's. `{playtimes}` |
 | PUT, DELETE | `/api/projects/:slug/playtimes/:id/going` | say you are coming to a playtime, or that you cannot after all: anybody signed in, twice the same as once; 404 for one that is not this game's. `{playtimes}`, and `playtimes.changed` to everybody with the game open |
@@ -671,11 +677,20 @@ the « that puts the whole pane away on a wide screen (`S.sidebar`, per
 browser; the button at the head of every bar brings it back); **New
 game**, the biggest button in the studio; the four **places** — Games,
 Chats, Galleries, Crew — as a two-by-two of buttons, the one on screen lit,
-a dot on one that holds something unread; **Lately**, at most five things
-you have a hand in (started, may change, helped) or that hold something
-unread, the one that moved last first, the one on screen always among
-them, never an archived one (`lately()`), the announcements over them while
-something there is unread; *The tree* while its season is up; and at the
+a dot on one that holds something unread; **Playtimes**, the three soonest
+of every game's (`GET /api/playtimes`, `S.playtimes`, kept current by
+`playtimes.changed`), a row each — the game, when, how many are in, and
+**I’m in** until you have said so — opening that game's Overview, and
+absent when none is coming; **Lately**, at most ten things
+you have a hand in (started, may change, helped), have opened, or that hold
+something unread, whichever moved or was opened last first, never an
+archived one (`lately()`), the announcements at their head while
+something there is unread and one more row otherwise. ⚠️ Looking at a thing
+never takes it off: opening one stamps it (`stampOpened`, the newest kept
+per browser under `gs.opened`), and the stamp counts as moving, so the thing
+on screen is at the head and only ten newer things push one off. Until
+2026-12-29 the thing on screen took the last row's place, and one that was
+there for being unread left the moment it was read. Then *The tree* while its season is up; and at the
 foot **you** — head, name, and your joy and chips in gold — one button to
 your wardrobe, beside the bell. ⚠️ It was one list at a time behind four
 tabs and a filter box until then, and three stacked foldable sections
@@ -1463,12 +1478,36 @@ the root the same way it routes a strip to `assets/sprites/`. All optional
 — a game without one wears the studio's own look — and person-made like
 any other picture; the preamble names them so a helper asks rather than
 filing a wallpaper where nothing looks. They sit under a wash of the game's
-`deep` colour in the studio, a plain dark one on the catalog card. The
-client holds the open game's two, and every game's icon, as object URLs
-replaced on `files.changed` and revoked on replace — the file routes send
-`no-store`, and a background rebuilt by every render would refetch on
-every keystroke; `has_icon` on the project list keeps the sidebar from
-probing every game for an icon it lacks.
+`deep` colour in the studio, a plain dark one on the catalog card.
+
+**Dressing** (`server/dressing.js`, `public/dressing.js`; Dann, 2026-12-29:
+*a kind of universal primitive, so if we expand the dressing then it affects
+everything that gets dressed*) is those three as one thing every project
+has. One list of **slots** — `chat`, `hero`, `icon` — on each side of the
+wire, tested to match; a project's row says which it wears
+(`dressing: {chat, hero, icon}`), one route reads any of them
+(`/api/projects/:slug/dressing/:slot`), and one cache holds what was fetched
+(`S.worn`, `worn(slug, slot)`), which every surface that shows a project
+asks: the bar over it, the pane behind its conversation, its row in Lately,
+its card on Games and Galleries, its row on Chats. ⚠️ A new thing to wear is
+a slot added to the two lists, and a chat, a gallery and a game all have it:
+no surface that shows a project names the three. (A game's three *file*
+names are still said where its files are the subject — the arc's checks,
+the catalog on the games origin, the preamble.) Where the bytes are kept is the
+one difference, and it stays inside `server/dressing.js`: a game's are the
+reserved images above — files, written through the file door, so each is a
+version and the games origin can serve two of them — and a chat's or a
+gallery's are rows (§3), put on with `PUT` and taken off with `DELETE`. The
+way in for those two is **Dressing…** in the `···` of the bar, then which of
+the three, then *Upload one*, *Add from the studio* or *Take it off* —
+⚠️ no *Draw it*: the pixel editor opens a file, and they have none. A
+gallery's own picture at the top of its page is a different thing and is
+left as it was. The client holds every project's icon and hero that a list
+could show, and the open one's wallpaper, as object URLs — fetched when the
+row says it is worn, asked for again on `files.changed` (a game's) or
+`dressing.changed` (the others'), revoked on replace, and let go of with
+nothing asked when one is taken off. The routes send `no-store`, and a
+background rebuilt by every render would refetch on every keystroke.
 
 The libraries under `studio/` — the eight in the core set and the physics
 and render3d extras, what each does, the manifest, the compatibility law, the sweep, and

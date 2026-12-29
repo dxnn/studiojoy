@@ -177,6 +177,16 @@ walk into, each paid for once already.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
+- ⚠️ The studio answers nothing but a GET or a HEAD that comes from the games
+  origin, or from an origin of `null` (`forgedWrite`, `server/http/origin.js`,
+  spec/ §7): a game's code runs with its player's studio cookie attached, and
+  eleven POSTs read no body. Asked before any route, so a new route is
+  covered — ⚠️ and a write from another hostname of the same site is not.
+- ⚠️ A studio surface that shows what a project wears asks `worn`/`wears`
+  and the two slot lists (`server/dressing.js`, `public/dressing.js`), which
+  a test holds equal — never a file name, or a new slot reaches a game and
+  not a chat. `hero.png` and the rest are still said where a *game's files*
+  are the subject: the arc's checks, the catalog, the preamble.
 - ⚠️ The games origin never says an account's name, only its **alias**
   (`server/alias.js`, spec/ §7): a player there is an id and an alias and
   nothing more, and no route there changes either, since any game's code
@@ -456,7 +466,8 @@ specified:
   sizing's own prompt with fresh copies of what changed, each its own commit,
   its row filed behind the **plan card**, which is the one reply the thread
   shows: a checklist that ticks, each line a piece's title, the files it
-  changed and its **headline**. A plan of one runs at once at the builder's
+  changed — each a link to what changed — and the start of its **headline**,
+  with *more* after it only when there is more. A plan of one runs at once at the builder's
   level; a plan of two or more waits as a **draft** the person can change
   until **Build it**, and its pieces run at `none`. A message mid-plan pauses it; the
   next sizing carries on, sets aside or replaces it. Measured in §14 on
@@ -498,14 +509,16 @@ specified:
   name and the **search** (⌘K): things to do in a kid's words, and every
   game, chat, gallery and person. ⚠️ A game has no `···`: its choices are on
   the Overview. The sidebar lists nothing in full — New game, the four
-  **places** (Games, Chats, Galleries, Crew; a page of cards each), *Lately*,
-  you — and « puts it away. Chat is two cards, the builder's and the
+  **places** (Games, Chats, Galleries, Crew; a page of cards each), the three
+  soonest **playtimes** with *I’m in*, *Lately*, you — and « puts it away.
+  *Lately* is ten things, and ⚠️ looking at one never takes it off: opening
+  stamps it, per browser, and the stamp counts as moving. Chat is two cards, the builder's and the
   humans', each with the last three things said and a box; ⚠️ nothing makes
   a third room any more, and a game that has more keeps them as small
   cards. Test's deck is pause, six speeds, then a tool an icon; beside it
-  only the tweaks you chose. Driven in the MCP browser at 1280 and 390;
-  ⚠️ never on a finger, never in Safari, and `npm run ui`'s three ported
-  files have never been run.
+  only the tweaks you chose. Driven in the MCP browser at 1280 and 390, and
+  the operator has been through it on a phone and in Safari and run
+  `npm run ui` (2026-12-29), reporting nothing broken.
 - **The Overview** (`public/overview.js`, spec/ §6; as cards since
   2026-12-28): a game's first tab, and the one home of everything that can
   be done to it. A top card — hero, a sentence from the game's own
@@ -515,6 +528,18 @@ specified:
   in** from anybody (`playtime_goers`); ⚠️ who is coming never reaches the
   games origin. Its choices are `gameChoices`. Not what a new game opens
   on. Held to 65 of the studio's words (Budgets, below).
+- **Dressing** (`server/dressing.js`, `public/dressing.js`, spec/ §3, §6;
+  2026-12-29): the pictures a project wears — behind its conversation,
+  behind its name and on its card, beside its name — as one thing a game, a
+  chat and a gallery all have. One list of slots on each side; a slot added
+  there is worn by all three. A game's are files in its tree, as before; a
+  chat's and a gallery's are rows, from **Dressing…** in the bar's `···` —
+  upload or the shelf, ⚠️ not drawn. Driven in the MCP browser at 1280 with
+  a second browser watching at 390; never on a finger, never in Safari.
+- **Every message says when** it was said, roughly, beside who said it. And
+  the **connection note** comes up only for a stream that has been down five
+  seconds (spec/ §17) — ⚠️ a fix for a note that came up on every open and
+  every send on the real studio, whose cause was never reproduced here.
 - **Notifications** (`public/notify.js`, §6, ideas/notifications.md): a
   message landing in a room you are not reading, while the studio is not the
   thing on screen. The same decision as the unread mark, made once in
@@ -524,9 +549,7 @@ specified:
   The switch is the bell in the sidebar's `who` row, remembered per browser,
   and a press goes round three positions: everything, **mentions** (`@`: only
   a message that mentions you — ⚠️ not a helper answering you, not a
-  playtime — and the announcements), off. ⚠️ Mentions has been pressed in
-  Chromium and never rung: that browser refuses notifications, so who is told
-  is held by tests alone.
+  playtime — and the announcements), off.
 - **Web push** reaches a studio that is closed (`server/push.js`,
   `server/notify.js`, §6). ⚠️ Hand-rolled VAPID and `aes128gcm` — `new-y`
   takes `web-push` off npm and this studio has no runtime dependency — so it
@@ -536,8 +559,8 @@ specified:
   `VAPID_*` in the environment or none; without them the routes are 404 and
   only a live tab is told. Needs a secure origin.
 - **The announcements** (`server/announcements.js`, §3, §6): one chat
-  project with `announce = 1`, heading the Chats page and over the
-  sidebar's Lately only while something in it is unread, written by an admin
+  project with `announce = 1`, heading the Chats page, and at the head of
+  the sidebar's Lately while something in it is unread, written by an admin
   and read and reacted to by everybody. ⚠️ The bell off no longer
   unsubscribes: it keeps the browser for the announcements alone
   (`announcements_only`), so they reach everybody whose browser ever said
@@ -688,8 +711,12 @@ specified:
   the microphone, version 3's lobby shows a node of the game's own over
   Start (`extra` — Tag's arena and power-ups, the host's to pick), and both
   reach them only by `npm run sweep`. Driven in two
-  Chromium contexts against a throwaway studio, a whole round; ⚠️ never on
-  a phone, never behind a proxy, never with more than two. The catalog is
+  Chromium contexts against a throwaway studio, a whole round, and played on
+  the real studio by the operator's family (2026-12-29, *really fun*) — ⚠️
+  how many at once, and on what, was not said. Tag ends a round on a **card
+  a player** — in the order they joined, what each did best, what they
+  earned — and ⚠️ posts no score: its studio scoreboard holds old rows and
+  gets no new ones. The catalog is
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
   and a Join, to a signed-in player only, asked for again every ten seconds.
   The room you are in says *You’re in* and has no Join. Seen in the MCP
@@ -702,9 +729,9 @@ specified:
   `VOICE_ICE_SERVERS=off`: with no server named it reaches across one
   network only, and talkers learn each other's addresses. The library names
   everybody who is talking, whatever the game draws. ⚠️ Only its signalling
-  has been watched — the browser here connects no WebRTC, so no sound has
-  ever been heard through it, and the Safari microphone fix (spec/ §7) has
-  never run in a Safari.
+  has been watched from here — the browser here connects no WebRTC — but the
+  operator has used the microphone in desktop Safari (2026-12-28), which is
+  the fix in spec/ §7 working.
 - **Microhelpers**: the guide's *Fill it in for me* and *Make one for me* —
   one request, one answer, nothing kept, through the same two token walls a
   reply goes through and billed to whoever pressed. No message row anywhere
@@ -798,10 +825,17 @@ specified:
 
 Open questions:
 
-- **Lately by last changed, or by what you opened last?** Built as last
-  changed, which needs nothing new kept (ideas/big-buttons.md).
-- **A playtime you have not answered: also in the sidebar,** where you would
-  see it from another game? It is on that game's Overview alone.
+- **What you opened, per browser or kept by the studio?** Lately's stamp is
+  the browser's, so a phone and a laptop each have their own Lately.
+- **A stricter rule for writes: `Origin` must be the studio's own?** Today
+  only the games origin and `null` are refused (spec/ §7). Stricter needs
+  the proxy in front of the studio to pass `Host` through unchanged.
+- **The rooms a restart gave galleries**: shut, and still there with what
+  was said in them. Fold them into the gallery's one room, or leave them?
+- **Tag's old scoreboard**: it posts no score now. Switch the board off, or
+  clear it, on its Overview?
+- **Draw a chat's or a gallery's dressing?** The pixel editor opens a file
+  and they have none, so it is upload or the shelf.
 - **The phone's row of tabs and the keyboard**: whether the row should go
   while a field has the focus, and what is under it on a phone with a home
   bar. Neither has been seen on a phone.

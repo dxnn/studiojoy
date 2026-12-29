@@ -2,8 +2,8 @@
 // game, a chat or a gallery alike. One list of what there is to wear
 // (SLOTS), one answer to what a project has on (wears), one read of the
 // bytes (dressingBytes). ⚠️ Anything new a project could wear is a slot added
-// here and in public/dressing.js, and every kind of project has it: nothing
-// else in the studio names the three.
+// here and in public/dressing.js, and every kind of project has it: no
+// surface that shows a project names the three.
 //
 // Where the bytes are kept is the one thing that differs, and it stays in
 // this file. A game's are the *reserved images* at the root of its tree —

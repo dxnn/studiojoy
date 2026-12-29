@@ -107,6 +107,14 @@ Tests enforce each of these.
   and both are asked as `hasTree` (`kind === 'game'`), never as
   `kind !== 'chat'`, which read a gallery as a game the day it came.
 - A gallery's media is reachable only through a gallery that shows it: no
-  route takes a bare hash. No helper is ever in a gallery's room.
+  route takes a bare hash. No helper is ever in a gallery's room. ⚠️ Through
+  a restart too: the boot step that gives a game its `Building` passes a
+  gallery by (`intoChats`), which it did not until 2026-12-29 — every
+  gallery got a helper-taking room at the first restart after it was made.
+  Those rooms are shut at boot (`bots = 0`, their helpers taken out) and
+  ⚠️ still there, with whatever was said in them.
+- Nothing but a GET or a HEAD is answered when it comes from the games
+  origin, or from an origin of `null` (`forgedWrite`, §7): LLM-written game
+  code runs there with the studio's cookie attached.
 - The media store is never changed and never deleted from by the studio, and
   takes nothing whose first bytes are not one of its kinds (§4).
