@@ -10,7 +10,8 @@ import {
 } from './fake-llm.js';
 import { logCommits } from '../server/files/git.js';
 import { budgetState } from '../server/budget.js';
-import { NOTE_BYTES, weigh } from '../server/agents/orchestrator.js';
+import { NOTE_BYTES } from '../server/agents/context.js';
+import { weigh } from '../server/agents/loop.js';
 import { tokensForChars } from '../server/llm/deepseek.js';
 import { arcFor } from '../public/arc.js';
 
