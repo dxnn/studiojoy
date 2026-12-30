@@ -199,44 +199,54 @@ const submitOnEnter = (box) => (e) => {
   buttons[0].click();
 };
 
-export function dialogFor(d) {
-  const close = () => { S.dialog = null; render(); };
-  // The box is the scroller, and it is a named one: main.js keeps the node and
-  // re-appends it on every render, and leaving the document is enough to send
-  // its scroll back to the top — mid-decision, under the pointer (spec.md §17).
-  const wrap = (title, ...body) => {
-    const box = h('div', { class: 'dialog', 'data-scroll': 'dialog' }, h('h2', { text: title }), ...body);
-    box.addEventListener('keydown', submitOnEnter(box));
-    return h('div', { class: 'backdrop', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, box);
-  };
-  const cancel = h('button', { class: 'quiet', text: 'Cancel', onclick: close });
-  // A question with one answer: what it will mean — a sentence each, or a
-  // node where one is a hint — then Cancel and the button that does it,
-  // crimson unless told it destroys nothing. Pressed, the question goes first
-  // and `act` runs after it, so a second press has nothing to land on; what
-  // went wrong is `act`'s own to say.
-  const ask = (title, words, { go, act, danger = true }) => wrap(title,
-    ...[words].flat().map((w) => (typeof w === 'string' ? h('p', { text: w }) : w)),
-    h('div', { class: 'actions' }, cancel, h('button', {
-      class: danger ? 'danger' : 'filled', text: go, onclick: async () => { close(); await act(); },
-    })));
-  const hint = (text) => h('p', { class: 'hint muted', text });
-  // Room for a row of sliders. Everything else is a question with one answer
-  // and stays narrow.
-  const wide = (title, ...body) => {
-    const node = wrap(title, ...body);
-    node.firstChild.classList.add('wide');
-    return node;
-  };
+/* What every dialog is made of ------------------------------------------- */
 
+const close = () => { S.dialog = null; render(); };
+// The box is the scroller, and it is a named one: main.js keeps the node and
+// re-appends it on every render, and leaving the document is enough to send
+// its scroll back to the top — mid-decision, under the pointer (spec.md §17).
+const wrap = (title, ...body) => {
+  const box = h('div', { class: 'dialog', 'data-scroll': 'dialog' }, h('h2', { text: title }), ...body);
+  box.addEventListener('keydown', submitOnEnter(box));
+  return h('div', { class: 'backdrop', onclick: (e) => { if (e.target === e.currentTarget) close(); } }, box);
+};
+// A node, so one is made for each dialog that is built.
+const cancelButton = () => h('button', { class: 'quiet', text: 'Cancel', onclick: close });
+// A question with one answer: what it will mean — a sentence each, or a
+// node where one is a hint — then Cancel and the button that does it,
+// crimson unless told it destroys nothing. Pressed, the question goes first
+// and `act` runs after it, so a second press has nothing to land on; what
+// went wrong is `act`'s own to say.
+const ask = (title, words, { go, act, danger = true }) => wrap(title,
+  ...[words].flat().map((w) => (typeof w === 'string' ? h('p', { text: w }) : w)),
+  h('div', { class: 'actions' }, cancelButton(), h('button', {
+    class: danger ? 'danger' : 'filled', text: go, onclick: async () => { close(); await act(); },
+  })));
+const hint = (text) => h('p', { class: 'hint muted', text });
+// Room for a row of sliders. Everything else is a question with one answer
+// and stays narrow.
+const wide = (title, ...body) => {
+  const node = wrap(title, ...body);
+  node.firstChild.classList.add('wide');
+  return node;
+};
+
+/* The dialogs ------------------------------------------------------------ */
+
+// Every dialog, by its kind — `S.dialog.kind`. Each is handed what is being
+// asked about, and the Cancel button if it places one itself: a question
+// asked through `ask` has its own. ⚠️ One that places `cancel` and does not
+// take it is an error only when that dialog is opened, so
+// test/dialogs.test.js checks every entry here.
+export const DIALOGS = {
   // A piece of gear's own dialog lives with the wardrobe it opens from.
-  if (d.kind === 'gear') return gearDialog(d, wrap, close);
-  if (d.kind === 'decoration') return decorationDialog(d, wrap, close);
+  gear: (d) => gearDialog(d, wrap, close),
+  decoration: (d) => decorationDialog(d, wrap, close),
 
   // A playtime: a time to play this game together (server/playtimes.js). The
   // field is this person's own clock; what is sent is the moment, which is
   // everybody's.
-  if (d.kind === 'playtime') {
+  playtime(d, cancel) {
     const pad = (n) => String(n).padStart(2, '0');
     const local = (t) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
     // Tomorrow, on the hour: a time nobody has to fix before pressing.
@@ -266,13 +276,13 @@ export function dialogFor(d) {
           close();
         },
       })));
-  }
+  },
 
   // A new game is a name and nothing else: what it is, how it is held and
   // which template it starts from are Game Design's cards, asked in the game
   // itself (game-design-form.js, spec/ §6). A chat is a name too, and so is a
   // gallery. `what` is the kind the server is sent: game, chat or gallery.
-  if (d.kind === 'new-project') {
+  'new-project'(d, cancel) {
     const kind = d.what;
     const words = {
       chat: {
@@ -316,9 +326,9 @@ export function dialogFor(d) {
           render();
         },
       })));
-  }
+  },
 
-  if (d.kind === 'rename') {
+  rename(d, cancel) {
     const name = h('input');
     name.value = S.project.name;
     return wrap(`Rename ${S.project.kind}`,
@@ -335,13 +345,13 @@ export function dialogFor(d) {
           await urlAs('replace', () => openProject(S.slug));
         },
       })));
-  }
+  },
 
   // The route refuses everybody but the person who made the game, and refuses
   // a published game — the ··· offers this only when both hold, so the
   // refusals here are for a game that changed under the menu. Coming back is
   // Unarchive in the same ···, which asks nothing (spec/ §11).
-  if (d.kind === 'archive') {
+  archive(d) {
     const { kind } = S.project;
     return ask(`Archive this ${kind}?`, [
       {
@@ -366,16 +376,16 @@ export function dialogFor(d) {
         await urlAs('replace', () => openProject(S.slug));
       },
     });
-  }
+  },
 
   // The whole prompt behind a reply's receipt, exactly as it was sent.
   // Look-only, so the one action is Close.
-  if (d.kind === 'prompt') {
+  prompt(d) {
     return wide('Everything sent to the helper',
       h('pre', { class: 'prompt-text', text: d.text }),
       h('div', { class: 'actions' },
         h('button', { class: 'quiet', text: 'Close', onclick: close })));
-  }
+  },
 
   // `rename-file`, not `rename`: the game's own name has owned that one since
   // before this existed, and the two dialogs are a click apart.
@@ -385,7 +395,7 @@ export function dialogFor(d) {
   // and typing it anyway does not double it. One link opens the whole path
   // up; that is the mode where a rename is also a move, and what that will
   // mean is said before it happens rather than found out afterwards.
-  if (d.kind === 'rename-file') {
+  'rename-file'(d, cancel) {
     const label = h('label');
     const note = h('div', { class: 'hint muted' });
     const more = h('button', { class: 'link tiny' });
@@ -415,7 +425,7 @@ export function dialogFor(d) {
     return wrap('Rename this file',
       label, name.node, note, more,
       h('div', { class: 'actions' }, cancel, rename));
-  }
+  },
 
   // Duplicate, to one of three places (spec.md §6): this game (the default),
   // another game, or — for a picture — the studio's collection, where every
@@ -424,7 +434,7 @@ export function dialogFor(d) {
   // the picture stays: nothing here asks for a licence and nothing records
   // one, because the studio does not need a grant to show somebody their own
   // drawing (ideas/studio-collection.md).
-  if (d.kind === 'duplicate-file') {
+  'duplicate-file'(d, cancel) {
     const picture = /\.png$/i.test(d.path);
     const games = S.projects.filter((p) => p.kind === 'game' && p.slug !== S.slug && p.can_edit);
 
@@ -538,12 +548,12 @@ export function dialogFor(d) {
       h('label', { text: 'Where to?' }), where,
       gameRow, nameRow, studioFields, err,
       h('div', { class: 'actions' }, cancel, make));
-  }
+  },
 
   // Four ways to put a file in the game, behind the one button above the file
   // list. The names are the ones the agent preamble tells a helper to ask for
   // by — renaming one here means renaming it there.
-  if (d.kind === 'add-file') {
+  'add-file'(d, cancel) {
     // Hear asks for its own kind — `only` narrows the ways in and what the
     // picker offers; Code asks for any file. Pics used to ask for pictures
     // here and does not any more: uploading, drawing and the shelf are three
@@ -611,7 +621,7 @@ export function dialogFor(d) {
       choices,
       picker,
       h('div', { class: 'actions' }, cancel));
-  }
+  },
 
   // The pictures a project wears in the studio (spec.md §6, dressing.js): a
   // game, a chat or a gallery alike, and one dialog for all of them. For a
@@ -619,7 +629,7 @@ export function dialogFor(d) {
   // so a dialog is the only honest way to offer them: nothing under Pictures
   // or Files could tell you that a file called hero.png would end up behind
   // the game's name.
-  if (d.kind === 'add-dressing') {
+  'add-dressing'(d, cancel) {
     const p = S.project;
     return wrap('Studio dressing',
       h('p', {
@@ -634,7 +644,7 @@ export function dialogFor(d) {
         () => { S.dialog = { kind: 'dressing', slot }; render(); },
       ))),
       h('div', { class: 'actions' }, cancel));
-  }
+  },
 
   // The second half of that question: drawn here, from this device, or off
   // the shelf. A picture from either of the last two is made a .png whatever
@@ -645,7 +655,7 @@ export function dialogFor(d) {
   // of a tree, and a chat and a gallery have none. Taking one off is theirs
   // alone, for the other half of the same reason: a game's is a file, and is
   // deleted as one under Pictures.
-  if (d.kind === 'dressing') {
+  dressing(d, cancel) {
     const p = S.project;
     const tree = hasTree();
     const info = DRESSING[d.slot];
@@ -701,14 +711,14 @@ export function dialogFor(d) {
           }) : null),
       picker,
       h('div', { class: 'actions' }, cancel));
-  }
+  },
 
   // The third way to the same three names: a frame of the game, taken by the
   // camera under Play (preview-player.js). The picture is already made, so
   // this is only the first question — which of the three — and each is said
   // in the words its card under Pics wears. The frame arrives as a data URI
   // from inside the game's page; asPng is what decides it is a picture.
-  if (d.kind === 'shot') {
+  shot(d, cancel) {
     const cap = (s) => s[0].toUpperCase() + s.slice(1);
     const bytes = () => new Blob([Uint8Array.from(atob(d.data.slice(d.data.indexOf(',') + 1)), (c) => c.charCodeAt(0))]);
     return wrap('Where does the game wear it?',
@@ -726,9 +736,9 @@ export function dialogFor(d) {
         },
       ))),
       h('div', { class: 'actions' }, cancel));
-  }
+  },
 
-  if (d.kind === 'new-file') {
+  'new-file'(d, cancel) {
     const path = h('input', { placeholder: 'js/game.js' });
     return wrap('New file',
       h('label', { text: 'Name it (use / for folders)' }), path,
@@ -736,13 +746,13 @@ export function dialogFor(d) {
         class: 'filled', text: 'Make it',
         onclick: async () => { close(); await createFile(path.value.trim()); },
       })));
-  }
+  },
 
   // Nothing is sent until this is confirmed, so where each file lands is
   // visible before it lands there rather than being something to undo
   // afterwards. Any kind of file: what the studio can show it as is a separate
   // question, answered by MEDIA_KINDS when it is opened.
-  if (d.kind === 'upload') {
+  upload(d, cancel) {
     // One row per file, in the Rename dialog's shape: the name to type, the
     // folder and the ending fixed around it, and one link that opens every
     // row up to the whole path. The folder starts as the one the file's kind
@@ -802,7 +812,7 @@ export function dialogFor(d) {
       h('div', { class: 'plan' }, rows.map((row) => row.el)),
       more,
       h('div', { class: 'actions' }, cancel, ok));
-  }
+  },
 
   // A picture changed in place (spec.md §6, ideas/pixel-editor.md): three
   // steps, each a section headed by its own switch, each optional — Crop, a
@@ -820,7 +830,7 @@ export function dialogFor(d) {
   // under Rename — rather than kept beside it; Duplicate first is how to keep
   // both. The copy and the box live on `d`, so the node main.js keeps across
   // renders is the one that loaded them.
-  if (d.kind === 'modify-image') {
+  'modify-image'(d, cancel) {
     const outPath = `${d.path.replace(/\.[^./]+$/, '')}.png`;
     const stage = h('canvas', {
       class: 'crop-stage',
@@ -1066,11 +1076,11 @@ export function dialogFor(d) {
       preview,
       note,
       h('div', { class: 'actions' }, keep, cancel, make));
-  }
+  },
 
   // Same shape as the upload dialog: everything it would write is on screen
   // before any of it is sent.
-  if (d.kind === 'draw-new') {
+  'draw-new'(d, cancel) {
     const name = h('input', { placeholder: 'sprite' });
     name.value = d.name;
     const size = h('select', {}, SIZES.map((n) => h('option', { value: n, text: `${n} × ${n}` })));
@@ -1104,7 +1114,7 @@ export function dialogFor(d) {
           await createPicture(called, side * count, side);
         },
       })));
-  }
+  },
 
   // Who may change this game. The studio's people on one side, this game's
   // authors on the other, and one button between them each way. ⚠️ Only an
@@ -1116,7 +1126,7 @@ export function dialogFor(d) {
   //
   // Painted in place for the same reason as the authors dialog: a dialog node
   // outlives every render, so a rebuilt list would never appear.
-  if (d.kind === 'studio') {
+  studio(d) {
     const list = h('div', { class: 'plan' });
     const waitBox = h('div', { class: 'col' });
     const budget = h('input', { type: 'number', min: '0', class: 'cfg-num' });
@@ -1293,13 +1303,13 @@ export function dialogFor(d) {
       box,
       h('div', { class: 'actions' },
         h('button', { class: 'filled', text: 'Done', onclick: close })));
-  }
+  },
 
   // Publishing is one click away in the bar, so the button there is a status
   // and this is where it is actually done. Both ways round: the games page is
   // the only thing either changes — a link to the game has always worked and
   // still will.
-  if (d.kind === 'publish') {
+  publish(d, cancel) {
     const published = Boolean(S.project.published);
     return wrap(published ? 'Unpublish this game?' : 'Publish this game?',
       h('p', {
@@ -1315,13 +1325,13 @@ export function dialogFor(d) {
           await setPublished(!published);
         },
       })));
-  }
+  },
 
   // Whether the game is open, and then who its editors are — one dialog,
   // because the lock in the bar is the first half of the answer and the names
   // are the second. `editors` in the interface, *authors* in the code and on
   // the wire (GLOSSARY).
-  if (d.kind === 'authors') {
+  authors(d) {
     // Painted in place, not through render(): a dialog is built once and
     // re-appended by every later render, so a rebuilt list would never appear.
     // Same reason the sliders and the upload plan paint themselves.
@@ -1381,13 +1391,13 @@ export function dialogFor(d) {
       list,
       h('div', { class: 'actions' },
         h('button', { class: 'filled', text: 'Done', onclick: close })));
-  }
+  },
 
   // The + at the right of the chat bar. Everyone in the studio who is not
   // already in this room, one click each — the other way in is to type their
   // name, which the note says, because a button is how you find out that the
   // typing works at all.
-  if (d.kind === 'add-helper') {
+  'add-helper'(d) {
     const list = h('div', { class: 'plan' });
     const paint = () => {
       const here = new Set((S.project?.agents ?? []).map((a) => a.agent_id));
@@ -1419,33 +1429,33 @@ export function dialogFor(d) {
       list,
       h('div', { class: 'actions' },
         h('button', { class: 'filled', text: 'Done', onclick: close })));
-  }
+  },
 
   // A face is already drawn for this mood, so picking one from the shelf
   // would overwrite it in one click — the one confirmation between that
   // button and the shelf grid. An empty mood skips straight to the shelf,
   // because there is nothing there yet to lose.
-  if (d.kind === 'replace-face') {
+  'replace-face'(d, cancel) {
     return wrap(`Replace ${d.person}'s ${d.mood} face?`,
       h('p', { text: 'A face is already drawn for this mood. Picking one from the shelf overwrites it — you can still bring the old one back from Versions.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
         class: 'danger', text: 'Replace it', onclick: d.proceed,
       })));
-  }
+  },
 
   // The shelf, as a dialog with a filter: the story editor's way to a
   // picture from the standard set or the studio's collection (story-guide.js).
   // `art` names the kind on the shelf, or nothing for all of them at once;
   // `place` is what the story editor overrides, and everybody else takes the
   // one above.
-  if (d.kind === 'pick-picture') {
+  'pick-picture'(d, cancel) {
     return renderShelfDialog({ ...d, place: d.place ?? shelfPlace }, { wide, cancel, close });
-  }
+  },
 
   // A chat's name. The human-only one keeps its own — it is furniture, and
   // the words the studio uses for it — so the ··· that opens this is only on
   // a chat that takes helpers.
-  if (d.kind === 'rename-chat') {
+  'rename-chat'(d, cancel) {
     const name = h('input');
     name.value = d.chat.name;
     return wrap('Rename this chat',
@@ -1460,21 +1470,21 @@ export function dialogFor(d) {
           if (!res.ok) say(problem(res, 'Could not rename that chat.'), true);
         },
       })));
-  }
+  },
 
   // ⚠️ A real delete: the collection's row is the only copy, so unlike a
   // file there is no Versions to bring it back from. Games that already
   // picked it keep theirs, because picking copies the bytes in — which is
   // the thing that makes this safe to offer at all, and worth saying.
-  if (d.kind === 'unshare-art') {
+  'unshare-art'(d) {
     return ask(`Take ${d.art.name} out of the collection?`, [
       'Nobody will be offered it again, and this is the only copy — there are no Versions to bring it back from.',
       hint('Any game that already used it keeps its own copy. Taking it out here changes nothing in a game.'),
     ], { go: 'Take it out', act: () => unshareArt(d.art) });
-  }
+  },
 
   // A gallery has no Recall, so this one says so (server/galleries.js).
-  if (d.kind === 'remove-item') {
+  'remove-item'(d) {
     return ask(`Take ${d.item.name} out of the gallery?`,
       'A gallery keeps no Versions to bring it back from — you would have to add it again.', {
         go: 'Take it out',
@@ -1485,46 +1495,46 @@ export function dialogFor(d) {
           await reloadGallery();
         },
       });
-  }
+  },
 
   // A gallery's link, replaced or stopped (gallery.js, Share): both end the
   // link people already have, which is the thing to say before it happens.
-  if (d.kind === 'new-link' || d.kind === 'stop-sharing') {
+  'new-link'(d) {
     const renew = d.kind === 'new-link';
     return ask(renew ? 'Make a new link?' : 'Stop sharing this gallery?',
       renew
         ? 'The link you have now stops working, for everybody you sent it to. Only people you send the new one to can open it.'
         : 'The link stops working, for everybody you sent it to. Only people in the studio can see the gallery again.',
       { go: renew ? 'Make a new link' : 'Stop sharing', act: () => shareLink(renew) });
-  }
+  },
 
-  if (d.kind === 'delete-file') {
+  'delete-file'(d) {
     return ask(`Delete ${d.path}?`, 'You can always bring it back from Versions.', {
       go: 'Delete it', act: () => deleteFile(d.path),
     });
-  }
+  },
 
   // Unlike a file, a deleted score has no Versions to come back from: scores
   // live in the database, not the working tree, so this one says so.
-  if (d.kind === 'clear-scores') {
+  'clear-scores'() {
     return ask('Delete all the scores?', 'The whole board, gone for good. The scoreboard itself stays on.', {
       go: 'Delete them all', act: async () => { if (await clearScores()) render(); },
     });
-  }
+  },
 
   // Taking an achievement out of the file hides what players earned rather
   // than deleting it: the earned rows are keyed by the id and come back with
   // it (spec.md §3), so the warning is about the players, not about data.
-  if (d.kind === 'remove-achievement') {
+  'remove-achievement'(d) {
     const who = d.players === 1 ? 'One player has' : `${d.players} players have`;
     return ask(d.name ? `Delete ${d.name}?` : 'Delete this achievement?',
       d.players
         ? `${who} already earned this achievement. If you bring it back, they'll have it again.`
         : 'Nobody has earned this achievement yet.',
       { go: 'Delete', act: () => { d.remove(); render(); } });
-  }
+  },
 
-  if (d.kind === 'fork') {
+  fork(d, cancel) {
     const name = h('input');
     name.value = `${S.project.name} copy`;
     const err = h('p', { class: 'error' });
@@ -1543,9 +1553,9 @@ export function dialogFor(d) {
           await openProject(res.body.slug);
         },
       })));
-  }
+  },
 
-  if (d.kind === 'close-file') {
+  'close-file'(d) {
     return wrap(`Close ${d.path}?`,
       h('p', { text: 'You changed this file and have not saved it yet. Closing loses those changes.' }),
       h('div', { class: 'actions' },
@@ -1575,22 +1585,22 @@ export function dialogFor(d) {
           class: 'filled ok', text: 'Save and close',
           onclick: async () => { close(); await saveAndClose(d.then); },
         })));
-  }
+  },
 
-  if (d.kind === 'restore') {
+  restore(d) {
     return ask('Bring back this version?',
       `${d.path} will go back to how it was at ${d.short}. Nothing is lost — this adds a new version.`,
       { go: 'Bring it back', danger: false, act: () => restore(d.sha, d.path) });
-  }
+  },
 
-  if (d.kind === 'rollback') {
+  rollback(d) {
     return ask('Bring the whole game back?', [
       `Every file goes back to how it was at ${d.short}. Anything made since then is taken away.`,
       'Nothing is lost — this adds a new version, so you can come back from it too.',
     ], { go: 'Bring it all back', danger: false, act: () => rollback(d.sha) });
-  }
+  },
 
-  if (d.kind === 'conflict') {
+  conflict(d) {
     return wrap('This file changed while you were editing',
       h('p', { text: `A helper saved ${d.path} after you opened it. Which one do you want to keep?` }),
       h('div', { class: 'actions' },
@@ -1602,7 +1612,7 @@ export function dialogFor(d) {
           class: 'filled', text: 'Keep mine',
           onclick: async () => { close(); await saveOpenFile({ force: true }); },
         })));
-  }
+  },
 
   // An editor of the whole game's own conflict (editor-file.js): the same
   // question as a file's, asked about the story or the track rather than the
@@ -1610,7 +1620,7 @@ export function dialogFor(d) {
   // file; Keep mine writes over it.
   // The editor is whichever holds the file the conflict names (holdFile):
   // a list of them here was six lines, one to forget with each new editor.
-  if (d.kind === 'editor-conflict') {
+  'editor-conflict'(d) {
     const e = heldFile(d.editor);
     if (!e) return null;
     return wrap(`The ${e.noun} changed while you were editing`,
@@ -1624,9 +1634,9 @@ export function dialogFor(d) {
           class: 'filled', text: 'Keep mine',
           onclick: async () => { close(); await e.save({ force: true }); },
         })));
-  }
+  },
 
-  if (d.kind === 'new-agent' || d.kind === 'edit-agent') {
+  'new-agent'(d, cancel) {
     const editing = d.kind === 'edit-agent';
     const name = h('input', { placeholder: 'Level Designer' });
     const description = h('textarea', {
@@ -1683,9 +1693,9 @@ export function dialogFor(d) {
             render();
           },
         })));
-  }
+  },
 
-  if (d.kind === 'delete-agent') {
+  'delete-agent'(d, cancel) {
     return wrap(`Delete ${d.agent.name}?`,
       h('p', { text: 'They will be removed from every game. What they already said stays in the chat.' }),
       h('div', { class: 'actions' }, cancel, h('button', {
@@ -1700,7 +1710,12 @@ export function dialogFor(d) {
           render();
         },
       })));
-  }
+  },
+};
+// One dialog under two names, each reading `d.kind` for which of them it is.
+DIALOGS['stop-sharing'] = DIALOGS['new-link'];
+DIALOGS['edit-agent'] = DIALOGS['new-agent'];
 
-  return null;
+export function dialogFor(d) {
+  return Object.hasOwn(DIALOGS, d.kind) ? DIALOGS[d.kind](d, cancelButton()) : null;
 }

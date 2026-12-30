@@ -11,9 +11,30 @@ install();
 globalThis.requestAnimationFrame = () => 0;
 
 const { S } = await import('../public/main.js');
-const { dialogFor } = await import('../public/dialogs.js');
+const { dialogFor, DIALOGS } = await import('../public/dialogs.js');
 
 const button = (tree, words) => all(tree).find((n) => n.tag === 'button' && textOf(n) === words);
+
+/* The table ------------------------------------------------------------------ */
+
+// A dialog is a function of what is being asked about and, if it places one
+// itself, the Cancel button. ⚠️ One that uses either without taking it throws
+// when it is opened and not before, and nothing else here would say so. A
+// mention of the word anywhere in it counts, which errs towards taking it.
+test('every dialog takes what it uses, and a kind nobody made is no dialog', () => {
+  for (const [kind, make] of Object.entries(DIALOGS)) {
+    const body = make.toString().replace(/^[^)]*\)/, '');
+    if (/\bcancel\b/.test(body)) assert.equal(make.length, 2, `${kind} places cancel and is not handed it`);
+    if (/\bd\b/.test(body)) assert.ok(make.length >= 1, `${kind} reads d and does not take it`);
+  }
+  // One dialog under two names, twice.
+  assert.equal(DIALOGS['stop-sharing'], DIALOGS['new-link']);
+  assert.equal(DIALOGS['edit-agent'], DIALOGS['new-agent']);
+  // Asked by its own key only: `toString` is on every object and is no dialog.
+  for (const kind of ['no-such-dialog', 'toString', 'constructor', undefined]) {
+    assert.equal(dialogFor({ kind }), null, String(kind));
+  }
+});
 
 // It ignored the answer to its DELETE and closed, so a helper the studio had
 // refused to delete was gone from the dialog and still in every game.
