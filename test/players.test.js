@@ -176,12 +176,20 @@ test('a sign-up that made a row is handed to the studio, by name; one that did n
 
 // ⚠️ The password was hashed only for an address nobody had, so the form said
 // by the clock what its answer refuses to: 40 ms for a new address, under one
-// for a known one. A lower bound, so a slow machine cannot fail it.
+// for a known one. A lower bound, so a slow machine cannot fail it — ⚠️ and
+// counted in this process's own CPU time, never the clock: the suite runs its
+// files side by side, and by the clock one derivation measured in a busy
+// moment was twice another in a quiet one, which failed this once.
 test('an address already spoken for costs the same derivation a new one does', async (t) => {
   const { app } = await origins(t);
   const { createSignup } = await import('../server/players.js');
   const { hashPassword } = await import('../server/auth.js');
-  const timed = (fn) => { const t0 = performance.now(); fn(); return performance.now() - t0; };
+  const timed = (fn) => {
+    const from = process.cpuUsage();
+    fn();
+    const spent = process.cpuUsage(from);
+    return (spent.user + spent.system) / 1000;
+  };
   const one = Math.min(...[0, 1, 2].map(() => timed(() => hashPassword('secret7'))));
 
   const ask = () => createSignup(app.db, { email: 'dann@example.com', displayName: 'Dann?', password: 'secret7' });
