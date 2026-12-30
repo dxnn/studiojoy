@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  setup, signIn, startGames,
+  setup, signIn, startGames, makeGame,
 } from './helpers.js';
 import { isRepo, logCommits } from '../server/files/git.js';
 import { parseConfigFile } from '../public/config-file.js';
@@ -140,17 +140,16 @@ test('a game made from a blank page is playable straight away', async (t) => {
 });
 
 // Also against the real public/: templates are starter trees, and this pins
-// down what starting from one actually copies and commits.
-test('a game born from the quiz template holds its starter tree', async (t) => {
+// down what starting from one actually copies and commits. Made as the studio
+// makes one — born in Game Design, then Make it (helpers.js `makeGame`).
+test('a game made from the quiz template holds its starter tree', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  const res = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Quizzy', template: 'quiz' },
-  });
-  assert.equal(res.status, 201);
+  const res = await makeGame(app, { name: 'Quizzy', template: 'quiz' });
+  assert.equal(res.status, 200);
   // The template's key is the game's type from here on.
   assert.equal(res.body.type, 'quiz');
 
@@ -166,10 +165,11 @@ test('a game born from the quiz template holds its starter tree', async (t) => {
     );
   }
 
-  // init, the library scaffold, then the template — three commits.
+  // init, the library scaffold, the blank page, then Make it — four commits,
+  // and the whole template is the last one.
   const commits = await logCommits(dir);
-  assert.equal(commits.length, 3);
-  assert.equal(commits[0].subject, 'start from the quiz template');
+  assert.equal(commits.length, 4);
+  assert.equal(commits[0].subject, 'make it: A quiz');
 
   // The template's page already loads every library the game was born
   // holding, so a newborn shows no Update offers.
@@ -188,16 +188,14 @@ test('a game born from the quiz template holds its starter tree', async (t) => {
 
 // The second template, and the one whose tree is mostly bytes: the point of
 // copying server-side is that pictures and sounds survive it.
-test('a game born from the visual novel template holds its starter tree', async (t) => {
+test('a game made from the visual novel template holds its starter tree', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  const res = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Nightfall', template: 'visual-novel' },
-  });
-  assert.equal(res.status, 201);
+  const res = await makeGame(app, { name: 'Nightfall', template: 'visual-novel' });
+  assert.equal(res.status, 200);
   assert.equal(res.body.type, 'visual-novel');
 
   const dir = path.join(app.gamesDir, 'nightfall');
@@ -215,8 +213,8 @@ test('a game born from the visual novel template holds its starter tree', async 
   assert.equal(fs.existsSync(path.join(dir, 'assets')), false, 'no art in the tree');
 
   const commits = await logCommits(dir);
-  assert.equal(commits.length, 3);
-  assert.equal(commits[0].subject, 'start from the visual-novel template');
+  assert.equal(commits.length, 4);
+  assert.equal(commits[0].subject, 'make it: A story with choices');
 
   // The heart stays inside the plain-value subset the forms can open, so the
   // story editor has something to open and the config form is the fallback.
@@ -227,16 +225,14 @@ test('a game born from the visual novel template holds its starter tree', async 
 
 // The adventure: the same shape as the visual novel, empty and pictureless at
 // birth, with the pointer as its control.
-test('a game born from the adventure template holds its starter tree', async (t) => {
+test('a game made from the adventure template holds its starter tree', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  const res = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Key Hunt', template: 'adventure' },
-  });
-  assert.equal(res.status, 201);
+  const res = await makeGame(app, { name: 'Key Hunt', template: 'adventure' });
+  assert.equal(res.status, 200);
   assert.equal(res.body.type, 'adventure');
 
   const dir = path.join(app.gamesDir, 'key-hunt');
@@ -254,8 +250,8 @@ test('a game born from the adventure template holds its starter tree', async (t)
   assert.match(fs.readFileSync(path.join(dir, 'config/controls.js'), 'utf8'), /const SCHEME = "none";/);
 
   const commits = await logCommits(dir);
-  assert.equal(commits.length, 3);
-  assert.equal(commits[0].subject, 'start from the adventure template');
+  assert.equal(commits.length, 4);
+  assert.equal(commits[0].subject, 'make it: A point-and-click adventure');
 
   const parsed = parseConfigFile(fs.readFileSync(path.join(dir, 'config/scenes.js'), 'utf8'));
   assert.equal(parsed.ok, true, parsed.reason);
@@ -265,16 +261,14 @@ test('a game born from the adventure template holds its starter tree', async (t)
 // The racing template: the one template that ships its own config/controls.js,
 // because its buttons are GO and BOOST, which no seed says. The seed the
 // scheme writes lands first and the template's copy lands over it.
-test('a game born from the racing template holds its starter tree, sounds and controls', async (t) => {
+test('a game made from the racing template holds its starter tree, sounds and controls', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  const res = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Lap Attack', template: 'racing' },
-  });
-  assert.equal(res.status, 201);
+  const res = await makeGame(app, { name: 'Lap Attack', template: 'racing' });
+  assert.equal(res.status, 200);
   assert.equal(res.body.type, 'racing');
 
   const dir = path.join(app.gamesDir, 'lap-attack');
@@ -292,8 +286,8 @@ test('a game born from the racing template holds its starter tree, sounds and co
   assert.match(fs.readFileSync(path.join(dir, 'config/controls.js'), 'utf8'), /toggle:BOOST/);
 
   const commits = await logCommits(dir);
-  assert.equal(commits.length, 3);
-  assert.equal(commits[0].subject, 'start from the racing template');
+  assert.equal(commits.length, 4);
+  assert.equal(commits[0].subject, 'make it: A racing game');
 
   const parsed = parseConfigFile(fs.readFileSync(path.join(dir, 'config/track.js'), 'utf8'));
   assert.equal(parsed.ok, true, parsed.reason);
@@ -309,14 +303,10 @@ test('a game from before the column gets its type from its tree, once', async (t
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Old Story', slug: 'old-story', template: 'visual-novel' },
-  });
+  await makeGame(app, { name: 'Old Story', slug: 'old-story', template: 'visual-novel' });
   // Holds config/play.js — the arcade's heart — beside its own: a heart many
   // templates hold is the last guess, not the first.
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Old Race', slug: 'old-race', template: 'racing' },
-  });
+  await makeGame(app, { name: 'Old Race', slug: 'old-race', template: 'racing' });
   await app.client.json('POST', '/api/projects', { body: { name: 'Plain', slug: 'plain' } });
   // What the migration leaves on every game that predates the column.
   app.db.prepare("UPDATE projects SET type = ''").run();
@@ -354,15 +344,13 @@ test("each template's heart is a file in its own tree", () => {
 // Also against the real public/: how a game is held is picked when it is
 // made, the way its type is — and unlike the type it lands in a file, because
 // input.js reads it inside the running game.
-test('a new game holds the control scheme that was picked', async (t) => {
+test('a game holds the control scheme that was picked when it was made', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Twin', slug: 'twin', scheme: 'dual-stick' },
-  });
+  await makeGame(app, { name: 'Twin', slug: 'twin', scheme: 'dual-stick' });
   assert.deepEqual(
     fs.readFileSync(path.join(app.gamesDir, 'twin', 'config/controls.js')),
     fs.readFileSync(path.join(publicDir, 'templates/controls-dual-stick.js')),
@@ -370,67 +358,84 @@ test('a new game holds the control scheme that was picked', async (t) => {
   );
 
   // A template that fixes its own is never asked, and gets what it says.
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Quizzy', slug: 'quizzy', template: 'quiz' },
-  });
+  await makeGame(app, { name: 'Quizzy', slug: 'quizzy', template: 'quiz' });
   assert.match(
     fs.readFileSync(path.join(app.gamesDir, 'quizzy', 'config/controls.js'), 'utf8'),
     /const SCHEME = "none";/,
   );
 
-  // An explicit one still wins over the template's: a quiz you steer is a
-  // stranger game rather than a mistake.
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Steered', slug: 'steered', template: 'quiz', scheme: 'buttons' },
-  });
+  // And keeps it against one sent beside it: How it's made asks for a scheme
+  // only when no template is picked, so the template's is the answer.
+  await makeGame(app, { name: 'Steered', slug: 'steered', template: 'quiz', scheme: 'buttons' });
   assert.match(
     fs.readFileSync(path.join(app.gamesDir, 'steered', 'config/controls.js'), 'utf8'),
-    /const SCHEME = "buttons";/,
+    /const SCHEME = "none";/,
   );
 });
 
-test('a scheme has to exist, and a chat has none', async (t) => {
+test('a scheme has to exist', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
+  await app.client.json('POST', '/api/projects', {
+    body: { name: 'Nope', slug: 'nope', design: true },
+  });
+  const controls = path.join(app.gamesDir, 'nope', 'config/controls.js');
+  const born = fs.readFileSync(controls);
 
   // ⚠️ Checked before anything touches the disk, and by key: the seed path is
   // the studio's own, so a name shaped like a path is a 400 rather than a
   // read of some other file.
   for (const scheme of ['zorp', '../templates/controls.js', 'controls-buttons.js']) {
-    const res = await app.client.json('POST', '/api/projects', {
-      body: { name: 'Nope', slug: 'nope', scheme },
-    });
+    const res = await app.client.json('POST', '/api/projects/nope/design', { body: { scheme } });
     assert.equal(res.status, 400, scheme);
     assert.match(res.body.error, /no such control scheme/);
-    assert.ok(!fs.existsSync(path.join(app.gamesDir, 'nope')), 'and nothing was made');
+    assert.deepEqual(fs.readFileSync(controls), born, 'and nothing was written');
   }
-
-  const chat = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Chatty', kind: 'chat', scheme: 'buttons' },
-  });
-  assert.equal(chat.status, 400);
-  assert.match(chat.body.error, /chat has no controls/);
+  const still = await app.client.json('GET', '/api/projects/nope');
+  assert.equal(still.body.type, 'design', 'and the game is still to be made');
 });
 
-test('a template has to exist, and a chat cannot start from one', async (t) => {
+// ⚠️ Both were this route's until 2026-12-30. Refused rather than ignored: a
+// script from before asking for a quiz is told, where ignoring it would hand
+// back a blank page with a 201.
+test('a template or a scheme is not chosen when a project is started', async (t) => {
   const publicDir = path.resolve(import.meta.dirname, '..', 'public');
   const app = await setup({ publicDir });
   t.after(() => app.close());
   await signIn(app);
 
-  const unknown = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Nope', template: 'no-such-template' },
+  for (const extra of [
+    { template: 'quiz' }, { scheme: 'buttons' }, { template: '' },
+    { kind: 'chat', template: 'quiz' }, { kind: 'chat', scheme: 'buttons' },
+    { kind: 'gallery', template: 'quiz' },
+  ]) {
+    const res = await app.client.json('POST', '/api/projects', {
+      body: { name: 'Nope', slug: 'nope', ...extra },
+    });
+    assert.equal(res.status, 400, JSON.stringify(extra));
+    assert.match(res.body.error, /chosen by Make it/);
+    assert.ok(!fs.existsSync(path.join(app.gamesDir, 'nope')), 'and nothing was made');
+  }
+  assert.equal(app.db.prepare("SELECT COUNT(*) AS n FROM projects WHERE slug = 'nope'").get().n, 0);
+
+  // Where it is chosen, it has to exist.
+  await app.client.json('POST', '/api/projects', {
+    body: { name: 'Nope', slug: 'nope', design: true },
+  });
+  const unknown = await app.client.json('POST', '/api/projects/nope/design', {
+    body: { template: 'no-such-template' },
   });
   assert.equal(unknown.status, 400);
   assert.match(unknown.body.error, /no such template/);
 
+  // And only a game is ever in Game Design.
   const chat = await app.client.json('POST', '/api/projects', {
-    body: { name: 'Chatty', kind: 'chat', template: 'quiz' },
+    body: { name: 'Chatty', kind: 'chat', design: true },
   });
   assert.equal(chat.status, 400);
-  assert.match(chat.body.error, /chat cannot start/);
+  assert.match(chat.body.error, /chat has no Game Design/);
 });
 
 test('an explicit slug overrides the derived one', async (t) => {

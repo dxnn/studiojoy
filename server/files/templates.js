@@ -1,10 +1,11 @@
-// A game template: a starter tree copied into a new game at creation, right
-// after the library scaffold, as one commit. From then on the files are the
+// A game template: a starter tree copied over a new game's blank page by
+// Game Design's Make it (server/design.js), in the one version that press
+// makes. From then on the files are the
 // game's own — no version recorded, no update ever offered — unlike a
 // library, because "add a timer to my quiz" has to land in editable files,
 // not behind the studio/ write-wall (spec.md §4). public/game-templates is
-// the source; index.json names each template and carries the words the New
-// game dialog shows, and doubles as the validation list.
+// the source; index.json names each template and carries the words How it's
+// made shows, and doubles as the validation list.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,14 +50,15 @@ export function typeFromTree(dir, publicDir) {
   return null;
 }
 
-// "A blank page" in the New game dialog, which until now meant a blank
+// The page every game is born with. A new game used to be a blank
 // *directory*: a game with no index.html is nothing the games origin can
 // serve, so the preview and the play link both answered `{"error":"not
 // found"}` until a helper had written one. One page instead, carrying the
-// game's name, so a game loads from the minute it exists.
+// game's name, so a game loads from the minute it exists — and stays, when
+// Make it is pressed with no template chosen.
 //
 // It lives under game-templates/ with the templates and is deliberately not in
-// their index.json — the New game dialog offers it as the empty choice, and a
+// their index.json — How it's made offers it as the empty choice, and a
 // second entry would be the same option listed twice. The one way it differs
 // from a template is `{{name}}`: templates are copied byte for byte, and this
 // page has the game's name in it. Small on purpose, because the preamble tells
@@ -96,15 +98,9 @@ export async function scaffoldStart(dir, publicDir, name, author) {
   return commitPaths(dir, written.sort(), 'a page to start from', author);
 }
 
-export async function scaffoldTemplate(dir, publicDir, name, author) {
-  const written = await copyTemplate(dir, publicDir, name);
-  if (written.length === 0) return null;
-  return commitPaths(dir, written.sort(), `start from the ${name} template`, author);
-}
-
 // The template's tree written over the game's, uncommitted: what the paths
-// were, so a caller doing more than this — Game Design's Make it — commits
-// the whole of it as one version.
+// were, so Game Design's Make it — which does more than this — commits the
+// whole of it as one version.
 export async function copyTemplate(dir, publicDir, name) {
   if (!listTemplates(publicDir)[name]) throw new Error(`no such template: ${name}`);
   const root = path.join(publicDir, 'game-templates', name);

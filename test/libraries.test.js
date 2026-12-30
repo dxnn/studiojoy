@@ -10,7 +10,7 @@ import path from 'node:path';
 import { initRepo, commitPaths, logCommits } from '../server/files/git.js';
 import { writeFileAt } from '../server/files/tree.js';
 import { sweepLibraries } from '../server/files/library.js';
-import { setup, signIn, scratchDir } from './helpers.js';
+import { setup, signIn, scratchDir, makeGame } from './helpers.js';
 
 const STUDIO = { name: 'Unbridled Joy', email: 'studio@gamestudio.local' };
 
@@ -70,15 +70,15 @@ test('the sweep raises an extra a game already holds', async () => {
   assert.ok(fs.existsSync(path.join(dir, 'studio/boom-license.txt')), 'the licence rides along');
 });
 
-test("a template's extras land at creation, and nobody else's game gets them", async (t) => {
+test("a template's extras land when the game is made, and nobody else's game gets them", async (t) => {
   const app = await setup({ publicDir: fixture() });
   t.after(() => app.close());
   await signIn(app);
 
-  await app.client.json('POST', '/api/projects', { body: { name: 'Bang', template: 'bang' } });
+  await makeGame(app, { name: 'Bang', template: 'bang' });
   assert.deepEqual(held(path.join(app.gamesDir, 'bang')), { tick: 1, boom: 2 });
 
-  await app.client.json('POST', '/api/projects', { body: { name: 'Plain', template: 'plain' } });
+  await makeGame(app, { name: 'Plain', template: 'plain' });
   assert.deepEqual(held(path.join(app.gamesDir, 'plain')), { tick: 1 });
 
   await app.client.json('POST', '/api/projects', { body: { name: 'Empty' } });
@@ -146,8 +146,8 @@ test('the grid library comes with a first level, and never over a level the game
 
   // A template that names it is born holding it, with the template's own
   // levels — the seed is for a game that has none (Roll a ball, 2026-12-28).
-  const made = await app.client.json('POST', '/api/projects', { body: { name: 'Roller', template: 'rollball' } });
-  assert.equal(made.status, 201, JSON.stringify(made.body));
+  const made = await makeGame(app, { name: 'Roller', template: 'rollball' });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
   const roller = path.join(app.gamesDir, 'roller');
   assert.equal(held(roller).grid, version);
   assert.ok(fs.existsSync(path.join(roller, 'studio/grid.js')));

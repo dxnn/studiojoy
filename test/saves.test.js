@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import {
-  setup, signIn, playerSignIn, startGames,
+  setup, signIn, playerSignIn, startGames, makeGame,
 } from './helpers.js';
 import { WRAPPER_PATH } from '../server/reporter.js';
 import { MAX_SAVE_BYTES } from '../server/saves.js';
@@ -24,8 +24,8 @@ async function origins(t, opts = {}) {
   await signIn(app);
   const games = await startGames(app, opts);
   t.after(() => games.close());
-  const made = await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank', template: 'racing' } });
-  assert.equal(made.status, 201);
+  const made = await makeGame(app, { name: 'Tank', slug: 'tank', template: 'racing' });
+  assert.equal(made.status, 200);
   return { app, games };
 }
 

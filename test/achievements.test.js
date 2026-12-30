@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { setup, signIn, playerSignIn, startGames } from './helpers.js';
+import { setup, signIn, playerSignIn, startGames, makeGame } from './helpers.js';
 import { UNLOCKS_PER_MINUTE, MAX_ACHIEVEMENTS_FILE_BYTES } from '../server/achievements.js';
 
 // A studio plus its public listener, a game whose config/achievements.js
@@ -200,7 +200,7 @@ test('a new game’s own files say no moment by name', async (t) => {
   await signIn(app);
   await app.client.json('POST', '/api/projects', { body: { name: 'Blank', slug: 'blank' } });
   assert.deepEqual((await app.client.json('GET', '/api/projects/blank/achievements')).body.moments, []);
-  await app.client.json('POST', '/api/projects', { body: { name: 'Roller', slug: 'roller', template: 'rollball' } });
+  await makeGame(app, { name: 'Roller', slug: 'roller', template: 'rollball' });
   assert.deepEqual(
     (await app.client.json('GET', '/api/projects/roller/achievements')).body.moments,
     ['coin', 'fall', 'goal', 'level', 'score'],

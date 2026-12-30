@@ -12,7 +12,7 @@
 // the one thing a DOM stand-in has no opinion about at all.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { signIn } from '../helpers.js';
+import { signIn, makeGame } from '../helpers.js';
 import { openStudio, pageFor } from './browser.js';
 
 // Every page the centre can show for a game, by id (public/game-types.js):
@@ -50,9 +50,7 @@ const sidewaysScroll = (page) => page.evaluate(() => {
 async function studio(t, template) {
   const { app, browser } = await openStudio(t);
   await signIn(app);
-  await app.client.json('POST', '/api/projects', {
-    body: { name: 'Tank', slug: 'tank', ...(template ? { template } : {}) },
-  });
+  await makeGame(app, { name: 'Tank', slug: 'tank', template });
   // ⚠️ A touch context, not merely a narrow one. A phone is both, and the
   // coarse-pointer rule raises every field to 16px — bigger text is what
   // overflows, so a sweep at 390px with a fine pointer would measure a page

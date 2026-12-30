@@ -9,7 +9,7 @@ import {
 } from '../files/git.js';
 import { scaffoldLibraries, listExtras } from '../files/library.js';
 import {
-  listTemplates, scaffoldTemplate, scaffoldStart, typeFromTree,
+  listTemplates, scaffoldStart, typeFromTree,
 } from '../files/templates.js';
 import { versionNew } from '../files/pending.js';
 import { DESIGN_TYPE, makeTree } from '../design.js';
@@ -225,47 +225,21 @@ export function projectRoutes(r) {
 
     const slug = freeSlug(ctx, body, name);
 
-    // A starter tree rather than a blank page (spec.md §4). Checked before
-    // anything touches the disk, so a typo creates nothing.
-    const template = body.template === undefined || body.template === ''
-      ? null
-      : String(body.template);
-    if (template !== null) {
-      if (kind !== 'game') throw new HttpError(400, `${aKind(kind)} cannot start from a template`);
-      if (!listTemplates(ctx.publicDir)[template]) {
-        throw new HttpError(400, `no such template: ${template}`);
-      }
+    // ⚠️ A template and a control scheme are Make it's to choose (the design
+    // route, below), and were this route's too until 2026-12-30. Refused
+    // rather than ignored, so a script from before is told, and does not
+    // quietly get a blank page where it asked for a quiz.
+    if (body.template !== undefined || body.scheme !== undefined) {
+      throw new HttpError(400, 'a template or a control scheme is chosen by Make it, not when a game is started');
     }
-    // Born in Game Design instead (server/design.js): the blank page and the
+    // Born in Game Design (server/design.js): the blank page and the
     // human-only room, its template, scheme and Building left to Make it. What
-    // New game asks for; a template or a scheme alongside it is a decision
-    // the design is there to make.
+    // New game asks for. Without it a game is the blank page with Building
+    // open already — what Make it leaves when nothing is chosen.
     const design = optionalBool(body.design, 'design') ?? false;
-    if (design && (kind !== 'game' || template !== null || body.scheme)) {
-      throw new HttpError(400, 'a game in Game Design has no template or scheme yet');
+    if (design && kind !== 'game') {
+      throw new HttpError(400, `${aKind(kind)} has no Game Design`);
     }
-
-    // The control scheme — the shape of the game on a screen — chosen here
-    // the way the type is (spec.md §4). Unlike the type it lands in a file
-    // rather than a column, because input.js reads it inside the running
-    // game; which is also why it is the one of the two that stays changeable.
-    // Named by key: the seed path is the studio's own.
-    const scheme = body.scheme === undefined || body.scheme === ''
-      ? null
-      : String(body.scheme);
-    if (scheme !== null) {
-      if (kind !== 'game') throw new HttpError(400, `${aKind(kind)} has no controls`);
-      if (!listSchemes(ctx.publicDir)[scheme]) {
-        throw new HttpError(400, `no such control scheme: ${scheme}`);
-      }
-    }
-    // A template may fix its own — the quiz and the story are pressed, not
-    // steered — and then New game does not ask. An explicit one still wins,
-    // because "a quiz you steer" is a stranger game rather than a mistake.
-    const fromTemplate = template === null
-      ? null
-      : listTemplates(ctx.publicDir)[template].scheme;
-    const chosen = scheme ?? fromTemplate ?? defaultScheme(ctx.publicDir);
 
     // A chat never touches the disk: no directory, no repo, nothing to serve
     // on the games origin. Everything else about it is a project.
@@ -278,23 +252,18 @@ export function projectRoutes(r) {
       await ctx.mutex.run(slug, async () => {
         if (!(await isRepo(dir))) {
           await initRepo(dir, { author: authorFor(user), slug });
-          // Born holding the studio library's core set and whatever extras
-          // its template names (spec.md §4); npm run sweep keeps them current
-          // from then on. The chosen control scheme is which
-          // config/controls.js the input library seeds.
+          // Born holding the studio library's core set (spec.md §4); npm run
+          // sweep keeps it current from then on, and Make it adds whatever
+          // extras a template names. The default control scheme is which
+          // config/controls.js the input library seeds, until Make it says.
           await scaffoldLibraries(dir, ctx.publicDir, authorFor(user), {
-            seedFrom: schemeSeed(ctx.publicDir, chosen),
-            want: template ? listTemplates(ctx.publicDir)[template].libraries ?? [] : [],
+            seedFrom: schemeSeed(ctx.publicDir, defaultScheme(ctx.publicDir)),
           });
-          // A starter tree, or failing that a page. Either way the game has an
-          // index.html from its first minute: a working tree without one is
-          // nothing the games origin can serve, and the preview and the play
-          // link both answered "not found" until a helper wrote one.
-          if (template) {
-            await scaffoldTemplate(dir, ctx.publicDir, template, authorFor(user));
-          } else {
-            await scaffoldStart(dir, ctx.publicDir, name, authorFor(user));
-          }
+          // A page, so the game has an index.html from its first minute: a
+          // working tree without one is nothing the games origin can serve,
+          // and the preview and the play link both answered "not found" until
+          // a helper wrote one.
+          await scaffoldStart(dir, ctx.publicDir, name, authorFor(user));
         }
       });
     }
@@ -310,15 +279,15 @@ export function projectRoutes(r) {
     // pictures are theirs until they say otherwise — and invites people in
     // the way a game does.
     const openEdit = kind === 'game' ? 1 : 0;
-    // The template's key is the game's type from here on: what decides the
-    // editors the centre offers and how helpers are briefed. Null for a game
-    // started from a blank page (spec.md §3).
+    // A game's type decides the editors the centre offers and how helpers are
+    // briefed (spec.md §3): 'design' until Make it writes a template's key
+    // over it, and null for a game started from the blank page.
     const info = ctx.db
       .prepare(
         `INSERT INTO projects (slug, name, kind, type, created_by, created_at, open_edit, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(slug, name, kind, design ? DESIGN_TYPE : template, user.id, now, openEdit, now);
+      .run(slug, name, kind, design ? DESIGN_TYPE : null, user.id, now, openEdit, now);
     const row = ctx.db.prepare('SELECT * FROM projects WHERE id = ?').get(info.lastInsertRowid);
     // A game gets two conversations from the start: the human-only one, and
     // Building with the builder already in it — a game with nowhere to ask for
@@ -479,7 +448,10 @@ export function projectRoutes(r) {
   // control scheme's seed, the extras, the two specs merged, all as one
   // version; then the type set and Building opened with the builder in it.
   // Skip is the same press, sooner. A template decides its own scheme and
-  // extras, the way it does at creation; without one they are the body's.
+  // extras — the quiz and the story are pressed, not steered; without one
+  // they are the body's. ⚠️ The one door a template comes in by: both names
+  // are checked by key before anything touches the disk, since the seed path
+  // is the studio's own and a name shaped like a path must be a 400.
   r.post('/api/projects/:slug/design', async (ctx) => {
     const user = requireAuth(ctx);
     const project = requireProject(ctx, { write: true, files: true });

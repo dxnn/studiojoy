@@ -258,6 +258,27 @@ export async function builderChat(app, slug = 'tank') {
   return chat.id;
 }
 
+// A game made the way the studio makes one (spec/ §6): born in Game Design,
+// then Make it — which is where a template, a control scheme and the extras
+// are chosen, since POST /api/projects takes none of them. Answers Make it's
+// response: 200, the project, its chats, and Building as `chat`. The tree is
+// the one `template` at creation used to make, byte for byte, for every
+// template and for none (shown by experiment before that half went,
+// 2026-12-30).
+export async function makeGame(app, {
+  name, slug, template, scheme, libraries, client = app.client,
+} = {}) {
+  const born = await client.json('POST', '/api/projects', {
+    body: { name, ...(slug ? { slug } : {}), design: true },
+  });
+  if (born.status !== 201) {
+    throw new Error(`could not start ${name}: ${born.status} ${JSON.stringify(born.body)}`);
+  }
+  return client.json('POST', `/api/projects/${born.body.slug}/design`, {
+    body: { template, scheme, libraries },
+  });
+}
+
 // Put an agent in that chat. The route is per chat, so this is the two calls
 // every test that wants a helper answering has to make.
 export async function putInChat(app, slug, agentId, body = {}) {

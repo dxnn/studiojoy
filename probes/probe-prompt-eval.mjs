@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
-import { setup, signIn, builderChat } from '../test/helpers.js';
+import { setup, signIn, builderChat, makeGame } from '../test/helpers.js';
 import { createDeepSeek, tokensCharged } from '../server/llm/deepseek.js';
 import { parseSizing } from '../server/agents/sizing.js';
 import { parseConfigFile } from '../public/config-file.js';
@@ -145,10 +145,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function oneRun(app, log, ask, rep, dir) {
   const name = `${ask.key} ${rep}`;
   const slug = `${ask.key}-${rep}`;
-  const made = await app.client.json('POST', '/api/projects', {
-    body: { name, slug, ...(ask.template ? { template: ask.template } : {}) },
-  });
-  if (made.status !== 201) throw new Error(`${slug}: ${JSON.stringify(made.body)}`);
+  // Made as the studio makes one: born in Game Design, then Make it — the
+  // same tree `template` at creation made, before that half of the route went.
+  const made = await makeGame(app, { name, slug, template: ask.template || undefined });
+  if (made.status !== 200) throw new Error(`${slug}: ${JSON.stringify(made.body)}`);
   const gameDir = path.join(app.gamesDir, slug);
   const before = git(gameDir, 'rev-parse', 'HEAD').trim();
   copyTree(gameDir, path.join(dir, 'before'));
