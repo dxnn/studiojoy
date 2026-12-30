@@ -271,9 +271,9 @@ export function dialogFor(d) {
   // A new game is a name and nothing else: what it is, how it is held and
   // which template it starts from are Game Design's cards, asked in the game
   // itself (game-design-form.js, spec/ §6). A chat is a name too, and so is a
-  // gallery.
+  // gallery. `what` is the kind the server is sent: game, chat or gallery.
   if (d.kind === 'new-project') {
-    const kind = d.chat === true ? 'chat' : d.gallery === true ? 'gallery' : 'game';
+    const kind = d.what;
     const words = {
       chat: {
         title: 'New chat', placeholder: 'Silly ideas', go: 'Make it',

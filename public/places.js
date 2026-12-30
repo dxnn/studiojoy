@@ -203,7 +203,7 @@ function chatsPage(place) {
   const said = (p) => Date.parse(p.last_message_at) || 0;
   const chats = S.projects.filter((p) => p.kind === 'chat')
     .sort((a, b) => Number(Boolean(b.announce)) - Number(Boolean(a.announce)) || said(b) - said(a));
-  return page(place, { label: 'New chat', dialog: { kind: 'new-project', chat: true } },
+  return page(place, { label: 'New chat', dialog: { kind: 'new-project', what: 'chat' } },
     // Dressed as a row of Lately is (dressing.js): its icon for the tile, its
     // hero behind its words.
     chats.length ? h('div', { class: 'card-rows' }, chats.map((p) => {
@@ -290,7 +290,7 @@ export function renderPlace() {
   if (place.id === 'galleries') {
     return thingsPage(place, 'gallery', {
       things: 'galleries',
-      make: { label: 'New gallery', dialog: { kind: 'new-project', gallery: true } },
+      make: { label: 'New gallery', dialog: { kind: 'new-project', what: 'gallery' } },
       empty: 'No galleries yet. Make one for your pictures, movies and music!',
     });
   }

@@ -117,7 +117,9 @@ test('galleries are grouped the same way, under their own noun', () => {
   assert.deepEqual(shut(tree).map(textOf), ['Other galleries1', 'Archived1']);
   assert.deepEqual(names(tree), ['trip', 'pets'], 'the games’ archive being open is not theirs');
   assert.equal(textOf(withClass(tree, 'title')[0]), 'Galleries');
-  assert.ok(all(tree).some((n) => n.tag === 'button' && textOf(n) === 'New gallery'));
+  press(all(tree).find((n) => n.tag === 'button' && textOf(n) === 'New gallery'));
+  assert.deepEqual(S.dialog, { kind: 'new-project', what: 'gallery' });
+  S.dialog = null;
 });
 
 // The groups above Archived are about what you may do to a game. There is
@@ -262,7 +264,7 @@ test('the sidebar is New game, the four places, Lately and you — and lists not
   assert.deepEqual(conventionBreaks(tree), []);
   assert.equal(textOf(withClass(tree, 'new-game')[0]), 'New game');
   press(withClass(tree, 'new-game')[0]);
-  assert.deepEqual(S.dialog, { kind: 'new-project' });
+  assert.deepEqual(S.dialog, { kind: 'new-project', what: 'game' });
   S.dialog = null;
 
   const places = withClass(tree, 'place');
@@ -578,7 +580,9 @@ test('Chats is every chat with the last thing said in it, the announcements firs
   assert.ok(hasClass(rows[1], 'marked'));
   for (const row of rows) assert.ok(pressable(row));
   assert.deepEqual(conventionBreaks(tree), []);
-  assert.ok(all(tree).some((n) => n.tag === 'button' && textOf(n) === 'New chat'));
+  press(all(tree).find((n) => n.tag === 'button' && textOf(n) === 'New chat'));
+  assert.deepEqual(S.dialog, { kind: 'new-project', what: 'chat' });
+  S.dialog = null;
 });
 
 // The line under a thing says who spoke last: You, as the thread says it; a

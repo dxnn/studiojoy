@@ -72,6 +72,40 @@ test('Escape puts a dialog away, after a menu in front of it', () => {
   document.querySelector = () => null;
 });
 
+/* A new project -------------------------------------------------------------- */
+
+// One dialog for the three kinds, told which by `what` — the kind the server
+// is sent, where it used to be two flags and their absence. ⚠️ And a game is
+// always sent `design: true`: a template and a scheme are Make it's to choose
+// and the route refuses both (spec/ §6), so this is the one way a game starts.
+test('New game, New chat and New gallery are one dialog, told which by `what`', async () => {
+  S.me = { id: 1, display_name: 'Dann' };
+  S.projects = [];
+  S.project = null;
+  const sent = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    sent.push([`${opts.method} ${url}`, JSON.parse(opts.body)]);
+    return new Response(JSON.stringify({ error: 'that name is taken' }), {
+      status: 409, headers: { 'content-type': 'application/json' },
+    });
+  };
+  for (const [what, title, go, body] of [
+    ['game', 'New game', 'Start designing', { name: 'Zap', kind: 'game', design: true }],
+    ['chat', 'New chat', 'Make it', { name: 'Zap', kind: 'chat' }],
+    ['gallery', 'New gallery', 'Make it', { name: 'Zap', kind: 'gallery' }],
+  ]) {
+    S.dialog = { kind: 'new-project', what };
+    const tree = dialogFor(S.dialog);
+    assert.equal(textOf(all(tree).find((n) => n.tag === 'h2')), title);
+    all(tree).find((n) => n.tag === 'input').value = ' Zap ';
+    await press(button(tree, go));
+    assert.deepEqual(sent.pop(), ['POST /api/projects', body]);
+    assert.equal(S.dialog?.kind, 'new-project', 'a refusal leaves it open');
+    assert.equal(textOf(withClass(tree, 'error')[0]), 'that name is taken');
+  }
+  S.dialog = null;
+});
+
 /* A question with one answer ------------------------------------------------- */
 
 // Nine dialogs are one shape (`ask`): what it will mean, Cancel, and the

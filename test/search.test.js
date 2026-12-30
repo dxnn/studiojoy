@@ -196,6 +196,6 @@ test('a dialog’s way in opens the dialog, on the page it belongs to', async ()
   S.dialog = null;
   S.find = { text: 'new game', at: 0 };
   await press(withClass(renderSearch(), 'search-hit')[0]);
-  assert.equal(S.dialog?.kind, 'new-project');
+  assert.deepEqual(S.dialog, { kind: 'new-project', what: 'game' });
   S.dialog = null;
 });

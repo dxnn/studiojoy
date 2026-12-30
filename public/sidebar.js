@@ -277,7 +277,7 @@ export function renderSidebar() {
       }, icon('close', 22))),
     h('button', {
       class: 'filled new-game',
-      onclick: () => { S.dialog = { kind: 'new-project' }; render(); },
+      onclick: () => { S.dialog = { kind: 'new-project', what: 'game' }; render(); },
     }, icon('plus', 22), 'New game'),
     places(),
     playtimeRows(),

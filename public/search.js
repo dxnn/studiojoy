@@ -231,7 +231,7 @@ function studioActions() {
   } : null);
   return [
     act('play', '', 'Start a new game', 'From nothing, or from a ready-made one',
-      'new make create begin another game quiz story racing maze template project', () => open('new-project')),
+      'new make create begin another game quiz story racing maze template project', () => open('new-project', { what: 'game' })),
     act('people', 'Crew', 'Open your wardrobe', 'Dress your avatar, and pick your alias',
       'avatar clothes hair outfit dress up me profile my page alias nickname username character hat gear shop buy joy skin',
       () => openWardrobe()),
