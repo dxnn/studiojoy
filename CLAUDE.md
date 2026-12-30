@@ -41,7 +41,11 @@ else had. They are not in `npm test` and they cost money to run.
 `probes/probe-prompt-eval.mjs` is how a change to the builder's prompt is
 judged: the real orchestrator on ten fixed asks, a rule score, and pairs for
 a blind judge, read against two runs of the old prompt (§14, about $0.50 a
-run of thirty). ⚠️ Never a
+run of thirty). ⚠️ It makes its games through Make it, as the studio does,
+and has not been run since it began to; §14's runs made theirs with
+`template` at creation, which can list the same files in another order in
+the prompt (the block goes by when each was written) — so read a change
+against old-prompt runs made the same way. ⚠️ Never a
 key in there: `tmp/deepseek.key` or `$DEEPSEEK_API_KEY`, and `probes/*.key` is
 ignored as a second lock.
 
@@ -277,7 +281,7 @@ walk into, each paid for once already.
   it would break the cache prefix the fire shares with it (spec/ §8, §14). The
   *shortness* of that last message is no longer part of the invariant: V4.1
   dropped the ~6,000-token penalty a long one used to cost (§14, 2026-09-13).
-- ⚠️ The preamble in `orchestrator.js` names every capability and
+- ⚠️ The preamble in `server/agents/context.js` names every capability and
   `orchestrator.test.js` asserts each name — a capability an agent is not told
   about may as well not exist. Where it names a place in the studio it uses
   the button's word, which since 2026-12-28 is a plain one again — Edit,
@@ -458,7 +462,9 @@ specified:
   is born in Game Design — cards asked one at a time into `SPEC.md`, then
   *How it's made* picks a template or none from a table and **Make it**
   (or *Skip to making it*) writes it all as one version and opens
-  `Building`. Driven through the MCP browser at 1280 and 390, never on a
+  `Building`. ⚠️ Make it is the one door a template or a control scheme
+  comes in by: `POST /api/projects` refuses both, and a test makes a game
+  with `makeGame` (test/helpers.js). Driven through the MCP browser at 1280 and 390, never on a
   finger. Jev for reading a *Something else…* answer is planned, not built.
 - Projects are games or chats. A game is made with `Humans only` and
   `Building`, and every chat added to it is another **builder room** — the

@@ -166,8 +166,8 @@ the bell's 518 pixels sticking; never on a finger.
 | GET | `/api/projects/:slug/dressing/:slot` | — | the PNG a project wears in `chat`, `hero` or `icon`, whatever kind it is: a game's out of its tree, a chat's or a gallery's out of its `dressing` row (§3). `no-store`. 404 for a slot nothing is worn in, or a name that is no slot |
 | PUT | `/api/projects/:slug/dressing/:slot` | a PNG, as the body, `image/png` | put one on a **chat** or a **gallery**: whoever may change it. 415 for another type, 413 over 2 MB, 400 for bytes that are not a PNG or over 2,048 a side, 409 for a game — its dressing is a file. `{dressing}`, and `dressing.changed` to everybody (§9) |
 | DELETE | `/api/projects/:slug/dressing/:slot` | — | take one off a chat or a gallery; 404 when nothing is worn there. `{dressing}`, and `dressing.changed` |
-| POST | `/api/projects` | `{name, slug?, kind?, template?, scheme?, design?}` | create row, and for a game its directory and git repo; slug derived from name when omitted; `kind` defaults to `game`; `template` copies a game-template starter tree in as a third commit — games only, validated against `public/game-templates/index.json`; no template means the blank start page instead. `design: true` — what New game sends — is a game born in **Game Design**: type `'design'`, the blank page, the default scheme, and `Humans only` alone; 400 beside a template or a scheme, which the cards decide. Answers with the project plus `chats` and `chat` — the conversation to open: `Building`, where the *builder* is waiting, `Humans only` for a game in Game Design, and a chat project's one room |
-| POST | `/api/projects/:slug/design` | `{template?, scheme?, libraries?}` | Game Design's **Make it**, an editor's, once (409 after): the template's tree over the blank page — or none — the scheme's seed, the extras, and `SPEC.md` as the answers over the template's own spec, every heading of that one level down; all one commit, `make it: <title>`, the pending commit landed first. A template decides its own scheme and extras, as at creation; without one they are the body's, checked against the two indexes. Then the type is set, `Building` opened with the builder, and the answer is the project with `chats` and `chat` (`Building`) |
+| POST | `/api/projects` | `{name, slug?, kind?, design?}` | create row, and for a game its directory and git repo — three commits: the repo, the core libraries with the default scheme's seed, the blank start page; slug derived from name when omitted; `kind` defaults to `game`. `design: true` — what New game always sends — is a game born in **Game Design**: type `'design'` and `Humans only` alone; 400 for anything but a game. Without it a game is the same tree with type null and `Building` open — what Make it leaves when nothing is chosen, and what the suite makes. ⚠️ `template` and `scheme` are a 400 (since 2026-12-30): they are Make it's to choose, below, and a body from before is told so where ignoring it would answer 201 with a blank page. Answers with the project plus `chats` and `chat` — the conversation to open: `Building`, where the *builder* is waiting, `Humans only` for a game in Game Design, and a chat project's one room |
+| POST | `/api/projects/:slug/design` | `{template?, scheme?, libraries?}` | Game Design's **Make it**, an editor's, once (409 after): the template's tree over the blank page — or none — the scheme's seed, the extras, and `SPEC.md` as the answers over the template's own spec, every heading of that one level down; all one commit, `make it: <title>`, the pending commit landed first. A template decides its own scheme and extras, and a scheme sent beside one is not used; without one they are the body's. ⚠️ The one door a template or a scheme comes in by: each is checked by key against its index before anything touches the disk, so a name shaped like a path is a 400 and never a read of another file. Then the type is set, `Building` opened with the builder, and the answer is the project with `chats` and `chat` (`Building`) |
 | GET | `/api/projects/:slug` | — | project, attached agents, recent messages |
 | PATCH | `/api/projects/:slug` | `{name?, scores_on?}` | rename (display name only), and the scoreboard switch; a rename needs the project open, the switch is moderation and works archived |
 | GET | `/api/projects/:slug/scores` | — | every kept score with id and time, best first, plus the switch: `{scores, scores_on}`. Each row is its alias as `name` and the account's name as `real`, for Share's *Show real names* — this origin only |
@@ -1577,8 +1577,11 @@ different thing and not built. Jev — a typed-decision model — for reading a
 ### Game templates
 
 A **game template** is a starter tree: Game Design's *How it's made* picks
-one (or the API's `template`), and the chosen template's files are copied in
-server-side right after the library scaffold, as one commit. From then on they are the game's own — no version,
+one, and Make it copies the chosen template's files over the blank page,
+server-side, in the one commit that press makes. ⚠️ That is the only door:
+`template` on `POST /api/projects` made the same tree as three commits until
+2026-12-30, when only tests and a probe still used it, and is refused now.
+From then on they are the game's own — no version,
 no updates — unlike a library, since genre code must stay editable: "add a
 timer to my quiz" has to land in files a helper can change, not behind the
 `studio/` write-wall. Not a fork either: a fork copies history and attached
@@ -1600,7 +1603,8 @@ nothing the games origin can serve. That page is the one thing under
 name, escaped), and is absent from `index.json` since the dialog already
 offers it as the empty choice. It loads every library the game holds — the
 core set, since a blank game holds no extra —
-including input, since a game's *control scheme* is chosen at creation: the
+including input, since a game holds a *control scheme* from its first
+minute — the default, until Make it writes the one chosen: the
 null controller draws nothing, and an arcade shape wants its two tags from
 the first minute.
 

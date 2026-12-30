@@ -65,7 +65,8 @@ server/
     git.js        per-project repo: init, commit, log, show, diff, mv
     mutex.js      per-project serialization
     library.js    the studio library scaffolded into a tree, and the sweep (§4)
-    templates.js  a game template's starter tree, copied in at creation (§4)
+    templates.js  the blank page a game is born with, and a game template's
+                  starter tree, copied over it by Make it (§4, §6)
     schemes.js    the control scheme registry: validation, and which seed a
                   chosen scheme is (§4)
   llm/
@@ -73,8 +74,14 @@ server/
                   complete() for one whole answer with no stream at all
     tools.js      the four file tools
   agents/
-    orchestrator.js  dirty bit, cooldown, tool loop, context builder, the
-                     builder's sizing and pieces
+    orchestrator.js  when a helper answers and what is kept of it: dirty
+                     bit, cooldown, the builder's sizing and pieces, the
+                     row, the commit, the charge, Cancel
+    context.js       what a fire is sent: the preamble, the library notes,
+                     the file block, the transcript (§8). ⚠️ Its order and
+                     its words are measured against the prompt cache (§14)
+    loop.js          one tool loop and its guards: turns, tool calls,
+                     growth, the thinking cap, the shed
     sizing.js        the sizing ask, its parser, and a piece's turn
   routes/         auth, admin, projects, agents, chats, messages, achievements,
                   errors, files, history, story, helpers, stream

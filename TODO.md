@@ -167,11 +167,12 @@ deliberately deferred.
 - link galleries to games, `Duplicate…` to a gallery, and stored assets over
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
 - work through what is left of the two reviews of 2026-12-29:
-  ideas/simplify.md (R1 and R2, what can be removed; S3, S4, S6, S8 and S9,
-  what can shrink; M1 to M6, what is modelled twice) and
+  ideas/simplify.md (R1, what can be removed; S6 and S8, what can shrink —
+  and of S3 the two dialogs still to move out, of S9 "the rail" in a dozen
+  comments; M1 to M5, what is modelled twice) and
   ideas/lower-levels.md (3 to 10). Their suspected bugs are all fixed, the
-  file holder (1) and the gate (2) are built, and R3, R4, S1, S2, S5 and S7
-  are done. ⚠️ An agent's
+  file holder (1) and the gate (2) are built, and R2 to R4, S1 to S5, S7,
+  S9 and M6 are done. ⚠️ An agent's
   findings: every bug checked so far was real, the rest are unverified
 - make the achievements editor one of a game's editors (`allEditors`,
   `public/game-types.js`): it is loaded, parked and told of a change by

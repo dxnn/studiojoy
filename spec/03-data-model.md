@@ -234,7 +234,8 @@ it may not carry `context_paths`, and its agents are offered no file tools and
 no file block in their context (§8). The column is added by
 `addColumnIfMissing`, so an existing database upgrades with every row a game.
 
-`type` is set at creation from the template and copied by a fork; a blank page
+`type` is `'design'` for a game born in Game Design, written once by Make it
+— a template's key, or null — and copied by a fork; a blank page
 is null and stays so. A column rather than a file in the tree on purpose: a
 helper must not be able to change which editors somebody sees with a
 `write_file`. ⚠️ One editor comes another way and keeps that rule: the level

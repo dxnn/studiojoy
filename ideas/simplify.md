@@ -32,6 +32,19 @@ Each runs once per database, or does nothing on a database made since. The repos
 
 ### R2. The `template` and `scheme` halves of `POST /api/projects` (~50 lines; tests must move)
 
+Done 2026-12-30: 43 lines out of the route and `scaffoldTemplate` with
+them. The uses were 13 in five test files, one UI check and the prompt
+probe, not 27 in ten; all go through `makeGame` (test/helpers.js), which is
+born-in-design then Make it over HTTP. The route refuses both keys, where
+ignoring them would answer 201 with a blank page. A plain game with no
+`design` stays: some hundreds of tests make one. ⚠️ Two things differ from
+the old door. A scheme sent beside a template no longer beats the
+template's own. And the trees are the same bytes (shown for all seven
+templates and for none, before the half went), but Make it writes
+`config/controls.js` at the same moment as the template, so the order of
+files in a first prompt can differ: 23 of 66 probe prompts, none in content.
+That order is what the real studio has always sent.
+
 - `server/routes/projects.js:232`–`301` makes a tree from a template at creation.
 - The client always sends `design: true` for a game (`public/dialogs.js:250`). The tree is then made by Make it (`server/design.js`).
 - The only callers left are about 27 test uses in ten files and `probes/probe-prompt-eval.mjs`.
@@ -89,12 +102,31 @@ are most of what they were.
 
 ### S3. `dialogFor` is one function of about 1,575 lines (`public/dialogs.js:162`)
 
+Done 2026-12-30, the table and not the two moves: `DIALOGS`, 38 entries for
+40 kinds, every body untouched, `dialogFor` three lines. The seam is not the
+one below. The branches shared six names by then, not three (`ask`, `hint`
+and `wide` beside them), and five of the six hold no state, so they are the
+module's own and a dialog takes only its Cancel button — `(d, cancel)`, or
+`(d)`. A test checks each entry takes what it uses. Seen in a browser: 23
+kinds opened and closed. ⚠️ Not done: `modify-image` and `studio` are still
+in `dialogs.js`. Moving either is re-typing it at another indent, for no
+line saved; the table makes it possible whenever its surface is next opened.
+
 - It is a chain of 39 `if (d.kind === …)` branches that share only `wrap`, `close` and `cancel`.
 - Seam: `const DIALOGS = { 'rename-file': fn, … }`, each taking `(d, { wrap, close, cancel })`. `gearDialog` and `decorationDialog` already work this way.
 - Move first: `modify-image` (`:833`, ~250 lines) beside the pixel editor, and `studio` (`:1129`, ~180 lines) into `people.js`.
 - No lines saved. Low risk: the bodies do not change.
 
 ### S4. `server/agents/orchestrator.js`, 2,236 lines, cut at two seams
+
+Done 2026-12-30: 2,228 lines became 1,133, with 713 in `context.js` and 422
+in `loop.js`. A move: every line of the old file is in one of the three but
+14 (imports, six declarations that gained `export`, one comment's three
+lines), and the new lines are imports, exports and `createLoop`, which is
+`runLoop` and `noteOnto` closed over the model and the room's guards. The
+four limits went to `loop.js` so `context.js` reads them without reaching
+back. Checked by hashing 66 prompts — every request sent across nine
+scenarios, and four contexts built for each — before and after: identical.
 
 - **`agents/context.js`**, about lines 36–793: the preamble, the notes, the file block, `historyTurns`, `buildContext`. All are plain functions that take what they need. Moved whole, not a byte of a prompt changes.
 - **`agents/loop.js`**: `runLoop` (`:982`–`1252`) with `weigh`, `promptFloor`, `promptText` and `noteOnto`. It closes over only `llm` and `roomLimits`.
@@ -146,6 +178,16 @@ Seam: `schema.js` (the `CREATE`s and the columns), `migrations.js` (the one-time
 
 ### S9. Comments over the wrong code, or describing what is gone
 
+Done 2026-12-30. The first four were as said, and each comment is over its
+own code now. The fifth was stale as well as misplaced — it drew the editors
+dialog as two sides with a button between — and is gone. Two had already
+been fixed. "Crew tab" was in eleven comments, not two; all say page. ⚠️
+Left: "the rail" in the present tense in about a dozen comments
+(`files-tab.js:4`, `level-form.js:9`, `track-form.js:6`, `scoreboard.js:3`
+and `:56`, `story-guide.js:12`, `tweaks.js:34`, `main.js:923`, `:928` and
+`:1405`, `dialogs.js`, `drawing.js:67` and `:612`). Each needs somebody to
+say what took the rail's place there, which is not a word swap.
+
 - `server/db.js:210`–`215`: the studio-wide budget, over `mentions`.
 - `server/db.js:595`–`600`: a message's chat, over `admin`.
 - `server/db.js:796`–`806`: `updated_at`, over `stage`.
@@ -189,6 +231,9 @@ Seam: `schema.js` (the `CREATE`s and the columns), `migrations.js` (the one-time
 - Better: one word, `reply`. ⚠️ The fallback `'{"size":"small"}'` at `:1616` is sent to the model as its own earlier answer. That line changes a prompt, so it wants the prompt probe. The other two do not.
 
 ### M6. A new project's kind arrives as `d.chat` and `d.gallery` (`public/dialogs.js:224`; S)
+
+Done 2026-12-30: `what`, set by all four openers, with a test that each of
+the three sends its own kind.
 
 - Better: `{ kind: 'new-project', what: 'game' | 'chat' | 'gallery' }`, which is what the server is sent anyway.
 

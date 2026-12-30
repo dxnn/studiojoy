@@ -616,8 +616,8 @@ they're buttons somebody chose. `seeds` in the index marks that distinction.
 
 Which `config/controls.js` a game is seeded with is chosen with its template,
 like its type — Game Design's **How do you play it?** card for a game no
-template makes, Make it writing the seed (§6), and `scheme` on
-`POST /api/projects` for the API — but the two stay unalike after that: a type is a column (`projects.type`), so no
+template makes, Make it writing the seed (§6; `scheme` on
+`POST /api/projects/:slug/design`, and no longer on creation) — but the two stay unalike after that: a type is a column (`projects.type`), so no
 `write_file` can change which editors somebody sees; a scheme has to be a
 file, since `input.js` reads `SCHEME` at runtime, which is also why it alone
 stays changeable afterwards.
@@ -626,7 +626,8 @@ stays changeable afterwards.
 dialog's words and its seed file — doubling as the validation list the way
 `game-templates/index.json` does for templates. Three things it settles:
 
-- **A request names a key, never a path.** `POST /api/projects` checks
+- **A request names a key, never a path.** Make it
+  (`POST /api/projects/:slug/design`) checks
   `scheme` against the registry before touching disk; a name shaped like a
   path is a 400, ⚠️ never a read of another file.
 - **A family is an interface grouping, not a word in the file.** An entry

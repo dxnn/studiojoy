@@ -92,9 +92,13 @@ Tests enforce each of these.
   from `'design'` — never by a file write. A game in Game Design has no
   builder room until then, and a restart does not give it one (§3, §6).
 - The sweep adds a core library a game lacks and raises every one it holds,
-  and never adds an extra; an extra reaches a game only from its template's
-  `libraries` at creation or `POST /api/projects/:slug/libraries`, named by
+  and never adds an extra; an extra reaches a game only from Make it — its
+  template's `libraries`, or the design's own — or
+  `POST /api/projects/:slug/libraries`, named by
   key against the studio's own index, the bytes always the studio's.
+- A template and a control scheme reach a game by Make it alone, each named
+  by key and checked before anything touches the disk; `POST /api/projects`
+  refuses both (§6).
 - A room (§7) takes nobody who is not signed in, no `Origin` but the games
   listener's own, and no game that does not hold `studio/multiplayer.js`;
   the id on everything a seat says is the seat's; nothing a room holds is a
