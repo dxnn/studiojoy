@@ -55,11 +55,6 @@ function typeOf(ctx, row) {
   return row.type ?? null;
 }
 
-// The last thing said in a project, or — `chat_id` — in one of its chats, as
-// the sidebar's row and the Overview's say it: the first 80 characters, and
-// who they are from, as a message says it. The person's name without minding
-// `deleted`, as messagePublic does: what somebody said is still theirs after
-// they have left.
 // The last few things said in a chat, oldest first, for its card under Chat
 // (public/chat.js, roomCard): who, and the first 160 characters. Never a
 // piece's row — those are behind their plan card in the thread as well.
@@ -101,6 +96,11 @@ function aboutGame(dir) {
   }
 }
 
+// The last thing said in a project, or — `chat_id` — in one of its chats, as
+// the sidebar's row and the Overview's say it: the first 80 characters, and
+// who they are from, as a message says it. The person's name without minding
+// `deleted`, as messagePublic does: what somebody said is still theirs after
+// they have left.
 function lastSaid(db, column, id) {
   const last = db
     .prepare(

@@ -207,8 +207,6 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, day)
   )`,
 
-  // Single row: the studio-wide budget, which is the outer wall around every
-  // person's own allowance.
   // One row per person a message called by name, unseen until they open the
   // chat it was said in. A row rather than an event because the mark has to
   // outlive the tab that was open when it landed, and per chat because reading
@@ -238,6 +236,8 @@ const MIGRATIONS = [
     PRIMARY KEY (user_id, chat_id)
   )`,
 
+  // Single row: the studio-wide budget, which is the outer wall around every
+  // person's own allowance.
   `CREATE TABLE IF NOT EXISTS studio_state (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     tokens_used_today INTEGER NOT NULL DEFAULT 0,
@@ -603,9 +603,6 @@ export function openDb(dbPath) {
   // reply and a later fire replays only that (spec.md §3, §8). Added with the
   // walls already in the database split the same way, once (splitLongReplies).
   addColumnIfMissing(db, 'messages', 'working', 'TEXT', splitLongReplies);
-  // Which conversation a message is in. A database from before chats existed
-  // has one thread per project; the upgrade gives that thread a home rather
-  // than leaving it stranded (see intoChats).
   // Who may run the studio: add an account, rename one, set what it may
   // spend, take it away. Exactly one bit, and the first account gets it —
   // somebody has to be able to make the second one.
@@ -755,6 +752,9 @@ export function openDb(dbPath) {
   // A builder room — every room in a game but `Humans only`: `bots = 1` and
   // this, and the door refuses every other helper (chats.js, assertBotsAllowed).
   addColumnIfMissing(db, 'chats', 'builder', 'INTEGER NOT NULL DEFAULT 0');
+  // Which conversation a message is in. A database from before chats existed
+  // has one thread per project; the upgrade gives that thread a home rather
+  // than leaving it stranded (see intoChats).
   addColumnIfMissing(db, 'messages', 'chat_id', 'INTEGER REFERENCES chats');
   // After the column, not with the other CREATEs: on a database written before
   // chats there is nothing to index until the line above has run.
@@ -812,17 +812,17 @@ export function openDb(dbPath) {
   // a running counter, not a log, so it stays bounded without pruning. Used
   // only to order the catalog; never shown as a number (server/catalog.js).
   addColumnIfMissing(db, 'projects', 'play_count', 'INTEGER NOT NULL DEFAULT 0');
+  // How many stamps the game holds on its arc (spec/ §6, public/arc.js): a
+  // person's judgement, moved one at a time from the Overview's Next step
+  // card. A column and never a file, so no write_file can move it. Every
+  // game starts at the first stamp — an old game with everything in it
+  // collects them in a minute, which is its own small pleasure.
+  addColumnIfMissing(db, 'projects', 'stage', 'INTEGER NOT NULL DEFAULT 0');
   // When the game last changed — a write to its tree or to its row, never a
   // message (spec/ §3): what the sidebar sorts on. Stamped from a hook on the
   // broker (app.js), so every route that tells the tabs a game changed counts
   // it. A game from before the column is dated from its newest message, else
   // its making: a migration cannot ask git, and the next change corrects it.
-  // How many stamps the game holds on its arc (spec/ §6, public/arc.js): a
-  // person's judgement, moved one at a time from the card at the top of
-  // Building. A column and never a file, so no write_file can move it. Every
-  // game starts at the first stamp — an old game with everything in it
-  // collects them in a minute, which is its own small pleasure.
-  addColumnIfMissing(db, 'projects', 'stage', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfMissing(db, 'projects', 'updated_at', 'TEXT', (d) => {
     d.prepare(
       `UPDATE projects SET updated_at = COALESCE(

@@ -1,7 +1,7 @@
 // The builder: the studio's own helper, and the one every game is born with.
 //
 // A reserved `agents` row (`builtin = 1`) rather than one somebody made in the
-// Crew tab: nobody edits it, nobody deletes it, it is not offered for putting
+// Crew page: nobody edits it, nobody deletes it, it is not offered for putting
 // in a chat, and its description and thinking are the code's — written
 // onto the row on every open, so a studio that upgrades gets the new words.
 // Every room in a game but `Humans only` is its: a game is born with

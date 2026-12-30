@@ -86,7 +86,7 @@ export const S = {
   authError: null,
   projects: [],
   agents: [],
-  // The studio's people, for the Crew tab.
+  // The studio's people, for the Crew page.
   people: [],
   // Every playtime coming, whichever game's: the sidebar's rows (setPlaytimes).
   playtimes: [],

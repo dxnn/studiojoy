@@ -54,7 +54,7 @@ export function agentRoutes(r) {
   // Agents are studio-global: any account may create, edit, delete, or
   // attach any of them (spec.md §3). created_by is provenance, not ownership.
   // The builder is not among them: it is in every game's Building already and
-  // goes nowhere else, so the Crew tab has nothing to offer about it.
+  // goes nowhere else, so the Crew page has nothing to offer about it.
   r.get('/api/agents', (ctx) => {
     requireAuth(ctx);
     const rows = ctx.db

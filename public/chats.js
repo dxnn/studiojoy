@@ -73,10 +73,10 @@ const normalize = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9
 const TYPING_AT = /(?:^|[^A-Za-z0-9])@([A-Za-z0-9_-]*)$/;
 
 // Most rows at once. Past this it is a list to read rather than a name to
-// pick, and the studio has a Crew tab for reading lists.
+// pick, and the studio has a Crew page for reading lists.
 const AT_MOST = 8;
 
-// Everybody this message could reach, in the order the Crew tab lists them:
+// Everybody this message could reach, in the order the Crew page lists them:
 // the people, then the helpers. A helper who is not in this room is offered
 // too, because naming one is what puts them in it — except where the + that
 // does the same thing is not offered either: the human-only room, the

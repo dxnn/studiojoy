@@ -2,8 +2,8 @@
 // everybody else sees them — what they say about themselves, in their own
 // colours, their avatar, their joy and chips, the games they have published
 // and the gear they made and own. The centre pane at /people/<id>, from their
-// row in the Crew tab. Your own is your wardrobe, which is where you change
-// it (wardrobe.js), so a press on your own row goes there instead.
+// card on the Crew page. Your own is your wardrobe, which is where you change
+// it (wardrobe.js), so a press on your own card goes there instead.
 
 import { h, icon } from './dom.js';
 import {

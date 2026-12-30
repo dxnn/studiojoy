@@ -7,7 +7,7 @@
 // It is also your own page (person.js), the one place it is changed: your
 // alias, what you say about yourself and the colours it wears, and your joy
 // and chips. Opened from your face and name in the sidebar's foot, from your
-// row in the Crew tab, and at /wardrobe, so it is a place you can go back to.
+// card on the Crew page, and at /wardrobe, so it is a place you can go back to.
 
 import { h } from './dom.js';
 import {

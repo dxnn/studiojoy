@@ -80,7 +80,7 @@ export function callAgentsIn(db, { chatId, body, userId, now }) {
 
   const joined = [];
   for (const agent of called) {
-    // The same wall the Crew tab hits. Whoever is named past it stays out and
+    // The same wall the Crew page hits. Whoever is named past it stays out and
     // the message still stands: refusing a message somebody has already
     // written because a room is full would lose the words.
     if (room.size + joined.length >= MAX_AGENTS_PER_CHAT) break;

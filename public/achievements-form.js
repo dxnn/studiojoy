@@ -1,4 +1,4 @@
-// The rail's Achievements tab: config/achievements.js as a list, one open in
+// The Achievements page of Edit: config/achievements.js as a list, one open in
 // its own row — name, how to get it, icon, and the moment and test it waits
 // for — no code in sight. The model reading and file writing is
 // achievements-editor.js; this is the form, and the loading, parking and

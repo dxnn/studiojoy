@@ -110,7 +110,7 @@ export function messageRoutes(r) {
     const payload = messagePublic(ctx.db, row, project.slug);
     // On the broadcast and not on the answer to this request: it is the other
     // tabs that need to know, and each one keeps only the mark that is its
-    // own. A person's ids are no secret here — the Crew tab lists everybody.
+    // own. A person's ids are no secret here — the Crew page lists everybody.
     // `joined` rides along for the same reason: every tab looking at this
     // chat has to grow a chip for a helper the message called in, and the
     // message is the only thing that says it happened.

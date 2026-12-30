@@ -1116,10 +1116,6 @@ export const DIALOGS = {
       })));
   },
 
-  // Who may change this game. The studio's people on one side, this game's
-  // authors on the other, and one button between them each way. ⚠️ Only an
-  // author sees this at all — being able to work on an open game is not the
-  // same as deciding who does.
   // Running the studio: who is in it, what each person's helpers may spend in
   // a day, and the wall around everybody. Only an admin can open it — the
   // button is not drawn for anybody else, and the server refuses regardless.

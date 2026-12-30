@@ -75,7 +75,7 @@ export function authRoutes(r) {
     noContent(ctx.res);
   });
 
-  // Who else is in the studio. Names and avatars only: the sidebar's Crew tab
+  // Who else is in the studio. Names and avatars only: the Crew page
   // shows the people beside the helpers, the chat their heads, and an email
   // address is more than a list of who is here needs. Both names — the one
   // the studio calls them and the alias they chose, which is who they are on

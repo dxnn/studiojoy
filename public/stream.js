@@ -371,7 +371,7 @@ export function applyMessage(data) {
   }
   if (!here(data)) return;
   // Helpers the message called in by name. Merged rather than refetched,
-  // for the same reason attaching one from the Crew tab is: a refetch
+  // for the same reason attaching one from the Crew page is: a refetch
   // would throw away the open file, the pins and anything mid-stream.
   for (const called of data.joined ?? []) {
     if (S.project.agents.some((a) => a.agent_id === called.id)) continue;
