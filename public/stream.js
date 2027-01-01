@@ -364,6 +364,9 @@ export function applyMessage(data) {
       if (tellsMe(data)) notifyMessage(data);
       const named = data.mentions?.includes(S.me?.id);
       if (row) {
+        // Where a press on its row in Lately goes (sidebar.js, changeIn):
+        // the room that named you, else the one with the newest thing in it.
+        if (named || !row.mentions) row.unread_in = data.chat_id;
         row.unread = true;
         if (named) row.mentions = (row.mentions ?? 0) + 1;
       }

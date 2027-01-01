@@ -1139,6 +1139,9 @@ export async function openProject(slug, { view = null, paint = true } = {}) {
   // being asked for — is parked against the game being left too, and put
   // back on return while the file is still the one it was made on.
   if (S.slug) S.unsent.set(S.slug, composerBox.value);
+  // Leaving is having been in it until now: what changes in it after this
+  // is what Lately takes a press on it to (sidebar.js, changeIn).
+  if (S.slug && S.slug !== slug) stampOpened(S.slug);
   composerBox.value = slug ? (S.unsent.get(slug) ?? '') : '';
   for (const e of editorsFor(S.project?.type)) e.park?.();
   parkAchievements();

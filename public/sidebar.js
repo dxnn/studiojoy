@@ -111,10 +111,32 @@ const KIND_ICON = { game: 'pad', chat: 'chat', gallery: 'pictures' };
 const lineOf = (p) => (p.preview && (p.kind !== 'game' || Date.parse(p.last_message_at) >= Date.parse(p.updated_at))
   ? lastSaid(p, '') : changedWhen(p.updated_at));
 
+// How long after you left a game a write to it is still yours: leaving lands
+// its pending version (main.js, openProject), a beat after the stamp.
+const SETTLED_MS = 60 * 1000;
+
+// Where a press on a thing in Lately lands (Dann, 2027-01-01): on what
+// changed in it, rather than wherever it was last left — the view
+// openProject is handed, or null for its own choice. Something said that you
+// have not read is the room it was said in, straight into it: the one that
+// named you, else the one with the newest thing (`unread_in`, which the
+// studio says and the stream keeps). A game whose files have changed since
+// you were last in it — in this browser, by its stamp, which leaving it
+// renews — is its versions, newest first. Never the game on screen, whose
+// changes are your own, nor one this browser has never been in, where
+// nothing says what is new. Exported for test/places.test.js.
+export function changeIn(p, seen = opened()) {
+  if (marked(p)) return p.unread_in ? { chat: p.unread_in } : { mode: 'chat' };
+  const since = seen[p.slug];
+  if (p.kind === 'game' && p.type !== 'design' && p.slug !== S.slug && since !== undefined
+    && Date.parse(p.updated_at) > since + SETTLED_MS) return { mode: 'versions' };
+  return null;
+}
+
 // One thing in Lately: its icon, its name and one line, on its hero when it
-// has one. Pressed anywhere, it opens. ⚠️ Returned: it opens a place. The
-// announcements wear the bell: the studio talking to everybody, not one more
-// conversation.
+// has one. Pressed anywhere, it opens — on what changed in it, when
+// something has. ⚠️ Returned: it opens a place. The announcements wear the
+// bell: the studio talking to everybody, not one more conversation.
 function latelyRow(p) {
   const glyph = p.announce ? 'bell' : KIND_ICON[p.kind];
   const line = p.announce ? lastSaid(p, 'Nothing said yet') : lineOf(p);
@@ -123,7 +145,7 @@ function latelyRow(p) {
     class: `lately-row${p.slug === S.slug ? ' on' : ''}${hero ? ' has-hero' : ''}${marked(p) ? ' marked' : ''}`,
     style: hero ? `--hero-image:url(${hero})` : null,
     title: p.name,
-    onclick: () => { S.narrowPane = 'chat'; return openProject(p.slug); },
+    onclick: () => { S.narrowPane = 'chat'; return openProject(p.slug, { view: changeIn(p) }); },
   },
   worn(p.slug, 'icon')
     ? h('img', { class: 'lately-icon', src: worn(p.slug, 'icon'), alt: '' })

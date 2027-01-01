@@ -210,6 +210,8 @@ export async function readChat() {
   if (row) {
     row.mentions = Math.max(0, (row.mentions ?? 0) - had);
     row.unread = stillUnread;
+    // Where a press on its row goes next: another room still waiting, or none.
+    row.unread_in = (S.chats.find((c) => c.mentions) ?? S.chats.find((c) => c.unread))?.id ?? null;
   }
   if (S.project) {
     S.project.mentions = Math.max(0, (S.project.mentions ?? 0) - had);

@@ -23,7 +23,7 @@ globalThis.localStorage = {
 
 const { S } = await import('../public/main.js');
 const {
-  renderSidebar, lastSaid, lately, stampOpened,
+  renderSidebar, lastSaid, lately, stampOpened, changeIn,
 } = await import('../public/sidebar.js');
 const { renderPlace, changedWhen, agoWhen } = await import('../public/places.js');
 
@@ -380,6 +380,46 @@ test('looking at a thing takes nothing off Lately, and keeps the thing on it', (
   stampOpened('g0', Date.parse(at(29)));
   assert.deepEqual(new Set(lately().map((p) => p.slug)), new Set(before));
   assert.equal(lately()[0].slug, 'g0');
+});
+
+// A press on a thing in Lately lands on what changed in it (Dann,
+// 2027-01-01): straight into the room something unread is in, and for a game
+// whose files have changed since this browser was last in it, its versions.
+test('a changed thing in Lately opens on the change: the room with the unread, a game’s versions', () => {
+  store.clear();
+  const at = (day) => `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+  const stamp = (slug, day) => stampOpened(slug, Date.parse(at(day)));
+  studio({ projects: [] });
+  S.slug = null;
+
+  // Something said and not read: the room it is in, whichever kind of thing.
+  assert.deepEqual(changeIn(game('tank', { unread: true, unread_in: 7 })), { chat: 7 });
+  assert.deepEqual(changeIn(game('tank', { mentions: 2, unread_in: 4 })), { chat: 4 });
+  assert.deepEqual(changeIn(game('talk', { kind: 'chat', unread: true, unread_in: 3 })), { chat: 3 });
+  // A studio that did not say which: the chat's cards, where the mark is.
+  assert.deepEqual(changeIn(game('tank', { unread: true })), { mode: 'chat' });
+  // Read: nothing to go to, however lately something was said.
+  assert.equal(changeIn(game('tank', { unread_in: null, last_message_at: at(20) })), null);
+
+  // A game's files, changed since you were last in it: its versions.
+  stamp('tank', 10);
+  assert.deepEqual(changeIn(game('tank', { updated_at: at(11) })), { mode: 'versions' });
+  assert.equal(changeIn(game('tank', { updated_at: at(9) })), null, 'nothing since');
+  // ⚠️ Leaving a game lands its last save a beat after the stamp: that is
+  // your own, and no change.
+  assert.equal(changeIn(game('tank', { updated_at: new Date(Date.parse(at(10)) + 5000).toISOString() })), null);
+  // Unread wins: what somebody said is what you are being called to.
+  assert.deepEqual(changeIn(game('tank', { updated_at: at(11), unread: true, unread_in: 7 })), { chat: 7 });
+  // Never a browser that has not been in it, where nothing says what is
+  // new; never the game on screen, whose changes are yours; never a game
+  // still being designed, a chat or a gallery, which have no versions.
+  assert.equal(changeIn(game('boat', { updated_at: at(11) })), null);
+  S.slug = 'tank';
+  assert.equal(changeIn(game('tank', { updated_at: at(11) })), null);
+  S.slug = null;
+  assert.equal(changeIn(game('tank', { updated_at: at(11), type: 'design' })), null);
+  assert.equal(changeIn(game('tank', { updated_at: at(11), kind: 'gallery' })), null);
+  assert.equal(changeIn(game('tank', { updated_at: at(11), kind: 'chat' })), null);
 });
 
 test('the announcements head Lately while something in them is new', () => {

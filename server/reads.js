@@ -32,6 +32,27 @@ export const chatHasUnread = (db, userId, chatId) => (userId
   ).get(chatId, userId, userId, chatId).unread === 1
   : false);
 
+// Which chat of a project to open on what somebody has not read (Dann,
+// 2027-01-01: a press on a changed thing in Lately goes to the change): the
+// one that named them, newest first, else the one holding the newest thing
+// unread. Null when nothing is waiting.
+export function unreadChat(db, userId, projectId) {
+  if (!userId) return null;
+  const named = db
+    .prepare('SELECT chat_id FROM mentions WHERE user_id = ? AND project_id = ? AND seen = 0 ORDER BY message_id DESC LIMIT 1')
+    .get(userId, projectId);
+  if (named) return named.chat_id;
+  return db.prepare(
+    `SELECT m.chat_id FROM messages m
+       JOIN chats c ON c.id = m.chat_id
+      WHERE c.project_id = ?
+        AND (m.user_id IS NULL OR m.user_id != ?)
+        AND m.id > COALESCE(
+          (SELECT last_read_message_id FROM chat_reads WHERE user_id = ? AND chat_id = c.id), 0)
+      ORDER BY m.id DESC LIMIT 1`,
+  ).get(projectId, userId, userId)?.chat_id ?? null;
+}
+
 // The same question across every chat in a project, for the mark on the
 // game itself.
 export const projectHasUnread = (db, userId, projectId) => (userId

@@ -30,7 +30,7 @@ import {
   addAuthor, removeAuthor, listAuthors, canEdit, isAuthor, requireAuthor,
 } from '../authors.js';
 import { unseenInProject, unseenInChat } from '../mentions.js';
-import { projectHasUnread, chatHasUnread } from '../reads.js';
+import { projectHasUnread, chatHasUnread, unreadChat } from '../reads.js';
 import { arcFor, stepAt } from '../../public/arc.js';
 import { settleJoy } from '../joy.js';
 import { planGlance } from '../plans.js';
@@ -193,6 +193,9 @@ function projectPublic(ctx, row, user = null) {
     // Whether anything at all is unread here, named or not — the plain flag
     // under the @n badge above.
     unread: user ? projectHasUnread(db, user.id, row.id) : false,
+    // …and which chat to open on it: a press on the thing in the sidebar's
+    // Lately goes to what changed (reads.js, unreadChat).
+    unread_in: user ? unreadChat(db, user.id, row.id) : null,
   };
 }
 

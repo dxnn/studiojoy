@@ -104,3 +104,33 @@ test('the sidebar list carries each person their own unread flag', async (t) => 
   assert.deepEqual(mine.map((p) => p.unread), [false]);
   assert.deepEqual(yours.map((p) => p.unread), [true]);
 });
+
+// A press on a changed thing in the sidebar's Lately goes to the change
+// (Dann, 2027-01-01), so the list says which room the unread is in.
+test('the list says which chat to open on what is unread: the one that named you, else the newest', async (t) => {
+  const { app, theirs } = await two(t);
+  const row = async (client) => (await client.json('GET', '/api/projects')).body.find((p) => p.slug === 'tank');
+  const chats = (await app.client.json('GET', '/api/projects/tank')).body.chats;
+  const humans = chats.find((c) => !c.bots).id;
+  const work = (await app.client.json('POST', '/api/projects/tank/chats', { body: { name: 'Art' } })).body.id;
+  assert.equal((await row(theirs)).unread_in, null, 'nothing waiting, nowhere to go');
+
+  await say(app.client, 'over here', humans);
+  assert.equal((await row(theirs)).unread_in, humans);
+  assert.equal((await row(app.client)).unread_in, null, 'your own words are not waiting for you');
+  // Something newer in another room: that one.
+  await say(app.client, 'and here too', work);
+  assert.equal((await row(theirs)).unread_in, work);
+  // ⚠️ A room that named you comes before a newer one that did not.
+  await say(app.client, '@Robin look at this', humans);
+  await say(app.client, 'more art', work);
+  assert.equal((await row(theirs)).unread_in, humans);
+  // Read: the next one still waiting, and then none.
+  await theirs.json('POST', `/api/projects/tank/chats/${humans}/seen`);
+  assert.equal((await row(theirs)).unread_in, work);
+  await theirs.json('POST', `/api/projects/tank/chats/${work}/seen`);
+  assert.equal((await row(theirs)).unread_in, null);
+  // The open project says the same.
+  await say(app.client, 'one more', humans);
+  assert.equal((await theirs.json('GET', '/api/projects/tank')).body.unread_in, humans);
+});

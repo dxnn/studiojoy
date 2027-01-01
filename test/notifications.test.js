@@ -135,6 +135,49 @@ test('a helper is told only to whoever it answers, every piece; a person to ever
   assert.equal(shown[3].options.body, 'Robin: Robin says hi');
 });
 
+// The same decision marks the thing's row, and says which room to open on
+// it: a press on it in Lately goes there (sidebar.js, changeIn).
+test('a message landing elsewhere says which room a press on its row opens: the one that named you first', async () => {
+  const { applyMessage } = await import('../public/stream.js');
+  const { readChat } = await import('../public/chats.js');
+  studio();
+  S.slug = null;
+  S.chats = [];
+  const [row] = S.projects;
+  applyMessage(message({ id: 20, chat_id: 3 }));
+  assert.deepEqual([row.unread, row.unread_in], [true, 3]);
+  applyMessage(message({ id: 21, chat_id: 5 }));
+  assert.equal(row.unread_in, 5, 'the newest');
+  applyMessage(message({ id: 22, chat_id: 3, mentions: [1] }));
+  assert.deepEqual([row.mentions, row.unread_in], [1, 3], 'named: that room');
+  applyMessage(message({ id: 23, chat_id: 5 }));
+  assert.equal(row.unread_in, 3, 'a later one that names nobody does not take its place');
+  // Your own words mark nothing.
+  applyMessage(message({ id: 24, chat_id: 9, user_id: 1 }));
+  assert.equal(row.unread_in, 3);
+
+  // Reading the room that named you leaves the other one waiting.
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  try {
+    S.slug = 'tank';
+    S.project = { slug: 'tank', mentions: 1, unread: true };
+    S.chats = [{ id: 3, mentions: 1, unread: true }, { id: 5, mentions: 0, unread: true }];
+    [S.chat] = S.chats;
+    await readChat();
+    assert.deepEqual([row.mentions, row.unread, row.unread_in], [0, true, 5]);
+    [, S.chat] = S.chats;
+    await readChat();
+    assert.deepEqual([row.unread, row.unread_in], [false, null]);
+  } finally {
+    globalThis.fetch = real;
+    S.slug = null;
+    S.project = null;
+    S.chats = [];
+    S.chat = null;
+  }
+});
+
 test('nothing while the studio is the thing on screen', () => {
   studio({ hidden: false });
   notifyMessage(message());
