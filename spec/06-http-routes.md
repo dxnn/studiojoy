@@ -301,6 +301,7 @@ change to it, so neither authorship nor archiving stands in the way.
 | POST | `/api/projects/:slug/files/import` | `{from_slug, from_path, to_path?}` — copies a file **in from another game**, commits; 409 if `to_path` exists |
 | POST | `/api/projects/:slug/libraries` | `{name}` — an **extra** studio library into the game, the studio's bytes, one commit `added the <name> library`; 400 for a name that is not an extra, 409 if held (§4) |
 | GET | `/api/playtimes` | — | every playtime coming, whichever game's, soonest first, each with its game's slug and name and who is `going`: the sidebar's rows. Anybody signed in — everybody is asked to each |
+| GET | `/api/playing` | — | every **room** somebody is in (`rooms.list(me)`, §7), of an unarchived game, published or not — the studio is signed in, so nothing here is the catalog's to hide: `[{slug, name, room, players, full, mine, url}]`, `players` the aliases host first, guests among them, `mine` whether the asker's account has a seat, ⚠️ `url` the room's own link with its **invite** — `<games>/<slug>/?room=<name>&invite=<key>` — which lets a guest in (§7). The sidebar's *Playing now*. Anybody signed in; `[]` where the studio has no games origin to name |
 | POST | `/api/projects/:slug/playtimes` | `{at}` — a **playtime** (§3): an ISO time ahead of now, at most 60 days. **Anybody in the studio**, whoever's game it is; 409 unless the game holds the multiplayer library, and past ten coming; 201 `{playtimes}` — the game's list, as on the open project |
 | DELETE | `/api/projects/:slug/playtimes/:id` | call one off: whoever set it, or anybody who may change the game; 403 otherwise, 404 for one that is not this game's. `{playtimes}` |
 | PUT, DELETE | `/api/projects/:slug/playtimes/:id/going` | say you are coming to a playtime, or that you cannot after all: anybody signed in, twice the same as once; 404 for one that is not this game's. `{playtimes}`, and `playtimes.changed` to everybody with the game open |
@@ -676,11 +677,7 @@ the « that puts the whole pane away on a wide screen (`S.sidebar`, per
 browser; the button at the head of every bar brings it back); **New
 game**, the biggest button in the studio; the four **places** — Games,
 Chats, Galleries, Crew — as a two-by-two of buttons, the one on screen lit,
-a dot on one that holds something unread; **Playtimes**, the three soonest
-of every game's (`GET /api/playtimes`, `S.playtimes`, kept current by
-`playtimes.changed`), a row each — the game, when, how many are in, and
-**I’m in** until you have said so — opening that game's Overview, and
-absent when none is coming; **Lately**, at most ten things
+a dot on one that holds something unread; **Lately**, at most ten things
 you have a hand in (started, may change, helped), have opened, or that hold
 something unread, whichever moved or was opened last first, never an
 archived one (`lately()`), the announcements at their head while
@@ -689,7 +686,19 @@ never takes it off: opening one stamps it (`stampOpened`, the newest kept
 per browser under `gs.opened`), and the stamp counts as moving, so the thing
 on screen is at the head and only ten newer things push one off. Until
 2026-12-29 the thing on screen took the last row's place, and one that was
-there for being unread left the moment it was read. Then *The tree* while its season is up; and at the
+there for being unread left the moment it was read. Under Lately's list,
+where they never scroll away (since 2026-12-31; over Lately before),
+**Playing now** — at most three rooms somebody is in (`GET /api/playing`,
+`S.playing`, kept current by `playing.changed`), a row each: the game, who
+is in it, **Join** — a link, the room's own with its invite, in a new tab —
+or *You’re in* or *Full* in its place, and a button that copies that link
+for somebody else, saying in its hover that whoever has it can play as a
+guest (§7). Then **Playtimes**, the two soonest of every game's
+(`GET /api/playtimes`, `S.playtimes`, kept current by `playtimes.changed`),
+a row each — the game, when, how many are in, and **I’m in** until you
+have said so, or **Join** once it has begun — opening that game's
+Overview; a playtime whose room is a row of Playing now is not said twice.
+Each is absent when it has nothing. Then *The tree* while its season is up; and at the
 foot **you** — head, name, and your joy and chips in gold — one button to
 your wardrobe, beside the bell. ⚠️ It was one list at a time behind four
 tabs and a filter box until then, and three stacked foldable sections

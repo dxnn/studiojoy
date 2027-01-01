@@ -1,6 +1,6 @@
 // The sidebar (spec/ §6, the shell): New game, the four places, and Lately —
-// the few things you were last in — with the tree while it is up and, at the
-// foot, you. It lists nothing in full: every game, chat, gallery and person
+// the few things you were last in — then who is playing together now and the
+// playtimes coming, the tree while it is up and, at the foot, you. It lists nothing in full: every game, chat, gallery and person
 // is on its place's page in the centre (places.js), and anything at all is
 // found by the search over it (search.js).
 
@@ -15,7 +15,9 @@ import { openDecorations } from './decorations.js';
 import { needsDressing, questDot } from './quests.js';
 import { notifyState, toggleNotify, quietBell } from './notify.js';
 import { PLACES, openPlace, changedWhen } from './places.js';
-import { going, timeOf, LISTED_AFTER_MS } from './overview.js';
+import {
+  going, timeOf, copyLink, LISTED_AFTER_MS,
+} from './overview.js';
 import { worn } from './dressing.js';
 
 /* Render: sidebar --------------------------------------------------------- */
@@ -135,18 +137,72 @@ function latelyRow(p) {
   readMark(p));
 }
 
+// How many rooms *Playing now* lists. More than one at once is rare, and
+// every row here is taken from Lately's height.
+const PLAYING = 3;
+
+// Where a game is played: its page on the games site, or null where the
+// studio was not told of one.
+const playUrl = (slug) => (S.me.games_url ? `${S.me.games_url}/${slug}/` : null);
+
+// A game's icon, or the tile that stands for what the row is about.
+const iconOr = (slug, glyph) => (worn(slug, 'icon')
+  ? h('img', { class: 'lately-icon', src: worn(slug, 'icon'), alt: '' })
+  : tile(glyph));
+
+// Who is playing together now (spec/ §6): a row a room somebody is in,
+// whichever game's — the game and who is in it, opening its Overview — and
+// beside it the way in, then the room's link to hand to somebody else.
+// ⚠️ That link carries the room's **invite**: somebody with no account who
+// follows it plays as a guest (server/rooms.js). Join is the same link, so
+// the studio's own people use one too: signed in on the games page they are
+// themselves, and otherwise they are asked.
+// ⚠️ Side by side, never one control inside another. The first is returned:
+// it opens a place.
+function playingRows() {
+  if (!S.playing.length) return null;
+  return [
+    h('div', { class: 'section-label', text: 'Playing now' }),
+    h('div', { class: 'playtime-rows' }, S.playing.slice(0, PLAYING).map((r) => h('div', { class: 'playtime-row' },
+      h('button', {
+        class: 'lately-row',
+        title: `${r.name}: ${r.players.join(', ')}`,
+        onclick: () => { S.narrowPane = 'chat'; return openProject(r.slug, { view: { mode: 'overview' } }); },
+      },
+      iconOr(r.slug, 'pad'),
+      h('span', { class: 'lately-words' },
+        h('span', { class: 'lately-name', text: r.name }),
+        h('span', { class: 'lately-sub', text: r.players.join(', ') }))),
+      r.mine ? h('span', { class: 'pill', text: 'You’re in' })
+        : r.full ? h('span', { class: 'pill', text: 'Full' })
+          : h('a', {
+            class: 'button filled tiny', href: r.url, target: '_blank', rel: 'noopener',
+            title: 'Join them\nopens the game in a new tab\nsafe', text: 'Join',
+          }),
+      h('button', {
+        class: 'icon',
+        title: 'Copy the link to this room\nstays here\nanybody who has it can play, as a guest',
+        'aria-label': 'Copy the link to this room',
+        onclick: () => copyLink({ play_url: r.url }),
+      }, icon('link', 18))))),
+  ];
+}
+
 // How many playtimes the sidebar lists, the soonest first.
-const PLAYTIMES = 3;
+const PLAYTIMES = 2;
 
 // The playtimes coming, whichever games they are for (spec/ §6): everybody
 // is asked to each, so each is here and not only on its game's Overview. A
 // row a playtime — the game, when, how many are in — opening that Overview,
-// with the one thing to say about it beside it: *I'm in*, or that you are.
+// with the one thing to say about it beside it: *I'm in*, or that you are —
+// and, once it has begun, the way into its room. ⚠️ Not one whose room
+// somebody is already in: that is a row of *Playing now*, over these.
 // ⚠️ The row is two buttons side by side, never one inside the other. The
 // first is returned: it opens a place.
 function playtimeRows() {
+  const on = (x) => S.playing.some((r) => r.slug === x.slug && r.room === x.room);
   const coming = S.playtimes
-    .filter((x) => Date.parse(x.at) > Date.now() - LISTED_AFTER_MS)
+    .filter((x) => Date.parse(x.at) > Date.now() - LISTED_AFTER_MS && !on(x))
     .slice(0, PLAYTIMES);
   if (!coming.length) return null;
   return [
@@ -160,15 +216,20 @@ function playtimeRows() {
           title: `${x.name}: open its playtimes`,
           onclick: () => { S.narrowPane = 'chat'; return openProject(x.slug, { view: { mode: 'overview' } }); },
         },
-        worn(x.slug, 'icon')
-          ? h('img', { class: 'lately-icon', src: worn(x.slug, 'icon'), alt: '' })
-          : tile('playtime'),
+        iconOr(x.slug, 'playtime'),
         h('span', { class: 'lately-words' },
           h('span', { class: 'lately-name', text: x.name }),
           h('span', { class: 'lately-sub', text: `${started ? 'On now' : timeOf(x.at)} · ${all.length} in` }))),
-        all.some((g) => g.id === S.me.id)
-          ? h('span', { class: 'pill', text: 'You’re in' })
-          : h('button', { class: 'filled tiny', text: 'I’m in', onclick: () => going(x, true, x.slug) }));
+        // Begun, and nobody in its room yet: the way in, which whoever
+        // follows it first makes the room by following.
+        started && playUrl(x.slug)
+          ? h('a', {
+            class: 'button filled tiny', href: `${playUrl(x.slug)}?room=${x.room}`, target: '_blank', rel: 'noopener',
+            title: 'Join this playtime\nopens the game in a new tab\nsafe', text: 'Join',
+          })
+          : all.some((g) => g.id === S.me.id)
+            ? h('span', { class: 'pill', text: 'You’re in' })
+            : h('button', { class: 'filled tiny', text: 'I’m in', onclick: () => going(x, true, x.slug) }));
     })),
   ];
 }
@@ -280,11 +341,14 @@ export function renderSidebar() {
       onclick: () => { S.dialog = { kind: 'new-project', what: 'game' }; render(); },
     }, icon('plus', 22), 'New game'),
     places(),
-    playtimeRows(),
     h('div', { class: 'section-label', text: 'Lately' }),
     h('div', { class: 'scroll lately', 'data-scroll': 'side-lately' },
       things.length ? things.map((p) => latelyRow(p))
         : h('div', { class: 'pad muted', text: 'Nothing yet. Make a game!' })),
+    // Under Lately and over the tree's spot, where they do not scroll away:
+    // who is playing now, then the two playtimes soonest to come.
+    playingRows(),
+    playtimeRows(),
     treeRow(),
     h('div', { class: 'who' }, you(), bell()));
 }

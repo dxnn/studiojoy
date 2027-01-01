@@ -65,8 +65,10 @@ deliberately deferred.
   shape, and ⚠️ a portrait must never measure a whole multiple of its height
   or the sprites library animates it (spec/ §6)
 - ! play a multiplayer game on two real phones and behind the real proxy:
-  the WebSocket upgrade, a screen that locks and comes back, a full room.
-  Two desktop Chromiums on one laptop are all it has met (spec/ §7)
+  the WebSocket upgrade, a screen that locks and comes back, a full room —
+  and one of them a guest by the room's link, whose ticket back rests on
+  `sessionStorage`. Desktop Chromiums on one laptop are all it has met
+  (spec/ §7)
 - ⚠️ hear voice between two real browsers — it is on by default and nobody
   has: its introductions were watched going both ways, and nothing more —
   the headless browser here connects no WebRTC at all, a hand-wired loopback

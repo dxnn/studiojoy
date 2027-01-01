@@ -500,6 +500,28 @@ the host sees, are all the game's. Anything that is not an element is
 passed by. Its shape lines say so, since a builder that does not know the
 slot is there writes the screen.
 
+**A guest** (version 4, 2026-12-31) is somebody with no account, let in by
+the room's link (§7). The library does all of it and a game does nothing:
+a page opened with `?invite=` and no cookie is refused `sign-in` as before,
+and the lobby then says `"guest"` — a field for a name, **Play**, and
+*Sign in*, which goes to the catalog with `?next=` and comes back to the
+room as the account. The name is sent on the handshake (`&guest=`); the
+welcome's `ticket` is kept in `sessionStorage` under the game's slug with
+the key it came by, so a reload is the same guest and a different room's
+link is not. To a game a guest is a player like any other, with `p.guest`
+true, an id below zero and `p.avatar.colour`, which `drawAvatar` and
+`avatar` fill the bare shape with; the lobby writes *guest* under the name.
+`invite()` gives an account the link with the room's key and a guest the
+plain one — ⚠️ so *Copy the link* is not on a guest's lobby at all — and a
+guest gets no 🎤. `"ended"` is a link whose room is gone, or whose last
+account left a minute ago: *That game is over. Ask for a new link.*
+⚠️ Under the compatibility law this is N+1 running N: a game written
+before draws a guest as it draws anybody wearing nothing, and one that
+keys on a player's id being an account's finds a negative one, which Tag,
+Sky Hop, Sky Bridge and the duck game do not. An older library behind a
+newer studio shows a guest *Sign in on the games page* and copies the link
+without its key, until `npm run sweep` raises it.
+
 **Voice** is `join({voice: true})`: a 🎤 that is there unless the studio's
 operator switched voice off (`VOICE_ICE_SERVERS`, §7, §13), a WebRTC
 connection to each of at most eight who are talking, introduced through the

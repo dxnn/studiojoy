@@ -4,7 +4,7 @@
 
 import {
   S, api, render, say, urlAs, loadProjects, loadMe, setConnected, sizeText, openProject, inRoom,
-  loadPlaytimes, setPlaytimes,
+  loadPlaytimes, setPlaytimes, loadPlaying,
 } from './main.js';
 import { dropArtIndex } from './story-guide.js';
 import { applyReactionDelta } from './chat.js';
@@ -37,6 +37,7 @@ const STREAM_EVENTS = [
   'agent.tool', 'agent.stream.end', 'files.changed', 'version.new', 'game.errors',
   'collection.changed', 'plan.update', 'gallery.changed', 'gallery.reaction',
   'playtimes.changed', 'playtime.soon', 'dressing.changed', 'signups.waiting',
+  'playing.changed',
 ];
 
 // The one stream, whichever it is now: asked for again by the studio itself
@@ -120,7 +121,7 @@ window.addEventListener('online', wake);
 // shows and its live row goes. A live row that hit a wall stays: coming
 // back should still say so. Exported for test/catch-up.test.js.
 export async function catchUp() {
-  await Promise.all([loadProjects(), loadPlaytimes()]);
+  await Promise.all([loadProjects(), loadPlaytimes(), loadPlaying()]);
   const slug = S.slug;
   const chat = S.chat?.id;
   if (slug) {
@@ -536,6 +537,13 @@ export function onEvent(name, data) {
 
     case 'playtime.soon':
       notifyPlaytime(data);
+      return;
+
+    // Somebody came into a room or left one: who is playing now is asked
+    // again, since the answer carries each room's link and the stream does
+    // not. ⚠️ Drawn only once it has answered — and that is a change.
+    case 'playing.changed':
+      loadPlaying().then(render);
       return;
 
     // How many are waiting to join: an admin's alone to hear, and the dot on

@@ -99,12 +99,19 @@ Tests enforce each of these.
 - A template and a control scheme reach a game by Make it alone, each named
   by key and checked before anything touches the disk; `POST /api/projects`
   refuses both (§6).
-- A room (§7) takes nobody who is not signed in, no `Origin` but the games
-  listener's own, and no game that does not hold `studio/multiplayer.js`;
-  the id on everything a seat says is the seat's; nothing a room holds is a
-  row, and nothing in the door, a message or the tick can throw past it (§7).
-- A piece of gear's level moves only by the rooms' own minute — a seat that did
-  something, in a room with somebody else — and never by a route (§3).
+- A room (§7) takes nobody who is neither signed in nor holding that room's
+  own invite, no `Origin` but the games listener's own, and no game that
+  does not hold `studio/multiplayer.js`; the id on everything a seat says
+  is the seat's; nothing a room holds is a row, and nothing in the door, a
+  message or the tick can throw past it (§7).
+- A guest (§7) never makes a room, never wears a name somebody in the room
+  or any account's alias has, never sends or is sent a voice event, earns
+  no minute, is never told the invite, and is put out a minute after the
+  last account leaves. The invite is in an account's welcome and
+  `GET /api/playing`, and on no page or route of the games origin.
+- A piece of gear's level moves only by the rooms' own minute — an account's
+  seat that did something, in a room with somebody else — and never by a
+  route (§3).
 - A chat has nothing on disk: no directory is created for it, every route that
   would reach one answers 409, and the games origin answers 404 for its slug
   even if a directory with that name exists. ⚠️ The same holds for a gallery,

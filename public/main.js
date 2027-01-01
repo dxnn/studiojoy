@@ -90,6 +90,8 @@ export const S = {
   people: [],
   // Every playtime coming, whichever game's: the sidebar's rows (setPlaytimes).
   playtimes: [],
+  // Every room somebody is playing in now, whichever game's (loadPlaying).
+  playing: [],
   // Everything the admin panel shows, while it is open. Null until then: it
   // is the one part of the studio most accounts may not even read.
   admin: null,
@@ -973,7 +975,7 @@ export async function start() {
   if (me.status === 0) S.authError = problem(me, 'Could not load the studio.');
   if (me.ok) {
     S.me = me.body;
-    await Promise.all([loadProjects(), loadAgents(), loadPeople(), loadPlaytimes()]);
+    await Promise.all([loadProjects(), loadAgents(), loadPeople(), loadPlaytimes(), loadPlaying()]);
     connectStream();
     // A notification pressed while the studio was already open arrives as a
     // message from the worker, and it has to be listened for before one can.
@@ -1009,6 +1011,16 @@ export async function loadProjects() {
 export async function loadPlaytimes() {
   const res = await api('GET', '/api/playtimes');
   if (res.ok) S.playtimes = res.body;
+}
+
+// Who is playing together now: every room somebody is in, with who and the
+// room's link (GET /api/playing) — the sidebar's *Playing now*. Asked again
+// when the stream says somebody came or went (`playing.changed`); rooms are
+// the studio's memory and nothing of them is a row. An ask that fails leaves
+// the list as it was.
+export async function loadPlaying() {
+  const res = await api('GET', '/api/playing');
+  if (res.ok) S.playing = res.body;
 }
 
 // One game's, replaced whole — by the answer to a press, or by the stream —

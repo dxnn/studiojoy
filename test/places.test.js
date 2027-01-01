@@ -401,7 +401,7 @@ test('the announcements head Lately while something in them is new', () => {
 
 // Everybody is asked to every playtime, so each is in the sidebar whichever
 // game is open: the game, when, how many are in — and I'm in, until you are.
-test('the playtimes coming are over Lately, each with its one thing to say', async (t) => {
+test('the playtimes coming are under Lately, over the tree, each with its one thing to say', async (t) => {
   store.clear();
   studio({ projects: [game('tag', { mine: true }), game('hop')] });
   const soon = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
@@ -412,12 +412,16 @@ test('the playtimes coming are over Lately, each with its one thing to say', asy
     { id: 4, slug: 'tag', name: 'Tag', at: soon(70), going: [] },
     { id: 5, slug: 'hop', name: 'Sky Hop', at: soon(-3), going: [] },
   ];
-  t.after(() => { S.playtimes = []; });
+  S.me.decorating = true;
+  t.after(() => { S.playtimes = []; S.me.decorating = false; });
   const tree = renderSidebar();
-  assert.deepEqual(withClass(tree, 'section-label').map(textOf), ['Playtimes', 'Lately']);
+  assert.deepEqual(withClass(tree, 'section-label').map(textOf), ['Lately', 'Playtimes']);
+  // ⚠️ Where they do not scroll away: after Lately's list, before the tree.
+  const at = (name) => tree.children.findIndex((c) => hasClass(c, name));
+  assert.ok(at('lately') !== -1 && at('lately') < at('playtime-rows') && at('playtime-rows') < at('tree-row'));
   const rows = withClass(tree, 'playtime-row');
-  assert.equal(rows.length, 3, 'the three soonest, and never one long over');
-  assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['Tag', 'Sky Hop', 'Tag']);
+  assert.equal(rows.length, 2, 'the two soonest, and never one long over');
+  assert.deepEqual(rows.map((r) => textOf(withClass(r, 'lately-name')[0])), ['Tag', 'Sky Hop']);
   assert.match(textOf(withClass(rows[0], 'lately-sub')[0]), / · 1 in$/);
   assert.equal(textOf(rows[0].children[1]), 'I’m in');
   assert.equal(rows[0].children[1].tag, 'button');
@@ -445,6 +449,78 @@ test('the playtimes coming are over Lately, each with its one thing to say', asy
   // None coming: no heading for nothing.
   S.playtimes = [];
   assert.deepEqual(withClass(renderSidebar(), 'section-label').map(textOf), ['Lately']);
+});
+
+// Any room somebody is in is in the sidebar, whichever game is open: the
+// way to join the game that is on, and the link to hand to somebody else.
+test('who is playing now is over the playtimes: the game, who is in it, Join and the room\'s link', async (t) => {
+  store.clear();
+  studio({ projects: [game('tag', { mine: true }), game('hop')] });
+  const soon = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
+  const url = (slug, room) => `http://games.test/${slug}/?room=${room}&invite=KEY-${room}`;
+  S.me.games_url = 'http://games.test';
+  S.me.decorating = true;
+  S.playing = [
+    { slug: 'tag', name: 'Tag', room: 'play-7', players: ['Ace', 'Sam'], full: false, mine: false, url: url('tag', 'play-7') },
+    { slug: 'hop', name: 'Sky Hop', room: 'open-1', players: ['Bo'], full: true, mine: false, url: url('hop', 'open-1') },
+    { slug: 'hop', name: 'Sky Hop', room: 'open-2', players: ['Captain'], full: false, mine: true, url: url('hop', 'open-2') },
+    { slug: 'tag', name: 'Tag', room: 'open-1', players: ['Zed'], full: false, mine: false, url: url('tag', 'open-1') },
+  ];
+  S.playtimes = [
+    // Begun, and somebody is in its room: it is the first row of Playing now.
+    { id: 7, slug: 'tag', name: 'Tag', room: 'play-7', at: soon(-0.2), going: [] },
+    // Begun, and nobody in its room yet: the way in is on its own row.
+    { id: 8, slug: 'hop', name: 'Sky Hop', room: 'play-8', at: soon(-0.1), going: [{ id: 1, name: 'Dann' }] },
+    { id: 9, slug: 'hop', name: 'Sky Hop', room: 'play-9', at: soon(5), going: [] },
+    { id: 10, slug: 'hop', name: 'Sky Hop', room: 'play-10', at: soon(9), going: [] },
+  ];
+  t.after(() => { S.playing = []; S.playtimes = []; S.me.decorating = false; delete S.me.games_url; });
+
+  const tree = renderSidebar();
+  assert.deepEqual(withClass(tree, 'section-label').map(textOf), ['Lately', 'Playing now', 'Playtimes']);
+  const [playing, coming] = withClass(tree, 'playtime-rows');
+  const at = (node) => tree.children.indexOf(node);
+  assert.ok(at(withClass(tree, 'lately')[0]) < at(playing) && at(playing) < at(coming)
+    && at(coming) < at(withClass(tree, 'tree-row')[0]), 'under Lately, over the tree');
+
+  const rows = withClass(playing, 'playtime-row');
+  assert.deepEqual(rows.map((r) => textOf(r.children[0])), ['TagAce, Sam', 'Sky HopBo', 'Sky HopCaptain'],
+    'three rooms at most: each is taken from Lately’s height');
+  // The way in is the room's own link — a link, since it looks and changes
+  // nothing — or what there is instead of one.
+  const [join, copy] = rows[0].children.slice(1);
+  assert.deepEqual([join.tag, textOf(join), join.attrs.href, join.attrs.target], ['a', 'Join', url('tag', 'play-7'), '_blank']);
+  assert.equal(textOf(rows[1].children[1]), 'Full');
+  assert.equal(textOf(rows[2].children[1]), 'You’re in');
+  assert.deepEqual(rows.slice(1).map((r) => r.children[1].tag), ['span', 'span'], 'a state, not a way in');
+  for (const row of rows) assert.ok(pressable(row.children[0]), 'the row opens its game');
+
+  // ⚠️ The link handed on is the one that lets a guest in, and says so.
+  assert.equal(copy.attrs['aria-label'], 'Copy the link to this room');
+  assert.match(copy.attrs.title, /as a guest$/);
+  const copied = [];
+  const clip = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { clipboard: { writeText: async (text) => { copied.push(text); } } }, configurable: true,
+  });
+  t.after(() => (clip ? Object.defineProperty(globalThis, 'navigator', clip) : delete globalThis.navigator));
+  await press(copy);
+  assert.deepEqual(copied, [url('tag', 'play-7')]);
+
+  // The playtimes under it: not the one whose room is a row above, and one
+  // that has begun with nobody in it yet has the way in where I'm in was.
+  const later = withClass(coming, 'playtime-row');
+  assert.equal(later.length, 2);
+  assert.match(textOf(later[0].children[0]), /^Sky HopOn now · 1 in$/);
+  assert.doesNotMatch(textOf(later[1].children[0]), /On now/);
+  assert.deepEqual([later[0].children[1].tag, textOf(later[0].children[1]), later[0].children[1].attrs.href],
+    ['a', 'Join', 'http://games.test/hop/?room=play-8']);
+  assert.equal(textOf(later[1].children[1]), 'I’m in');
+  assert.deepEqual(conventionBreaks(tree), []);
+
+  // Everybody gone: no heading for nothing.
+  S.playing = [];
+  assert.deepEqual(withClass(renderSidebar(), 'section-label').map(textOf), ['Lately', 'Playtimes']);
 });
 
 // Your face, your name and your two numbers at the foot are one button to

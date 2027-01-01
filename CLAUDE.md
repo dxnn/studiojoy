@@ -162,9 +162,13 @@ walk into, each paid for once already.
   be a separate origin (spec/ §7). ⚠️ One thing on it is not a route: a
   **room**'s WebSocket, taken on the listener's `upgrade`
   (`server/rooms.js`, `server/ws.js`). Three doors, each tested — the
-  `player` cookie, the page's own `Origin` (a WebSocket is held to no
-  same-origin rule, and the cookie rides it), and a game that holds
-  `studio/multiplayer.js`. ⚠️ An upgrade's socket arrives with nobody
+  `player` cookie or the room's own **invite**, the page's own `Origin` (a
+  WebSocket is held to no same-origin rule, and the cookie rides it), and a
+  game that holds `studio/multiplayer.js`. ⚠️ The invite lets in a
+  **guest**, who is less than an account in every way (spec/ §7): no
+  voice, no room of their own making, nothing earned, out a minute after
+  the last account — anything new a seat can do has to say what a guest's
+  does. ⚠️ An upgrade's socket arrives with nobody
   listening for its errors and half open, and its handlers are event
   handlers: anything new there listens first, destroys what it ends, and
   catches what it throws, or one reset connection ends the studio. ⚠️ A
@@ -177,7 +181,9 @@ walk into, each paid for once already.
 - ⚠️ The catalog says who is playing, and when a game is next played, only
   to a signed-in player. It is a public page and the people here are kids:
   nothing on it, nor `/_playing` behind it, may say when they are online to
-  somebody signed out.
+  somebody signed out. ⚠️ A guest sees the aliases in the one room whose
+  link they were handed, while it lasts, and nothing more; a room's invite
+  goes to the accounts in it and to the studio, never to the catalog.
 - ⚠️ Two headers on the catalog are load-bearing — `frame-ancestors 'none'`
   and `COOP: same-origin` — because a password form now shares an origin with
   LLM-written game code.
@@ -309,9 +315,10 @@ walk into, each paid for once already.
   once and cannot know better; break it and the fix is by hand, game by game.
 - A library is *named* to an agent rather than sent — each one's top comment
   block rides the preamble as its API note, read from the game's own copy.
-  The largest, screens.js's, is 2,387 bytes against a 4,096 cap since the
-  2026-10-06 trim: say a call once, and raise the cap only when the
-  alternative is deleting a call somebody can still make. Each note is led
+  ⚠️ The largest, multiplayer.js's, is 4,088 bytes against a 4,096 cap
+  (2026-12-31) — eight to spare, so a word added there is a word taken out
+  of it: say a call once, and raise the cap only when the alternative is
+  deleting a call somebody can still make. Each note is led
   by its library's lines of the **shape of a game**, which is what says a
   game is expected to *make* those calls rather than merely being able to;
   they are its `shape` in `studio-lib/index.json`, gated on the manifest, and
@@ -530,8 +537,10 @@ specified:
   name and the **search** (⌘K): things to do in a kid's words, and every
   game, chat, gallery and person. ⚠️ A game has no `···`: its choices are on
   the Overview. The sidebar lists nothing in full — New game, the four
-  **places** (Games, Chats, Galleries, Crew; a page of cards each), the three
-  soonest **playtimes** with *I’m in*, *Lately*, you — and « puts it away.
+  **places** (Games, Chats, Galleries, Crew; a page of cards each),
+  *Lately*, then over the tree's spot **Playing now** (every room somebody
+  is in, with Join and the link to hand on) and the two soonest
+  **playtimes** with *I’m in*, you — and « puts it away.
   *Lately* is ten things, and ⚠️ looking at one never takes it off: opening
   stamps it, per browser, and the stamp counts as moving. Chat is two cards, the builder's and the
   humans', each with the last three things said and a box; ⚠️ nothing makes
@@ -744,7 +753,15 @@ specified:
   headed by **Playing now** (§6): a row a room somebody is in, who is in it
   and a Join, to a signed-in player only, asked for again every ten seconds.
   The room you are in says *You’re in* and has no Join. Seen in the MCP
-  browser at 1280 and 390 with two players in a room. **Playtimes**
+  browser at 1280 and 390 with two players in a room. **Guests** (spec/
+  §7, built 2026-12-31): a room's link carries its **invite**, and somebody
+  with no account who follows it plays as a guest — a name, one colour —
+  or signs in and comes back to the room. The studio's sidebar has the
+  link, as Join and as a copy button. ⚠️ Library version 4, so a game has
+  it only after `npm run sweep`. Driven in the MCP browser with an account
+  hosting, a guest at 390 and a sign-in from the lobby; ⚠️ never by a real
+  second person, never on a phone or in Safari, where the guest's ticket
+  rests on `sessionStorage`. **Playtimes**
   (§3, §6): anybody names a time on a game's Overview, and every bell that
   is on hears ten minutes ahead and at the start — seen arrive over SSE,
   never through a real push service. A piece of gear's **level** (§3) goes

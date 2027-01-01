@@ -149,9 +149,11 @@ played together over the network. `server/ws.js` is RFC 6455 by hand — the
 studio has no runtime dependency — text frames only, checked against the
 RFC's own examples. Three doors, all on the handshake, each tested:
 
-- **Signed in.** The `player` cookie, as every write here. Nobody signed in
-  is taken, told `sign-in` and closed (4401), so the lobby can say why —
-  nobody plays with a stranger, and there is no guest.
+- **Signed in, or holding the room's own link.** The `player` cookie, as
+  every write here; or, since 2026-12-31, the room's **invite** — a key
+  made with the room — which lets somebody with no account in as a
+  **guest** (below). With neither, told `sign-in` and closed (4401), so the
+  lobby can say why: nobody plays with a stranger nobody here asked.
 - **Its own origin.** A browser sends `Origin` with every WebSocket and no
   preflight, and the cookie rides along, so a page anywhere could otherwise
   open a room as its visitor. An `Origin` that is not this listener — the
@@ -199,6 +201,44 @@ it, and the library has to know that to set it up again (§4). ⚠️ All of it 
 deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
 whatever its link says, a playtime's `play-<id>`.
 
+⚠️ **A guest** (since 2026-12-31) is somebody with no account, let into one
+room by its link — `<games>/<slug>/?room=<name>&invite=<key>`. The key is
+128 random bits, made when the room is and gone with it: there is one link
+a room at a time, none before somebody signed in has made the room, and no
+standing link to a game. It is told to the accounts in the room (their
+welcome's `invite`, which the lobby's *Copy the link* hands on) and to the
+studio (`GET /api/playing`, §6) — never to a guest, and never to the
+catalog or `/_playing`. Everything a guest is, is less than an account:
+
+- **A name and a colour.** The name is typed, held to an alias's length and
+  characters (`server/alias.js`), and one already worn in the room or by any
+  account's alias is given a number, so a guest cannot pass for somebody
+  here. The avatar is no gear, in one of eight colours, by turn.
+- **An id below zero**, counted down per process, so no guest is ever an
+  account's id to a game, and a score, an achievement or a save posted by
+  one has no player to land on — those routes read the cookie, which a
+  guest has not.
+- **Never the one who makes a room**: the room has to be there, with its
+  key. So 4404 `ended` is the answer to a key that is wrong, a room that is
+  gone, and a game that never had one, alike — compared in constant time.
+- **No voice.** Voice shows talkers each other's addresses: a guest's
+  welcome carries no ICE servers, their `_voice` is taken out of their
+  state, and a `~voice` event from one, to one, or to nobody is dropped.
+- **No gear minutes**, and not counted as somebody watching: when no
+  account has had a seat for a minute (`unwatched`), every guest is told
+  `ended` and put out, and the key lets nobody new in meanwhile.
+- **A ticket** brings a guest back as themselves — a reload, a dropped
+  connection — kept by the page in `sessionStorage`; without it the same
+  name is somebody new. At most 64 guests are ever made for one room
+  (`GUESTS_A_ROOM`), told `full` past that.
+
+A name the door will not take is `guest` (4403), and the lobby asks again.
+⚠️ Nobody can put one guest out, or swap a room's link for a new one, short
+of everybody leaving: a link passed further than meant is answered by
+starting another room. The catalog takes `?next=` — a game's own address
+and nothing else, matched whole — so *Sign in* in a lobby comes back to the
+room signed in, as the account.
+
 What is **accepted**: whoever makes a room says how many it seats, so a
 signed-in player with a hand-made request can make a playtime's room the
 wrong size before anybody arrives, as they can post any score — a game already
@@ -214,8 +254,10 @@ and a card's *playing now*, a game's next playtime and the catalog's
 here — kids — are online: each is on the page only for a signed-in player
 (`server/games.js`), who is somebody an admin let in, and `/_playing`, the
 list's own route, answers anybody else an empty list rather than a refusal
-that would say there is one. A room's link works for nobody else either,
-the first door being what it is.
+that would say there is one. ⚠️ A guest is the one exception, and a narrow
+one: holding a room's link, they see the aliases in *that* room while it
+lasts, and nothing else on this origin changes for them — the catalog they
+would be shown is the signed-out one.
 
 ⚠️ Three things about a socket taken off the listener by hand, each a way
 to take the studio down or fill it up otherwise (`test/ws.test.js`): Node
