@@ -44,7 +44,7 @@ import {
 // game is in Game Design, which has no builder until Make it.
 export const makeAchievementsButton = () => (S.project?.type === 'design' ? null : h('button', {
   class: 'quiet tiny', text: 'Make some with the builder',
-  title: 'Open a builder room about achievements, with the ask ready to send',
+  title: 'Ask the builder for some\ngoes to the builder’s chat\nnothing is sent until you send it',
   onclick: () => askForAchievements(),
 }));
 
