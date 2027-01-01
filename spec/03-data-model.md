@@ -1026,7 +1026,7 @@ the avatar (`avatar.levels`).
 
 | column | type | notes |
 |---|---|---|
-| `id` | INTEGER PK | its room is `play-<id>` |
+| `id` | INTEGER PK | ⚠️ no room of its own: it is played in the game's (§7; each had `play-<id>` until 2027-01-01) |
 | `project_id` | INTEGER NOT NULL → projects | a game holding the multiplayer library |
 | `at` | TEXT NOT NULL | when, ISO, UTC; indexed |
 | `made_by` | INTEGER NOT NULL → users | |

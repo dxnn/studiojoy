@@ -1,7 +1,10 @@
 // Playtimes (spec/ §3, §6): a time somebody said a multiplayer game will be
 // played together, and the reminders that get people there. A row a
-// playtime; each has a room of its own (`play-<id>`, server/rooms.js), so
-// everybody who follows its link lands in the same one.
+// playtime. ⚠️ It has no room of its own (Dann, 2027-01-01): it is played
+// in the game's, the one its plain address leads to, so that however
+// anybody comes to the game they are in the playtime. Each had `play-<id>`
+// until then, and whoever opened the game some other way was somewhere
+// else; a link to one of those still leads to the game (server/rooms.js).
 //
 // Everybody in the studio is asked: there is no guest list, as there is no
 // membership of a game (spec/ §3). ⚠️ Reminders reach studio accounts only —
@@ -19,8 +22,6 @@ export const EARLY_MS = 10 * 60 * 1000;
 export const LISTED_AFTER_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const roomOf = (id) => `play-${id}`;
-
 // What is coming for one game, soonest first, each with who has said they
 // are in (`going`), in the order they said it. Studio names: this is asked
 // by the studio and never by the games origin.
@@ -35,7 +36,7 @@ export function upcomingPlaytimes(db, projectId, now = new Date()) {
        FROM playtimes s JOIN users u ON u.id = s.made_by
       WHERE s.project_id = ? AND s.at > ? ORDER BY s.at`,
   ).all(projectId, new Date(now.getTime() - LISTED_AFTER_MS).toISOString())
-    .map((p) => ({ ...p, room: roomOf(p.id), going: going.all(p.id) }));
+    .map((p) => ({ ...p, going: going.all(p.id) }));
 }
 
 // What is coming in the whole studio, soonest first: every game's, each with

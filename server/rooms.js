@@ -74,6 +74,7 @@ export const AWAY_MS = 10 * MINUTE_MS;
 
 export const LIBRARY_FILE = 'studio/multiplayer.js';
 const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,23}$/;
+const OLD_PLAYTIME = /^play-\d+$/;
 
 // A guest is their name and one colour, the figure nobody dressed: as many
 // colours as make a full room's guests mostly unalike.
@@ -407,7 +408,11 @@ export function createRooms({
     const game = slug ? gameFor(slug) : null;
     if (!game) return refuse(socket, 404, 'Not Found');
     if (!ownOrigin(req)) return refuse(socket, 403, 'Forbidden');
-    const name = url.searchParams.get('room');
+    // ⚠️ A playtime had a room of its own, `play-<id>`, until 2027-01-01: a
+    // link to one, still in somebody's notifications, leads to the game's
+    // room like any other way in, and never makes a room beside it.
+    const said = url.searchParams.get('room');
+    const name = said !== null && OLD_PLAYTIME.test(said) ? null : said;
     if (name !== null && !ROOM_NAME.test(name)) return refuse(socket, 400, 'Bad Request');
     const ws = accept(req, socket, head);
     if (!ws) return undefined;

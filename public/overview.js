@@ -199,7 +199,7 @@ export async function going(playtime, on, slug = S.slug) {
 
 // A playtime: its day on a block, when, who set it up, who is in — and the
 // one thing to do about it. Not joined, that is I'm in; joined, a way out;
-// from ten minutes before, the way into its room, in a tab of its own.
+// from ten minutes before, the way into the game, in a tab of its own.
 function playtimeRow(p, playtime) {
   const mine = playtime.made_by === S.me.id;
   const at = new Date(playtime.at);
@@ -230,9 +230,11 @@ function playtimeRow(p, playtime) {
       all.map((g) => avatarOf(S, g.id)).filter((a) => a?.head || a?.hair).map((a) => avatarHead(a)),
       h('span', { class: 'lately-sub', text: goingWords(all) })),
     h('div', { class: 'row wrap' },
+      // The game itself: a playtime is played wherever the game is, so
+      // however anybody comes to it they are in it (Dann, 2027-01-01).
       soon ? h('a', {
-        class: 'button filled', href: `${p.play_url}?room=${playtime.room}`, target: '_blank', rel: 'noopener',
-        title: 'Open the game in this playtime’s room', text: 'Join them',
+        class: 'button filled', href: p.play_url, target: '_blank', rel: 'noopener',
+        title: 'Join them\nopens the game in a new tab\nsafe', text: 'Join them',
       }) : null,
       // In: said as a state, with the way out beside it.
       me ? [h('span', { class: 'pill', text: 'You’re in' }),

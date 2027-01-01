@@ -8,7 +8,7 @@ import {
   setup, signIn, startGames, openStream, playerSignIn,
 } from './helpers.js';
 import {
-  remind, dueReminders, roomOf, EARLY_MS, PLAYTIMES_A_GAME, DAYS_AHEAD,
+  remind, dueReminders, EARLY_MS, PLAYTIMES_A_GAME, DAYS_AHEAD,
 } from '../server/playtimes.js';
 import { subscribe } from '../server/notify.js';
 import { makeKeys } from '../server/push.js';
@@ -43,7 +43,8 @@ test('a playtime is a time for a game that can be played together', async (t) =>
   assert.equal(made.status, 201);
   const [playtime] = made.body.playtimes;
   assert.deepEqual(playtime, {
-    id: playtime.id, at: at(3 * 60 * MINUTE), made_by: dann.id, maker: 'Dann', room: roomOf(playtime.id),
+    // ⚠️ No room of its own: it is played in the game's (2027-01-01).
+    id: playtime.id, at: at(3 * 60 * MINUTE), made_by: dann.id, maker: 'Dann',
     // Whoever names a time is in for it.
     going: [{ id: dann.id, name: 'Dann' }],
   });
@@ -139,7 +140,7 @@ test('every playtime coming in the studio is one list, soonest first, with its g
       ['tag', 'Tag', at(26 * 60 * MINUTE), [dann.id]],
     ],
   );
-  assert.equal(coming.body[0].room, roomOf(coming.body[0].id));
+  assert.equal('room' in coming.body[0], false);
   assert.equal((await app.newClient().json('GET', '/api/playtimes')).status, 401, 'signed in or nothing');
 
   // Gone an hour after it began, as on its game; and never an archived game's.
@@ -234,7 +235,8 @@ test('⚠️ the games page says a game\'s next playtime to somebody signed in, 
 
   const [playtime] = (await set(app.client, at(60 * MINUTE))).body.playtimes;
   const page = await (await pat.get('/')).text();
-  assert.ok(page.includes(`<a class="players" href="/tag/?room=play-${playtime.id}">Playtime `
+  // The way into the game, which is where a playtime is played.
+  assert.ok(page.includes('<a class="players" href="/tag/">Playtime '
     + `<time datetime="${playtime.at}">2026-12-21 13:00 UTC</time></a>`));
   // ⚠️ The page is public: when the kids here will be online is not.
   assert.doesNotMatch(await (await games.client.get('/')).text(), /Playtime/);

@@ -461,18 +461,21 @@ test('who is playing now is over the playtimes: the game, who is in it, Join and
   S.me.games_url = 'http://games.test';
   S.me.decorating = true;
   S.playing = [
-    { slug: 'tag', name: 'Tag', room: 'play-7', players: ['Ace', 'Sam'], full: false, mine: false, url: url('tag', 'play-7') },
+    { slug: 'tag', name: 'Tag', room: 'open-1', players: ['Ace', 'Sam'], full: false, mine: false, url: url('tag', 'open-1') },
     { slug: 'hop', name: 'Sky Hop', room: 'open-1', players: ['Bo'], full: true, mine: false, url: url('hop', 'open-1') },
     { slug: 'hop', name: 'Sky Hop', room: 'open-2', players: ['Captain'], full: false, mine: true, url: url('hop', 'open-2') },
-    { slug: 'tag', name: 'Tag', room: 'open-1', players: ['Zed'], full: false, mine: false, url: url('tag', 'open-1') },
+    { slug: 'tag', name: 'Tag', room: 'den', players: ['Zed'], full: false, mine: false, url: url('tag', 'den') },
   ];
+  // ⚠️ A playtime has no room of its own (2027-01-01): it is played in the
+  // game's, so it is *on* when it has begun and somebody is playing the game.
   S.playtimes = [
-    // Begun, and somebody is in its room: it is the first row of Playing now.
-    { id: 7, slug: 'tag', name: 'Tag', room: 'play-7', at: soon(-0.2), going: [] },
-    // Begun, and nobody in its room yet: the way in is on its own row.
-    { id: 8, slug: 'hop', name: 'Sky Hop', room: 'play-8', at: soon(-0.1), going: [{ id: 1, name: 'Dann' }] },
-    { id: 9, slug: 'hop', name: 'Sky Hop', room: 'play-9', at: soon(5), going: [] },
-    { id: 10, slug: 'hop', name: 'Sky Hop', room: 'play-10', at: soon(9), going: [] },
+    // Begun, and somebody is playing: it is the first row of Playing now.
+    { id: 7, slug: 'tag', name: 'Tag', at: soon(-0.2), going: [] },
+    // Begun, and nobody playing yet: the way in is on its own row.
+    { id: 8, slug: 'run', name: 'Sky Run', at: soon(-0.1), going: [{ id: 1, name: 'Dann' }] },
+    // Not begun: listed, whoever is playing the game meanwhile.
+    { id: 9, slug: 'hop', name: 'Sky Hop', at: soon(5), going: [] },
+    { id: 10, slug: 'hop', name: 'Sky Hop', at: soon(9), going: [] },
   ];
   t.after(() => { S.playing = []; S.playtimes = []; S.me.decorating = false; delete S.me.games_url; });
 
@@ -489,7 +492,7 @@ test('who is playing now is over the playtimes: the game, who is in it, Join and
   // The way in is the room's own link — a link, since it looks and changes
   // nothing — or what there is instead of one.
   const [join, copy] = rows[0].children.slice(1);
-  assert.deepEqual([join.tag, textOf(join), join.attrs.href, join.attrs.target], ['a', 'Join', url('tag', 'play-7'), '_blank']);
+  assert.deepEqual([join.tag, textOf(join), join.attrs.href, join.attrs.target], ['a', 'Join', url('tag', 'open-1'), '_blank']);
   assert.equal(textOf(rows[1].children[1]), 'Full');
   assert.equal(textOf(rows[2].children[1]), 'You’re in');
   assert.deepEqual(rows.slice(1).map((r) => r.children[1].tag), ['span', 'span'], 'a state, not a way in');
@@ -505,16 +508,17 @@ test('who is playing now is over the playtimes: the game, who is in it, Join and
   });
   t.after(() => (clip ? Object.defineProperty(globalThis, 'navigator', clip) : delete globalThis.navigator));
   await press(copy);
-  assert.deepEqual(copied, [url('tag', 'play-7')]);
+  assert.deepEqual(copied, [url('tag', 'open-1')]);
 
-  // The playtimes under it: not the one whose room is a row above, and one
-  // that has begun with nobody in it yet has the way in where I'm in was.
+  // The playtimes under it: not the one whose game is a row above, and one
+  // that has begun with nobody playing yet has the way in where I'm in was —
+  // the game's plain address, which is where everybody lands.
   const later = withClass(coming, 'playtime-row');
   assert.equal(later.length, 2);
-  assert.match(textOf(later[0].children[0]), /^Sky HopOn now · 1 in$/);
+  assert.match(textOf(later[0].children[0]), /^Sky RunOn now · 1 in$/);
   assert.doesNotMatch(textOf(later[1].children[0]), /On now/);
   assert.deepEqual([later[0].children[1].tag, textOf(later[0].children[1]), later[0].children[1].attrs.href],
-    ['a', 'Join', 'http://games.test/hop/?room=play-8']);
+    ['a', 'Join', 'http://games.test/run/']);
   assert.equal(textOf(later[1].children[1]), 'I’m in');
   assert.deepEqual(conventionBreaks(tree), []);
 

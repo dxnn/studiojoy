@@ -195,12 +195,14 @@ const PLAYTIMES = 2;
 // is asked to each, so each is here and not only on its game's Overview. A
 // row a playtime — the game, when, how many are in — opening that Overview,
 // with the one thing to say about it beside it: *I'm in*, or that you are —
-// and, once it has begun, the way into its room. ⚠️ Not one whose room
-// somebody is already in: that is a row of *Playing now*, over these.
+// and, once it has begun, the way into the game, which is where it is played
+// (a playtime has no room of its own, since 2027-01-01: however anybody
+// comes to the game, they are in it). ⚠️ Not one that has begun with
+// somebody already playing: that is a row of *Playing now*, over these.
 // ⚠️ The row is two buttons side by side, never one inside the other. The
 // first is returned: it opens a place.
 function playtimeRows() {
-  const on = (x) => S.playing.some((r) => r.slug === x.slug && r.room === x.room);
+  const on = (x) => Date.parse(x.at) <= Date.now() && S.playing.some((r) => r.slug === x.slug);
   const coming = S.playtimes
     .filter((x) => Date.parse(x.at) > Date.now() - LISTED_AFTER_MS && !on(x))
     .slice(0, PLAYTIMES);
@@ -220,11 +222,11 @@ function playtimeRows() {
         h('span', { class: 'lately-words' },
           h('span', { class: 'lately-name', text: x.name }),
           h('span', { class: 'lately-sub', text: `${started ? 'On now' : timeOf(x.at)} · ${all.length} in` }))),
-        // Begun, and nobody in its room yet: the way in, which whoever
-        // follows it first makes the room by following.
+        // Begun, and nobody playing yet: the way in, which whoever follows
+        // it first makes the room by following.
         started && playUrl(x.slug)
           ? h('a', {
-            class: 'button filled tiny', href: `${playUrl(x.slug)}?room=${x.room}`, target: '_blank', rel: 'noopener',
+            class: 'button filled tiny', href: playUrl(x.slug), target: '_blank', rel: 'noopener',
             title: 'Join this playtime\nopens the game in a new tab\nsafe', text: 'Join',
           })
           : all.some((g) => g.id === S.me.id)

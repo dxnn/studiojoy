@@ -177,10 +177,11 @@ const card = (g) => {
     has(g.joy) ? `<span class="joy"><small>joy to earn</small> ${num(g.joy)}</span>` : '',
     g.playing ? `<span class="now"><small>playing now</small> ${num(g.playing)}</span>` : '',
   ].join('');
-  // Its next playtime (server/playtimes.js): the way into that playtime's
-  // room, its time put into the reader's own by the page's script.
+  // Its next playtime (server/playtimes.js): the way into the game, which is
+  // where it is played, its time put into the reader's own by the page's
+  // script.
   const playtime = g.playtime
-    ? `<a class="players" href="/${slug}/?room=${escapeHtml(g.playtime.room)}">Playtime `
+    ? `<a class="players" href="/${slug}/">Playtime `
       + `<time datetime="${escapeHtml(g.playtime.at)}">${escapeHtml(g.playtime.at.slice(0, 16).replace('T', ' '))} UTC</time></a>`
     : '';
   return `<li><a href="/${slug}/"${hero}>${figure(g.maker)}<span class="name">${icon}${escapeHtml(g.name)}</span>`

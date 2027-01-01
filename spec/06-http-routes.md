@@ -1101,8 +1101,9 @@ builder's to write; nothing is sent until the person sends it. In a game
 with the library, *Set a playtime* is everybody's in the studio: a dialog
 with one `datetime-local` field, tomorrow on the hour to start with. Each
 **playtime** (§3) says when, in the reader's own time, and who set it up;
-*Join them* is a link to the game in that playtime's own room
-(`<play_url>?room=play-<id>`); the soonest's `···` has *Call it off* for
+*Join them* is a link to the game (`<play_url>`, its plain address): a
+playtime is played in the game's one room, so that however anybody comes to
+the game they are in it (Dann, 2027-01-01; §7); the soonest's `···` has *Call it off* for
 whoever set it or may change the game. The open project
 carries `playtimes`, and `playtimes.changed` keeps every tab's current
 (§9) — ⚠️ but whoever set or called one off takes the list from the answer

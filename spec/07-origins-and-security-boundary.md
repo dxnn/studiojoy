@@ -200,9 +200,13 @@ room this is (`born`, the process's start and a count, shared by no other
 room): asked for again by name, a room made since answers with nothing in
 it, and the library has to know that to set it up again (§4). ⚠️ All of it is memory: a restart ends every room, which is every
 deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
-whatever its link says, a playtime's `play-<id>`. So a game has one room,
-`open-1`, which is where its address leads, until that is full or a playtime
-is on.
+whatever its link says. So a game has one room, `open-1`, which is where its
+address leads, until that is full. ⚠️ A **playtime** is played there too
+(Dann, 2027-01-01: *any way someone joins they end up in the playtime*): it
+had a room of its own, `play-<id>`, until then, and whoever opened the game
+some other way was not in it. A link to one of those is read as no name at
+all (`OLD_PLAYTIME`), so it leads to the game's room and makes none beside
+it.
 
 ⚠️ **Away** (since 2026-12-31; a tab left open held a room, and its host's
 place, for hours). The room keeps when each seat last **did something**
@@ -278,7 +282,7 @@ and nothing else, matched whole — so *Sign in* in a lobby comes back to the
 room signed in, as the account.
 
 What is **accepted**: whoever makes a room says how many it seats, so a
-signed-in player with a hand-made request can make a playtime's room the
+signed-in player with a hand-made request can make a game's room the
 wrong size before anybody arrives, as they can post any score — a game already
 speaks for its player, and the accounts are ones an admin let in. For the
 same reason a game's code can sit its player in another game's room and

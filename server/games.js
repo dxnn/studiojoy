@@ -224,7 +224,7 @@ export function createGamesApp({
           // signed in: this page is public, and both say when the people
           // here — kids — are online. A room takes nobody signed out anyway.
           playing: player && rooms ? rooms.playing(g.id) : 0,
-          playtime: player ? upcomingPlaytimes(db, g.id).map(({ at, room }) => ({ at, room }))[0] ?? null : null,
+          playtime: player ? upcomingPlaytimes(db, g.id).map(({ at }) => ({ at }))[0] ?? null : null,
         },
         playCount: g.play_count,
         fresh: latest ? Date.now() - Date.parse(latest.at) < NEW_GAME_WINDOW_MS : false,

@@ -367,13 +367,14 @@ test('playtime: the way to make it a game for more than one, then its playtimes 
   rows = withClass(tree, 'overview-playtime');
   assert.equal(rows.length, 1);
 
-  // On now, and in: the way into its own room, and the way out of going.
+  // On now, and in: the way into the game — where a playtime is played, so
+  // that any way in is the playtime — and the way out of going.
   assert.match(textOf(rows[0]), /On now/);
   assert.match(textOf(rows[0]), /You set it up/);
   assert.match(textOf(rows[0]), /Robin and you/);
   const [join] = all(rows[0]).filter((n) => n.tag === 'a');
   assert.equal(textOf(join), 'Join them');
-  assert.equal(join.attrs.href, 'http://games.test/tank/?room=play-4', 'the playtime\'s own room');
+  assert.equal(join.attrs.href, 'http://games.test/tank/', 'the game’s plain address');
   assert.ok(hasClass(rows[0], 'on'));
   assert.ok(buttons(rows[0]).includes('Can’t make it'));
   assert.deepEqual(withClass(rows[0], 'pill').map(textOf), ['You’re in'], 'said as a state, not a button');

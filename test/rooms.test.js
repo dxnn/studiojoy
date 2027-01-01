@@ -168,6 +168,21 @@ test('the studio keeps the room: who is here, what each said, what all share', a
   assert.equal((await c.next((m) => m.e === 'still here')).from, id(2));
 });
 
+// A playtime had a room of its own until 2027-01-01, and somebody who opened
+// the game any other way was not in it (Dann: "any way someone joins they
+// end up in the playtime"). A link to one, kept in a notification, is a way
+// into the game like any other.
+test('a playtime’s old link leads to the game’s room, and makes none beside it', async (t) => {
+  const { app, games } = await studio(t);
+  const [one, two] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  const a = connect(games, one);
+  assert.equal((await a.next(is('welcome'))).room, 'open-1');
+  const b = connect(games, two, '?room=play-7');
+  const welcome = await b.next(is('welcome'));
+  assert.deepEqual([welcome.room, welcome.players.length], ['open-1', 2]);
+  assert.deepEqual(games.rooms.list().map((r) => r.room), ['open-1']);
+});
+
 test('seats: a room fills, the next opens, and an account has one seat', async (t) => {
   const { app, games } = await studio(t);
   const [one, two, three] = await Promise.all([1, 2, 3].map((n) => player(app, games, n)));
