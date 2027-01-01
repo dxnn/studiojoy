@@ -50,6 +50,19 @@
   white-space: nowrap;
 }
 .card .csub { font-size: 11.5px; color: var(--muted); }
+/* The card that is not there yet: a picture the game could wear (pics-hear.js,
+   dressingSection). A button, so it gives up a button's own dress. */
+button.card.dashed {
+  align-items: stretch;
+  border-style: dashed;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-height: 0;
+}
+button.card.dashed:hover { background: var(--hover); }
+.card.dashed .cpic { background: none; color: var(--muted-hi); }
 
 /* A section label with a control at its right-hand end. The label keeps the
    padding it has everywhere else, so the row only has to close the right. */

@@ -1367,7 +1367,8 @@ rows, sounds over music; the open one's *sound editor* — or a player, for one
 not made here — opens under its own row, closed by the same row. Each has its
 maker at the top. Pics'
 is three buttons rather than a dialog — **Draw a picture**, **Upload a
-picture** straight into the device's own picker, and **Add from the studio**,
+picture** straight into the device's own picker, and **Grab a picture**
+(*Add from the studio* until 2027-01-01),
 the *shelf* (below) with every kind on it at once. Every way into Pics adds a
 picture, so a dialog there was a menu whose every road led to one of three
 places anyway; Code's *Add a file*, which really does choose between kinds,
@@ -1376,16 +1377,24 @@ dialog narrowed to uploading and the sliders — no shelf, which is pictures
 only. The tree is still Code's — a file opened elsewhere still opens under
 Code.
 
-⚠️ **Studio dressing is the one section that shows with nothing in it**, with
-**Add dressing** on its label row. The three are the only files in the studio
-whose *name* is what makes them work, so nothing on any pane could ever have
-said they exist: a game wearing none simply had no section, and the only way
-to learn that a file called `hero.png` would show was to be told. The button
-asks in two steps — which of the three, each with what it dresses and whether
-one is there already, then drawn here on a blank canvas of the right shape,
-brought from the device, or picked off the *shelf* — **Add from the studio**
-again, every kind on it as under Pics, the one shelf whose pick lands under
-the reserved name rather than its own. A picture from the device or the shelf
+⚠️ **Studio dressing is the one section that shows with nothing in it**, and
+it heads the page (Dann, 2027-01-01). The three are the only files in the
+studio whose *name* is what makes them work, so nothing on any pane could
+ever have said they exist: a game wearing none simply had no section, and the
+only way to learn that a file called `hero.png` would show was to be told.
+Each one the game does not wear yet is a **dashed card** in the section's own
+row — its name, what it dresses, the studio's dot on the hero and the icon
+while a game you started lacks them — and pressed it asks how: drawn here on
+a blank canvas of the right shape, brought from the device, or picked off the
+*shelf* — **Grab a picture** again, every kind on it as under Pics, the one
+shelf whose pick lands under the reserved name rather than its own. ⚠️ Once
+it is worn that card is gone: the picture is a card like any other, opened to
+be drawn on, and **Replace…** in its `···` asks the same three ways (and
+*Take it off*). Replace is there because a picture found by its name cannot
+be swapped by adding another: anything else added under Pics lands under its
+own name. Until then a button at the far end of the label — *Add dressing*, then
+*Change dressing* — led to a dialog of the three, which a chat and a gallery
+still have behind **Dressing…**. A picture from the device or the shelf
 is made a `.png` whatever it arrived as and fitted (`asPng`, shared with the
 story guide): the studio looks for these three by name, and a JPEG called
 `hero.png` is a lie the browser happens to forgive. On a game nobody here may
@@ -1536,7 +1545,7 @@ reserved images above — files, written through the file door, so each is a
 version and the games origin can serve two of them — and a chat's or a
 gallery's are rows (§3), put on with `PUT` and taken off with `DELETE`. The
 way in for those two is **Dressing…** in the `···` of the bar, then which of
-the three, then *Upload one*, *Add from the studio* or *Take it off* —
+the three, then *Upload one*, *Grab a picture* or *Take it off* —
 ⚠️ no *Draw it*: the pixel editor opens a file, and they have none. A
 gallery's own picture at the top of its page is a different thing and is
 left as it was. The client holds every project's icon and hero that a list
@@ -1877,7 +1886,7 @@ mood's `···` in the story editor's person inspector, confirming first
 `+ Pick a character from the shelf` / `+ Pick a picture from the shelf` in the
 *Add a file* dialog, beside Upload and Draw — every picture of that kind,
 shipped set and collection together, found by name or maker (forty-two
-pictures is not a strip, ideas/calm-shell.md); and **Add from the studio**
+pictures is not a strip, ideas/calm-shell.md); and **Grab a picture**
 under Pics, which asks for no kind at all and shows all three halves at once,
 because a face, a place and a thing are three folders to the game and one
 shelf to whoever is looking for a dragon — and still pictures only: the

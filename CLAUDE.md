@@ -812,7 +812,7 @@ specified:
   name *and* `tags` — `Triceratops` comes back for *dinosaur*. ⚠️ Its safety
   is the hand-written source list in `bin/pullart.js`, not a filter, and there
   is no moderation queue behind it. Reached from `+ Find a thing to put in`
-  under Code, and from **Add from the studio** under Pics, which names no
+  under Code, and from **Grab a picture** under Pics, which names no
   kind and shows all three halves at once; the interface says **thing** where
   the code says `sprite` and **character** where it says `portrait` (spec/ §6). The svgsilh half is written and **never run** — this
   sandbox cannot reach svgsilh at all (Cloudflare 403) — so the first real

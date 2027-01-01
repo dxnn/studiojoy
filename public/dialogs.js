@@ -690,7 +690,7 @@ export const DIALOGS = {
         // Every kind at once, as under Pictures: a tile, a banner and a
         // little square are three shelves to nobody. The shelf closes itself
         // before it places, so there is nothing to close here.
-        choice('+ Add from the studio', 'A picture from the studio\u2019s shelf.',
+        choice('+ Grab a picture', 'A picture from the studio\u2019s shelf.',
           () => {
             S.dialog = {
               kind: 'pick-picture',

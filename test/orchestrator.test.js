@@ -811,10 +811,11 @@ test('the context carries the tree and the brief, and the pin rides the last mes
   // Code-only "Add a file" dialog is not where a kid goes for either.
   assert.match(system, /"Draw a picture"/);
   assert.match(system, /up to 256 a side/, 'what the editor draws, not the 1024 it opens');
-  assert.match(system, /"Add from the studio"/, 'the shelf, big set and all');
+  assert.match(system, /"Grab a picture"/, 'the shelf, big set and all');
   assert.match(system, /"Make a sound"/);
   assert.match(system, /"Upload a picture" and "Upload a sound"/);
-  assert.match(system, /"Add dressing"/);
+  // The section's own name, since its button went (2027-01-01).
+  assert.match(system, /"Studio dressing"/);
   // The three reserved images, by their exact names: a helper that has not
   // heard of them files a wallpaper under assets/images/ where nothing looks.
   // hero.png alone would match the sprite example above, so the bar rides in.

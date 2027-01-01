@@ -272,14 +272,14 @@ test('a chat and a gallery are dressed from their ···, by the dialog a game i
   assert.deepEqual(names(dialogFor({ kind: 'add-dressing' })), SLOTS.map((slot) => client.DRESSING[slot].name));
   assert.deepEqual(
     names(dialogFor({ kind: 'dressing', slot: 'hero' })),
-    ['+ Upload one', '+ Add from the studio', 'Take it off'],
+    ['+ Upload one', '+ Grab a picture', 'Take it off'],
     'no drawing without a tree; and what is worn can be taken off',
   );
-  assert.deepEqual(names(dialogFor({ kind: 'dressing', slot: 'icon' })), ['+ Upload one', '+ Add from the studio']);
+  assert.deepEqual(names(dialogFor({ kind: 'dressing', slot: 'icon' })), ['+ Upload one', '+ Grab a picture']);
   open(row('tank', 'game', { hero: true }));
   assert.deepEqual(
     names(dialogFor({ kind: 'dressing', slot: 'hero' })),
-    ['+ Draw it', '+ Upload one', '+ Add from the studio'],
+    ['+ Draw it', '+ Upload one', '+ Grab a picture'],
     'a game’s is a file: drawn in the editor, deleted under Pictures',
   );
   S.project = null;

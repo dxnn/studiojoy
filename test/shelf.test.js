@@ -1,4 +1,4 @@
-// The shelf as a dialog (spec.md §6): what *Add from the studio* puts in its
+// The shelf as a dialog (spec.md §6): what *Grab a picture* puts in its
 // grid, given the three halves. The stand-in refuses the network on purpose;
 // here it is handed the halves instead, because what the shelf shows *given*
 // an index is the whole question. Two rules, each paid for once: the shelf is
@@ -105,7 +105,7 @@ test('the dialog is titled for its kind unless the opener says otherwise', async
   const title = (node) => all(node).find((n) => n.tag === 'h2').textContent;
   assert.equal(title((await shelf({ art: 'portrait' })).node), 'Pick a character');
   assert.equal(title((await shelf({ art: 'portrait', title: 'Pick a face' })).node), 'Pick a face');
-  assert.equal(title((await shelf()).node), 'Add from the studio');
+  assert.equal(title((await shelf()).node), 'Grab a picture');
 });
 
 // The guide's strip has no labels and no cap, so order is all it has.

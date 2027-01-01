@@ -10,6 +10,8 @@ import {
 
 // ⚠️ Before main.js, which reads `document` on the way in.
 install();
+// An open ··· is placed a frame later (main.js, placeMenu).
+globalThis.requestAnimationFrame = () => 0;
 
 // ⚠️ A picture card fetches its own thumbnail — the one render in the studio
 // that reaches the network on purpose. Answered with a 404 rather than left
@@ -25,7 +27,7 @@ globalThis.fetch = async (url) => {
 
 const { S } = await import('../public/main.js');
 const { renderPicsMode, renderHearMode } = await import('../public/pics-hear.js');
-const { renderOpenFile } = await import('../public/files-tab.js');
+const { renderOpenFile, fileMore } = await import('../public/files-tab.js');
 const { dialogFor } = await import('../public/dialogs.js');
 const { renderPlayerControls } = await import('../public/preview-player.js');
 const { SLOTS, DRESSING } = await import('../public/dressing.js');
@@ -64,7 +66,8 @@ test('what lights up is what can be clicked', () => {
 
 test('a picture opens on one click, with nothing selected on the way', async () => {
   const tree = pics([picture('assets/images/tree.png')]);
-  const card = withClass(tree, 'card')[0];
+  // The game's own picture, under the dressing it does not wear yet.
+  const card = withClass(tree, 'card').find((c) => textOf(c).startsWith('tree'));
   asked.length = 0;
   // The card guards against a click that landed on its ···, so the event has
   // to answer closest().
@@ -76,21 +79,62 @@ test('a picture opens on one click, with nothing selected on the way', async () 
   );
 });
 
-test('studio dressing is offered to a game wearing none', () => {
-  const tree = pics([picture('assets/images/tree.png')]);
-  assert.ok(labels(tree).includes('Studio dressing'), 'the section is there with nothing in it');
-  const add = all(tree).find((n) => n.textContent === 'Add dressing');
-  assert.ok(add && pressable(add), 'and a way in');
+// The three are on the page itself, at its head (Dann, 2027-01-01): a button
+// at the far end of the label led to a dialog of them until then.
+const dashed = (tree) => withClass(tree, 'card').filter((c) => hasClass(c, 'dashed'));
+
+test('studio dressing heads the page, a dashed card for each picture the game does not wear yet', () => {
+  let tree = pics([picture('assets/sprites/ship.png')]);
+  assert.equal(labels(tree)[0], 'Studio dressing', 'first, over the game’s own pictures');
+  assert.deepEqual(dashed(tree).map((c) => textOf(withClass(c, 'cname')[0])), ['chat', 'hero', 'icon']);
+  assert.deepEqual(dashed(tree).map((c) => textOf(withClass(c, 'csub')[0])), SLOTS.map((slot) => DRESSING[slot].what));
+  assert.equal(all(tree).some((n) => /dressing$/.test(n.textContent) && n.tag === 'button'), false, 'no button to a dialog of them');
+  // Pressed, it asks how: drawn, uploaded or grabbed.
+  const hero = dashed(tree).find((c) => textOf(c).startsWith('hero'));
+  assert.ok(pressable(hero));
+  assert.match(hero.attrs.title, /^Over the conversation\n/);
+  press(hero);
+  assert.deepEqual(S.dialog, { kind: 'dressing', slot: 'hero' });
+  S.dialog = null;
+
+  // ⚠️ Once it is worn the card that set it up is gone: the picture is a card
+  // like any other, opened to be drawn on.
+  tree = pics([picture('assets/sprites/ship.png'), picture('hero.png')]);
+  assert.deepEqual(dashed(tree).map((c) => textOf(withClass(c, 'cname')[0])), ['chat', 'icon']);
+  const cards = withClass(tree, 'card').map((c) => textOf(withClass(c, 'cname')[0]));
+  assert.deepEqual(cards.slice(0, 3), ['hero', 'chat', 'icon'], 'what is worn, then what is not');
+  tree = pics(SLOTS.map((slot) => picture(`${slot}.png`)));
+  assert.equal(dashed(tree).length, 0);
+
+  // The two the games page shows a game in wear the studio's dot while a
+  // game you started lacks them, and the third never does.
+  pics([]);
+  S.project.originator = true;
+  tree = renderPicsMode();
+  assert.deepEqual(dashed(tree).map((c) => withClass(c, 'quest-dot').length), [0, 1, 1]);
+});
+
+test('a picture the game wears is replaced from its ···, by the ways it was made', () => {
+  pics([picture('hero.png'), picture('assets/sprites/ship.png')]);
+  const item = (path, text) => {
+    S.menu = `file:${path}`;
+    return all(fileMore(path)).find((n) => hasClass(n, 'menu-item') && textOf(n) === text);
+  };
+  assert.equal(item('assets/sprites/ship.png', 'Replace…'), undefined, 'a sprite is not found by its name');
+  press(item('hero.png', 'Replace…'));
+  assert.deepEqual(S.dialog, { kind: 'dressing', slot: 'hero' });
+  S.dialog = null;
+  S.menu = null;
 });
 
 test('nothing is offered where it could not be taken up', () => {
   // An archived game, or somebody else's: an empty section here would be an
-  // offer with no button under it.
+  // offer with nothing under it.
   const tree = pics([picture('assets/images/tree.png')], { canEdit: false });
   assert.equal(labels(tree).includes('Studio dressing'), false);
   const worn = pics([picture('hero.png')], { canEdit: false });
   assert.ok(labels(worn).includes('Studio dressing'), 'dressing already worn still shows');
-  assert.equal(all(worn).some((n) => n.textContent === 'Add dressing'), false);
+  assert.equal(dashed(worn).length, 0);
 });
 
 test('the dressing a game already wears says what it dresses', () => {
@@ -141,7 +185,7 @@ test('a dressing is drawn here, brought from the device, or picked off the shelf
   // The shelf, by the words Pics' own button uses, and every kind on it: a
   // tile, a banner and a little square are three shelves to nobody. What sets
   // it apart is where a pick lands — under the reserved name, not its own.
-  const shelf = choices.find((c) => withClass(c, 'cname')[0].textContent === '+ Add from the studio');
+  const shelf = choices.find((c) => withClass(c, 'cname')[0].textContent === '+ Grab a picture');
   assert.ok(shelf, 'the shelf is offered');
   shelf.click();
   assert.equal(S.dialog.kind, 'pick-picture');
@@ -249,7 +293,7 @@ test('Pics keeps the conventions every surface keeps', () => {
 });
 
 test('a picture card opens by handing back its promise', async () => {
-  const [card] = withClass(pics([picture('assets/images/tree.png')]), 'card');
+  const card = withClass(pics([picture('assets/images/tree.png')]), 'card').find((c) => textOf(c).startsWith('tree'));
   const out = press(card);
   assert.equal(typeof out?.then, 'function', 'returned, not fired');
   await out;

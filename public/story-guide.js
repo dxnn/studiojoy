@@ -467,7 +467,7 @@ const TITLES = { portrait: 'Pick a character', background: 'Pick a picture', spr
 // shelf to whoever is looking for a dragon. ⚠️ All three, not the whole
 // index: the standard set lists the example's page-turn *sound* beside its
 // pictures, and a shelf that took everything put a .wav in a grid of faces.
-const ALL_KINDS = 'Add from the studio';
+const ALL_KINDS = 'Grab a picture';
 const PICTURES = Object.keys(TITLES);
 
 // The shelf as a dialog (spec.md §6): every picture of one kind — all three

@@ -285,6 +285,9 @@ export function fileMore(path, key = `file:${path}`) {
     !frozen() && { text: 'Rename…', onPick: () => { S.dialog = { kind: 'rename-file', path }; render(); } },
     { text: 'Duplicate…', title: 'In this game, into another one, or a picture into the studio\'s collection', onPick: () => { S.dialog = { kind: 'duplicate-file', path }; render(); } },
     !frozen() && picture && { text: 'Modify image…', title: 'Crop it, resize it or use the game’s colours — in place', onPick: () => { S.dialog = { kind: 'modify-image', path }; render(); } },
+    // A picture the game wears (dressing.js) is found by its name, so another
+    // in its place is asked for here: the same three ways it was first made.
+    !frozen() && slotOf(path) && { text: 'Replace…', title: 'Another in its place: draw it, upload one or grab one', onPick: () => { S.dialog = { kind: 'dressing', slot: slotOf(path) }; render(); } },
     !frozen() && { text: 'Delete…', danger: true, onPick: () => { S.dialog = { kind: 'delete-file', path }; render(); } },
   ], { label: `More about ${path}` });
 }

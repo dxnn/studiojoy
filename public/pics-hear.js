@@ -3,17 +3,20 @@
 // click; a sound opens its editor under its own row, and a character their
 // fields under the cards — in place, since there is no other pane to put them.
 
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import {
   SPRITE_DIR, IMAGE_DIR, SOUND_DIR, MUSIC_DIR, pickToUpload,
 } from './upload.js';
+import { needsDressing, questDot } from './quests.js';
 import { pictureInto, playButton, renderPersonInspector } from './story-form.js';
 import { itemsOf, itemPath } from './adventure-editor.js';
 import {
   S, frozen, sizeText, render, hasEditor,
 } from './main.js';
 import { chooseFile, closeOpenFile } from './files.js';
-import { RESERVED_IMAGES, DRESSING, slotOf } from './dressing.js';
+import {
+  RESERVED_IMAGES, DRESSING, SLOTS, slotOf, fileOf,
+} from './dressing.js';
 import { fileMore, renderOpenFile, renderMedia } from './files-tab.js';
 import { renderSoundEditor, createSound } from './sound-editor.js';
 import { plural } from './history.js';
@@ -68,35 +71,39 @@ function personCard(person) {
   h('div', { class: 'csub', text: plural(person.moods.length, 'mood') }));
 }
 
-// Studio dressing is the one section that shows with nothing in it (spec.md
-// §6). The three pictures a game can wear are the studio's rather than the
-// game's, and a game wearing none had no way of saying they exist: the section
-// was simply absent, so the only way to find out about hero.png was to be told
-// its name. The button is the way in and the dialog is where each is explained.
-function dressingSection(pictures, take) {
+// Studio dressing heads the page (Dann, 2027-01-01), and is the one section
+// that shows with nothing in it (spec.md §6): the three pictures a game can
+// wear are the studio's rather than the game's, and a game wearing none had
+// no way of saying they exist. Each one it does not wear yet is a dashed card
+// in the same row — what it is, and pressed, the three ways to make it
+// (dialogs.js, `dressing`): drawn, uploaded or grabbed. ⚠️ Gone once it is
+// worn: from then on the picture is a card like any other — opened to be
+// drawn on, and replaced, by the same three ways, from its ··· (files-tab.js,
+// fileMore). A button at the far end of the label led to a dialog of these
+// until then, and was small and a long way off.
+function dressingSection(p, pictures, take) {
   const cards = pictures.filter((f) => RESERVED_IMAGES.includes(f.path))
     .map((f) => pictureCard({
       path: take(f).path, name: baseName(f.path), sub: DRESSING[slotOf(f.path)].what,
     }));
-  // On a game nobody here may change, an empty section is an offer that cannot
-  // be taken up.
-  if (frozen() && cards.length === 0) return [];
+  // The two the games page shows a game in wear the studio's dot while a
+  // game you started lacks them: where the trail ends (quests.js).
+  const dot = (slot) => (slot !== 'chat' && needsDressing(p) ? questDot('Not dressed yet: a hero and an icon') : null);
+  // On a game nobody here may change, these are offers that cannot be taken up.
+  const missing = frozen() ? [] : SLOTS.filter((slot) => !pictures.some((f) => f.path === fileOf(slot)))
+    .map((slot) => h('button', {
+      class: 'card dashed',
+      title: `${DRESSING[slot].name}\nasks how: draw it, upload one or grab one\n${DRESSING[slot].hint}`,
+      'aria-label': DRESSING[slot].name,
+      onclick: () => { S.dialog = { kind: 'dressing', slot }; render(); },
+    },
+    h('div', { class: 'cpic' }, icon('plus', 32)),
+    h('div', { class: 'crow' }, h('div', { class: 'cname', text: fileOf(slot).replace('.png', '') }), dot(slot)),
+    h('div', { class: 'csub', text: DRESSING[slot].what })));
+  if (cards.length + missing.length === 0) return [];
   return [
-    h('div', { class: 'section-row' },
-      h('div', { class: 'section-label', text: 'Studio dressing' }),
-      frozen() ? null : h('button', {
-        class: 'quiet tiny',
-        text: cards.length === RESERVED_IMAGES.length ? 'Change dressing' : 'Add dressing',
-        title: 'The three pictures a game wears in the studio',
-        onclick: () => { S.dialog = { kind: 'add-dressing' }; render(); },
-      })),
-    cards.length
-      ? h('div', { class: 'cards' }, cards)
-      : h('div', {
-        class: 'pad muted',
-        text: 'None yet. A game can wear three pictures of its own: one behind the '
-          + 'conversation, one over it, and a little one beside its name.',
-      }),
+    h('div', { class: 'section-label', text: 'Studio dressing' }),
+    h('div', { class: 'cards' }, cards, missing),
   ];
 }
 
@@ -114,7 +121,7 @@ export function renderPicsMode() {
   const section = (label, cards) => (cards.length
     ? [h('div', { class: 'section-label', text: label }), h('div', { class: 'cards' }, cards)]
     : []);
-  const parts = [];
+  const parts = [...dressingSection(S.project, pictures, take)];
   const story = hasEditor('story') ? S.story?.model : null;
   if (story) {
     parts.push(...section('Characters', story.cast.map(personCard)));
@@ -157,7 +164,6 @@ export function renderPicsMode() {
     parts.push(...section('Pictures', pictures.filter((f) => inDir(f, IMAGE_DIR))
       .map((f) => pictureCard({ path: take(f).path, name: baseName(f.path), sub: sizeText(f.size) }))));
   }
-  parts.push(...dressingSection(pictures, take));
   parts.push(...section('Other pictures', pictures.filter((f) => !covered.has(f.path))
     .map((f) => pictureCard({ path: f.path, name: f.path, sub: sizeText(f.size) }))));
   return [
@@ -176,18 +182,18 @@ export function renderPicsMode() {
         onclick: () => pickToUpload('image/*'),
       }),
       frozen() ? null : h('button', {
-        class: 'quiet tiny', text: 'Add from the studio',
+        class: 'quiet tiny', text: 'Grab a picture',
         title: 'Characters, places and things the studio already has',
         onclick: () => { S.dialog = { kind: 'pick-picture', art: null }; render(); },
       })),
     h('div', { class: 'pics scroll', 'data-scroll': 'pics' },
-      // Said over the dressing section rather than instead of it: a game with
-      // no pictures at all is exactly the one that has never been told what
-      // the three it can wear are.
+      parts,
+      // Said under the dressing section rather than instead of it: a game
+      // with no pictures at all is exactly the one that has never been told
+      // what the three it can wear are.
       pictures.length ? null : h('div', {
         class: 'pad muted', text: 'No pictures yet. Draw one, or ask a helper what the game needs.',
-      }),
-      parts),
+      })),
   ];
 }
 
