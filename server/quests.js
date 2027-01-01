@@ -26,12 +26,17 @@ import { isDressed, wears } from './dressing.js';
 import { readFileAt } from './files/tree.js';
 import { parseConfigFile } from '../public/config-file.js';
 import {
-  payQuest, chipsOn, stashOf, JOY_MOST,
+  payQuest, chipsOn, stashOf, trophyOf,
 } from './joy.js';
 
-// What the steps of a ladder pay, the first to the fourth.
+// What the steps of a ladder pay, the first to the fourth — unless the quest
+// says its own (`chips`, `experience`): a trophy costs fifty chips to make, so
+// making one pays like the hard thing it is (Dann, 2027-01-01).
 export const QUEST_CHIPS = [2, 5, 10, 20];
 export const QUEST_EXPERIENCE = [10, 25, 50, 100];
+const pays = (q, i) => ({
+  chips: q.chips?.[i] ?? QUEST_CHIPS[i], experience: q.experience?.[i] ?? QUEST_EXPERIENCE[i],
+});
 
 // Rank n starts at 25·n·(n−1) experience: 0, 50, 150, 300, 500… each rank a
 // little further than the last.
@@ -58,7 +63,16 @@ export const QUESTS = [
   { id: 'tweaked', about: 'yours', steps: [1, 5, 10, 20], name: (n) => `Tweak ${games(n)} in Test, and save` },
   { id: 'players', about: 'yours', steps: [1, 3, 5, 10], name: (n) => (n === 1 ? 'Somebody else plays your game' : `${n} other people play your games`) },
   { id: 'put', about: 'yours', steps: [10, 50, 100, 200], name: (n) => `Put ${n} chips on achievements` },
-  { id: 'trophies', about: 'yours', steps: [1, 3, 5, 10], name: (n) => (n === 1 ? 'Make a trophy' : `Make ${n} trophies`) },
+  {
+    id: 'trophies', about: 'yours', steps: [1, 3, 5, 10], chips: [20, 20, 20, 20],
+    name: (n) => (n === 1 ? 'Make a trophy' : `Make ${n} trophies`),
+  },
+  {
+    id: 'silver', about: 'yours', steps: [1], chips: [35], experience: [50], name: () => 'Make a silver trophy',
+  },
+  {
+    id: 'gold', about: 'yours', steps: [1], chips: [50], experience: [100], name: () => 'Make a gold trophy',
+  },
   { id: 'helped', about: 'helping', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Help with somebody else’s game' : `Help with ${n} games`) },
   { id: 'gallery', about: 'helping', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Put a thing in a gallery' : `Put ${n} things in galleries`) },
   { id: 'gear', about: 'you', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Draw a piece of gear' : `Draw ${n} pieces of gear`) },
@@ -120,6 +134,8 @@ export async function tallyFor(db, gamesDir, userId) {
   // A game still in Game Design is not a kind of game yet.
   const kinds = new Set(mine.map((p) => p.type).filter((type) => type !== 'design' && type !== ''));
   const wear = db.prepare('SELECT wear_head, wear_body, wear_legs FROM users WHERE id = ?').get(userId);
+  // What each achievement of theirs with chips on it has become, if anything.
+  const ranks = mine.flatMap((p) => [...chipsOn(db, p.id).values()]).map(trophyOf);
   return {
     dressed: facts.filter((f) => f.dressed).length,
     published: mine.filter((p) => p.published === 1).length,
@@ -142,7 +158,9 @@ export async function tallyFor(db, gamesDir, userId) {
       userId, userId, userId, userId),
     put: one(db,
       'SELECT COALESCE(-SUM(delta), 0) AS n FROM ledger WHERE user_id = ? AND currency = \'chips\' AND why = \'put\'', userId),
-    trophies: mine.reduce((n, p) => n + [...chipsOn(db, p.id).values()].filter((chips) => chips >= JOY_MOST).length, 0),
+    trophies: ranks.filter(Boolean).length,
+    silver: ranks.filter((rank) => rank === 'silver' || rank === 'gold').length,
+    gold: ranks.filter((rank) => rank === 'gold').length,
     // Somebody else's game you are an editor of, or have asked its builder
     // for something in (routes/projects.js, hasHelped).
     helped: one(db,
@@ -170,16 +188,29 @@ export async function tallyFor(db, gamesDir, userId) {
 
 // Every step the tally has reached and nobody has been paid for, paid — its
 // row, its chips — in one transaction; what was paid, for the studio to say.
+// ⚠️ A step done when it paid less is topped up to what it pays now, as joy
+// is (server/joy.js): paid up to what it gives, never twice. `raised` marks
+// one, which is chips for something done a while ago and no new experience.
 export function settleQuests(db, userId, tally, now = new Date()) {
   return tx(db, () => {
-    const done = new Set(db.prepare('SELECT quest, step FROM quests WHERE user_id = ?').all(userId)
-      .map((r) => `${r.quest}:${r.step}`));
+    const paid = new Map(db.prepare('SELECT quest, step, chips FROM quests WHERE user_id = ?').all(userId)
+      .map((r) => [`${r.quest}:${r.step}`, r.chips]));
     const fresh = [];
     for (const q of QUESTS) {
       q.steps.forEach((step, i) => {
-        if ((tally[q.id] ?? 0) < step || done.has(`${q.id}:${step}`)) return;
-        const chips = QUEST_CHIPS[i];
-        const experience = QUEST_EXPERIENCE[i];
+        const { chips, experience } = pays(q, i);
+        const had = paid.get(`${q.id}:${step}`);
+        if (had !== undefined) {
+          if (chips <= had) return;
+          db.prepare('UPDATE quests SET chips = ? WHERE user_id = ? AND quest = ? AND step = ?')
+            .run(chips, userId, q.id, step);
+          payQuest(db, userId, chips - had, now);
+          fresh.push({
+            id: q.id, step, name: q.name(step), chips: chips - had, experience: 0, raised: true,
+          });
+          return;
+        }
+        if ((tally[q.id] ?? 0) < step) return;
         db.prepare(
           'INSERT INTO quests (user_id, quest, step, chips, experience, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         ).run(userId, q.id, step, chips, experience, now.toISOString());
@@ -221,8 +252,7 @@ export async function questsFor(db, gamesDir, userId, now = new Date()) {
       name: q.name(q.steps[i]),
       have: tally[q.id] ?? 0,
       need: q.steps[i],
-      chips: QUEST_CHIPS[i],
-      experience: QUEST_EXPERIENCE[i],
+      ...pays(q, i),
       // How many of its steps are behind them, and whether that is all.
       steps: at < 0 ? q.steps.length : at,
       of: q.steps.length,

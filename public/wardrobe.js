@@ -153,6 +153,8 @@ function startDrawing(slot) {
   render();
 }
 
+const toGear = () => document.getElementById('wardrobe-gear')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
 // Changing a piece you made: the drawing starts as it is now, and saving it
 // makes its next version.
 async function startChanging(g) {
@@ -401,7 +403,11 @@ export function renderWardrobe() {
       text: 'Chips come every Monday and from quests. Put them on your achievements, under Edit: fifty makes a trophy.',
     }),
     // Your rank and the quests nearest done (quests.js), then what you wear.
-    questSection(st),
+    // The two that are done on this very page say where on it (quests.js).
+    questSection(st, {
+      gear: left > 0 ? { title: 'Draw a head, here', go: () => startDrawing('head') } : { title: 'Your gear, further down', go: toGear },
+      figure: { title: 'Your gear, further down', go: toGear },
+    }),
     h('section', { class: 'wardrobe-you' },
       avatarFigure(data.wearing, { size: 'big' }),
       h('div', { class: 'col' }, ...SLOTS.map(wearRow))),
@@ -409,7 +415,7 @@ export function renderWardrobe() {
 
     games.length ? h('section', {}, h('h3', { text: 'Games you have published' }), gameLinks(games)) : null,
 
-    h('section', {},
+    h('section', { id: 'wardrobe-gear' },
       h('h3', { text: 'Gear you made' }),
       made.length ? h('div', { class: 'gear-grid' }, ...made.map((g) => piece(g))) : null,
       left > 0

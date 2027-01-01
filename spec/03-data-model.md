@@ -862,18 +862,25 @@ PK `(user_id, what, project_id)`: once a person a game.
 
 **Quests** (`server/quests.js`, ideas/quests.md; Dann, 2026-12-28). A quest
 is a ladder — dress 1 game, then 5, 10, 20 — and the step somebody is on is
-the first number they have not reached. Eighteen exist and all are open at
-once: they are a list of the right things to do, not a path. Eleven are about
+the first number they have not reached. Twenty exist and all are open at
+once: they are a list of the right things to do, not a path. Thirteen are about
 the games a person **started** (dressed, published, kinds of game, three
 achievements, a quiz's questions, levels, a story's scenes, a tweak saved
-under Play, other people playing, chips put on, trophies made), two about
+under Play, other people playing, chips put on, trophies made, a silver one,
+a gold one), two about
 **helping** (somebody else's game, a thing in a gallery) and five about the
 person (gear drawn, a whole figure worn, minutes played together, achievements
 earned in other people's games, joy earned).
 
 A step pays **chips** — 2, 5, 10, 20 for a ladder's first to fourth — as a
 `ledger` row with `why = 'quest'`, and **experience** — 10, 25, 50, 100 —
-which nothing spends. A person's **rank** is where their experience has got
+which nothing spends. A quest may say its own (Dann, 2027-01-01): a trophy
+costs fifty chips to make, so every step of *Make a trophy* pays 20, *Make a
+silver trophy* 35 and *Make a gold trophy* 50 — one step each, with 50 and
+100 experience. ⚠️ A step done when it paid less is topped up to what it
+pays now, once (`settleQuests`: the row's `chips` is what was paid, and the
+difference goes to the stash with `raised` on the answer and no experience
+twice) — as joy is paid up to what an achievement gives. A person's **rank** is where their experience has got
 to: rank *n* starts at `25·n·(n−1)`, so 0, 50, 150, 300, 500. ⚠️ So the
 weekly grant is no longer the only thing that makes chips, and a quest's
 chips land in a stash that is already full: fifty is where the *week* stops,

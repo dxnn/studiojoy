@@ -141,18 +141,47 @@ test('your page says your rank, and the quests nearest done first', () => {
   assert.match(textOf(withClass(page, 'quest').at(-1)), /Done/);
   assert.equal(textOf(more()), 'Only the nearest');
 
-  // Dressing is one the studio can take you to: the game that needs it.
-  const dressed = withClass(page, 'quest').find((n) => textOf(n).startsWith('dressed'));
-  const go = all(dressed).find((n) => n.tag === 'button');
-  assert.match(go.attrs.title, /Open bare on Pictures/);
-  assert.equal(all(withClass(page, 'quest')[0]).some((n) => n.tag === 'button'), false, 'nowhere in particular, no button');
+  // Every quest still open has somewhere to go (Dann, 2027-01-01): the game
+  // it is about on the right page, a new game when none of yours fits…
+  const goOf = (id) => all(withClass(page, 'quest').find((n) => textOf(n).startsWith(id)))
+    .find((n) => (n.tag === 'button' || n.tag === 'a') && textOf(n) === 'Go');
+  assert.match(goOf('dressed').attrs.title, /Open bare on Pictures/);
+  assert.match(goOf('published').attrs.title, /Open bare on its Overview, where Publish is/);
+  assert.match(goOf('rules').attrs.title, /Open bare on Achievements/);
+  assert.match(goOf('players').attrs.title, /Open bare on its Overview, where its link is/);
+  assert.match(goOf('questions').attrs.title, /Start a new game/, 'no quiz of yours: a new game');
+  assert.equal(goOf('figure'), undefined, 'done is done');
+  press(goOf('questions'));
+  assert.deepEqual(S.dialog, { kind: 'new-project', what: 'game' });
+  S.dialog = null;
+
+  // …a game of the right type on its own editor, the games page in a tab of
+  // its own, a place of the studio, and what your own page says of itself.
+  S.projects = [game('bare'), game('ask', { type: 'quiz' }), game('out', { type: 'rollball', published: true })];
+  S.me = { id: 1, games_url: 'http://games.test' };
+  S.quests.quests = [quest('questions', 5, 10), quest('levels', 1, 3), quest('gold', 0, 1), quest('earned', 1, 5),
+    quest('helped', 0, 1), quest('gear', 0, 1)];
+  let drew = 0;
+  page = questSection(st, { gear: { title: 'Draw a head, here', go: () => { drew += 1; } } });
+  assert.match(goOf('questions').attrs.title, /Open ask where they are made/);
+  assert.match(goOf('levels').attrs.title, /Open out where they are made/);
+  assert.match(goOf('gold').attrs.title, /Open out on Achievements, where chips go on/);
+  assert.deepEqual([goOf('earned').tag, goOf('earned').attrs.href, goOf('earned').attrs.target], ['a', 'http://games.test/', '_blank']);
+  assert.match(goOf('helped').attrs.title, /ones you can help with/);
+  press(goOf('gear'));
+  assert.equal(drew, 1);
+  assert.equal(withClass(page, 'quest').every((n) => all(n).some((k) => textOf(k) === 'Go')), true, 'a Go on every one');
+
   S.quests = null;
+  S.projects = [];
   assert.equal(questSection({}), null, 'nothing until the studio has said');
 });
 
 test('what a read has just paid is said in one line', () => {
   assert.equal(doneWords([{ name: 'Dress a game', chips: 2 }]), 'Quest done — Dress a game. 2 chips for your stash.');
   assert.equal(doneWords([{ name: 'a', chips: 2 }, { name: 'b', chips: 5 }]), '2 quests done. 7 chips for your stash.');
+  // A step done a while ago that pays more now is not done again.
+  assert.equal(doneWords([{ name: 'Make a trophy', chips: 18, raised: true }]), 'A quest you did pays more now. 18 chips for your stash.');
 });
 
 test('a trophy case is the best first, and nothing at all when empty', () => {

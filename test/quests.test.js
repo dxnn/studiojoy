@@ -136,6 +136,24 @@ test('everything done before the first ask is paid at once', async (t) => {
   assert.equal(body.experience, 30);
 });
 
+// ⚠️ Making a trophy paid 2 chips until 2027-01-01 and 20 after: whoever made
+// one before is paid the difference, once, and no experience twice.
+test('a step done when it paid less is topped up to what it pays now, once', async (t) => {
+  const { app, dann } = await studio(t);
+  app.db.prepare(
+    "INSERT INTO quests (user_id, quest, step, chips, experience, created_at) VALUES (?, 'trophies', 1, 2, 10, ?)",
+  ).run(dann.id, new Date().toISOString());
+  const body = await quests(app);
+  assert.deepEqual(body.fresh, [{
+    id: 'trophies', step: 1, name: 'Make a trophy', chips: 18, experience: 0, raised: true,
+  }]);
+  assert.equal(body.stash, 28);
+  assert.equal(body.experience, 10);
+  const again = await quests(app);
+  assert.deepEqual([again.fresh, again.stash], [[], 28]);
+  assert.equal(app.db.prepare("SELECT chips FROM quests WHERE user_id = ? AND quest = 'trophies'").get(dann.id).chips, 20);
+});
+
 test('a tweak saved under Play is counted once a game, on the studio\'s own word', async (t) => {
   const { app, dann } = await studio(t);
   await game(app, 'Tank', 'tank');
@@ -230,8 +248,15 @@ test('an achievement gives fifty joy at most, and is a trophy that more chips ra
   assert.deepEqual((await app.client.json('GET', `/api/users/${pat.id}`)).body.trophies, []);
   assert.deepEqual((await games.client.json('GET', '/_trophies')).body.trophies, []);
 
-  // And making one is a quest of the game's own maker.
+  // And making one is a quest of the game's own maker, which pays like the
+  // hard thing it is (Dann, 2027-01-01): 20 for a trophy, 35 for a silver
+  // one, 50 for a gold — more than the ladder's own 2.
   const body = await quests(app);
+  const paid = (id) => body.fresh.find((f) => f.id === id);
+  assert.deepEqual([paid('trophies').chips, paid('silver').chips, paid('gold').chips], [20, 35, 50]);
+  assert.deepEqual([paid('silver').experience, paid('gold').experience], [50, 100]);
+  assert.deepEqual([quest(body, 'silver').done, quest(body, 'gold').done], [true, true]);
+  assert.equal(quest(body, 'trophies').chips, 20, 'and so does the next step of it');
   assert.equal(quest(body, 'trophies').steps, 1);
   assert.equal(quest(body, 'put').have, 200);
   assert.equal(quest(body, 'put').done, true);

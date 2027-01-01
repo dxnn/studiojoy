@@ -17,6 +17,7 @@ import {
   S, api, say, render, openProject,
 } from './main.js';
 import { wears } from './dressing.js';
+import { openPlace } from './places.js';
 
 // Whether a game is one its dot belongs on: one you started that lacks the
 // two pictures the games page shows it in. What it wears is the list's to
@@ -30,9 +31,11 @@ export const questDot = (title) => h('span', {
   class: 'quest-dot', title, role: 'img', 'aria-label': title,
 });
 
-// What a read has just paid, in one line.
+// What a read has just paid, in one line. `raised` is a step done a while
+// ago that pays more now (server/quests.js): chips, and nothing newly done.
 export function doneWords(fresh) {
   const chips = fresh.reduce((n, f) => n + f.chips, 0);
+  if (fresh.every((f) => f.raised)) return `A quest you did pays more now. ${chips} chips for your stash.`;
   return fresh.length === 1
     ? `Quest done — ${fresh[0].name}. ${chips} chips for your stash.`
     : `${fresh.length} quests done. ${chips} chips for your stash.`;
@@ -60,19 +63,48 @@ export async function loadQuests(said = '') {
   return asking;
 }
 
-// Where a quest is done, for the ones the studio can take you to: the first
-// game it is about, opened on the right surface. Null when there is nowhere
-// in particular.
-function wayTo(q) {
-  if (q.id === 'dressed') {
-    const game = S.projects.find(needsDressing);
-    return game && { title: `Open ${game.name} on Pictures, where it is dressed`, go: () => openProject(game.slug, { view: { mode: 'pics' } }) };
+// Where a quest is done: every one has somewhere (Dann, 2027-01-01). A game
+// it is about, opened on the right page — the first of yours that fits, else
+// a new game; a place of the studio; the games page, in a tab of its own
+// (`href`); or somewhere on your own page, which is the page's to say
+// (`ways`, wardrobe.js). Null only when that somewhere cannot be reached.
+const EDITOR_OF = {
+  questions: { quiz: 'quiz' },
+  levels: { rollball: 'level', knockdown: 'world' },
+  scenes: { 'visual-novel': 'story', adventure: 'adventure' },
+};
+function wayTo(q, ways = {}) {
+  const yours = S.projects.filter((p) => p.kind === 'game' && p.originator && !p.archived && p.type !== 'design');
+  const open = (game, mode, where) => game && {
+    title: `Open ${game.name} ${where}`, go: () => openProject(game.slug, { view: { mode } }),
+  };
+  const fresh = (what) => ({
+    title: `Start a new game${what ? `: ${what}` : ''}`,
+    go: () => { S.dialog = { kind: 'new-project', what: 'game' }; render(); },
+  });
+  const place = (id, title) => ({ title, go: () => openPlace(id) });
+  const catalog = (title) => (S.me?.games_url ? { title: `${title}\nopens in its own tab`, href: `${S.me.games_url}/` } : null);
+  const out = yours.find((p) => p.published);
+  switch (q.id) {
+    case 'dressed': return open(S.projects.find(needsDressing), 'pics', 'on Pictures, where it is dressed') ?? fresh();
+    case 'published': return open(yours.find((p) => !p.published), 'overview', 'on its Overview, where Publish is') ?? fresh();
+    case 'kinds': return fresh('a kind you have not made yet');
+    case 'rules': return open(yours[0], 'achievements', 'on Achievements') ?? fresh();
+    case 'questions': case 'levels': case 'scenes': {
+      const game = yours.find((p) => EDITOR_OF[q.id][p.type]);
+      return open(game, EDITOR_OF[q.id][game?.type], 'where they are made') ?? fresh('one with these in it');
+    }
+    case 'tweaked': return open(yours[0], 'play', 'on Test, where numbers are tried') ?? fresh();
+    case 'players': return open(out ?? yours[0], 'overview', 'on its Overview, where its link is') ?? fresh();
+    case 'put': case 'trophies': case 'silver': case 'gold':
+      return open(out, 'achievements', 'on Achievements, where chips go on')
+        ?? open(yours[0], 'overview', 'on its Overview: chips go on a published game') ?? fresh();
+    case 'helped': return place('games', 'The games: the ones you can help with');
+    case 'gallery': return place('galleries', 'The galleries');
+    case 'together': return catalog('The games page, where what is being played now is');
+    case 'earned': case 'joy': return catalog('The games page, where everybody’s games are');
+    default: return ways[q.id] ?? null;
   }
-  if (q.id === 'tweaked') {
-    const game = S.projects.find((p) => p.kind === 'game' && p.originator && !p.archived && p.type !== 'design');
-    return game && { title: `Open ${game.name} on Test, where numbers are tried`, go: () => openProject(game.slug, { view: { mode: 'play' } }) };
-  }
-  return null;
 }
 
 // How many of the nearest quests show before the rest are asked for.
@@ -80,7 +112,7 @@ const NEAREST = 5;
 
 // Your rank and your quests, on your own page: the nearest to done first,
 // the rest and the finished ones behind the one button that opens them.
-export function questSection(st) {
+export function questSection(st, ways = {}) {
   const q = S.quests;
   if (!q) return null;
   const open = q.quests.filter((x) => !x.done)
@@ -89,16 +121,20 @@ export function questSection(st) {
   const shown = st.allQuests ? open : open.slice(0, NEAREST);
   const more = open.length - NEAREST + done.length;
   const row = (x) => {
-    const way = x.done ? null : wayTo(x);
+    const way = x.done ? null : wayTo(x, ways);
     return h('div', { class: `quest${x.done ? ' done' : ''}` },
       h('span', { class: 'quest-name', text: x.name }),
       x.done
         ? h('span', { class: 'hint muted', text: 'Done' })
         : h('span', { class: 'hint muted mono', text: `${Math.min(x.have, x.need)} / ${x.need}` }),
       x.done ? null : h('span', { class: 'quest-pays hint', text: `${x.chips} chips` }),
-      way ? h('button', {
+      // A link where it is another page of the web, a button where it is a
+      // place of the studio. ⚠️ Returned: it opens a place.
+      !way ? null : way.href ? h('a', {
+        class: 'button quiet tiny', text: 'Go', title: way.title, href: way.href, target: '_blank', rel: 'noopener',
+      }) : h('button', {
         class: 'quiet tiny', text: 'Go', title: way.title, onclick: () => way.go(),
-      }) : null);
+      }));
   };
   const span = q.next - q.from;
   return h('section', { class: 'quests' },
