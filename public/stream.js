@@ -317,9 +317,12 @@ export function applyMessage(data) {
     map.delete(data.agent_id);
   }
   // Whoever said it and wherever it landed, the line under the game's name in
-  // the sidebar now says this. It moves nothing: talk is not a change.
+  // the sidebar now says this — and when, as the list will say it next time
+  // it is read: Lately puts the thing that moved last first, and a game's
+  // line is the last thing said only when that is newer than its files.
   const row = S.projects.find((p) => p.slug === data.project_slug);
   if (row) {
+    row.last_message_at = data.created_at ?? new Date().toISOString();
     row.preview = data.body.slice(0, 80);
     row.preview_from = {
       kind: data.kind, user_id: data.user_id, user_name: data.user_name, agent_id: data.agent_id,

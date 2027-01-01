@@ -144,8 +144,10 @@ test('a message landing elsewhere says which room a press on its row opens: the 
   S.slug = null;
   S.chats = [];
   const [row] = S.projects;
-  applyMessage(message({ id: 20, chat_id: 3 }));
+  applyMessage(message({ id: 20, chat_id: 3, created_at: '2026-12-31T10:00:00.000Z' }));
   assert.deepEqual([row.unread, row.unread_in], [true, 3]);
+  // …and when it was said, which is what orders Lately and picks a game's line.
+  assert.equal(row.last_message_at, '2026-12-31T10:00:00.000Z');
   applyMessage(message({ id: 21, chat_id: 5 }));
   assert.equal(row.unread_in, 5, 'the newest');
   applyMessage(message({ id: 22, chat_id: 3, mentions: [1] }));
