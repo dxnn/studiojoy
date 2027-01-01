@@ -19,10 +19,10 @@ const is = (path) => (p) => p === path;
 
 // One stamp: what to call it, the principle in a kid's words, what makers say
 // about it, the checks, and the asks — each a short label and the request a
-// press drops into the composer.
+// press sends to the builder (public/wizard.js).
 //
 // ⚠️ A name carries no number. Where a stamp falls is the arc's business, and
-// the card writes "Step 3" from its position (public/arc-card.js) — a number
+// the Wizard writes "Step 3" from its position (public/wizard.js) — a number
 // typed in here would be a second truth to keep, and wrong the moment a stamp
 // moves or a type takes a different arc. Nothing else reads a name either:
 // the tests hold ids, so these words are free to change.

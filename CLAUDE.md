@@ -526,15 +526,20 @@ specified:
   service worker each, neither caching anything (§7). The studio's worker has
   one other job: showing a **notification** and handling a press on one, since
   a plain `new Notification` never fires on an installed iOS PWA.
-- **The arc** (`public/arc.js`, `public/arc-card.js`, §6, ideas/doneness.md):
-  how done a game is, apart from published. A game collects **stamps** in its
-  type's order, each a game-making principle in a kid's words with checks the
-  studio ticks from names and asks that land in the composer; the person
-  presses to earn one (`projects.stage`, one at a time), the checks never
-  gate, and the builder is told the stamp in one preamble line. The step
-  the game is on — its principle and checks — is the Overview's *Next step*
-  card, and *Every step* opens them all in place;
-  Building has one line of it, which goes there with them open.
+- **The arc and the Wizard** (`public/arc.js`, `public/wizard.js`, §6,
+  ideas/doneness.md): how done a game is, apart from published. A game
+  collects **stamps** in its type's order, each a game-making principle in
+  a kid's words with checks the studio ticks from names; the person presses
+  to earn one (`projects.stage`, one at a time), the checks never gate, and
+  the builder is told the stamp in one preamble line. The **Wizard**
+  (2027-01-01) is the page that walks it, a page of the Overview: one step,
+  its asks — ⚠️ *sent* to the builder's room, which is never opened — a box,
+  the button that earns it, and the game in a small player. The step is
+  `stepAt`, one function for the Wizard, the Overview's card, the preamble
+  and the route: the stamps held, moved past any the tree plainly has.
+  ⚠️ No chat has a line of it any more. Seen in the MCP browser at 1280 and
+  390 with no helper answering (no key there); never with a live builder,
+  never on a finger.
 - **Four big buttons** (ideas/big-buttons.md, spec/ §6, §17; built
   2026-12-28 from a design the operator drew and agreed): a game is four
   **tabs** — Overview, Chat, Edit, Test — each a coloured tile and a word,
@@ -548,7 +553,12 @@ specified:
   is in, with Join and the link to hand on) and the two soonest
   **playtimes** with *I’m in*, you — and « puts it away.
   *Lately* is ten things, and ⚠️ looking at one never takes it off: opening
-  stamps it, per browser, and the stamp counts as moving. Chat is two cards, the builder's and the
+  stamps it, per browser, and the stamp counts as moving. ⚠️ A press on one
+  lands on what changed (`changeIn`, 2027-01-01): straight into the room
+  holding something unread — the list says which, `unread_in` — or a game's
+  versions when its files changed since this browser was last in it; seen
+  in the MCP browser for the unread half, the versions half only in a test.
+  Chat is two cards, the builder's and the
   humans', each with the last three things said and a box; ⚠️ nothing makes
   a third room any more, and a game that has more keeps them as small
   cards. Test's deck is pause, six speeds, then a tool an icon; beside it
@@ -557,13 +567,32 @@ specified:
   `npm run ui` (2026-12-29), reporting nothing broken.
 - **The Overview** (`public/overview.js`, spec/ §6; as cards since
   2026-12-28): a game's first tab, and the one home of everything that can
-  be done to it. A top card — hero, a sentence from the game's own
-  `SPEC.md` (none made up), type, started, changed, Copy the link, Publish
-  — then Next step, Scores, Versions, Playtimes, Editors (open/closed) and
-  What's inside; Rename, Fork, Archive at the foot. A playtime takes **I'm
-  in** from anybody (`playtime_goers`); ⚠️ who is coming never reaches the
-  games origin. Its choices are `gameChoices`. Not what a new game opens
-  on. Held to 65 of the studio's words (Budgets, below).
+  be done to it. A top card — hero, the game's own sentence (the `tagline`
+  of its `config/words.js`, none made up, a pencil to change it), type,
+  started, changed, Copy the link, Publish — then, in the operator's order
+  (2027-01-01): Playtimes when a time is picked, the Wizard while a step is
+  left, Achievements (a published game's numbers), What's inside, Levels
+  (the newest and who made them), Playtimes when none is picked, Scores,
+  Editors (open/closed), and the Wizard last once done; Rename and Fork at
+  the foot and, at its far end, whatever is red — Archive, or Unpublish on
+  a published game. ⚠️ **A red choice asks first**: a red item of any `···`
+  whose words do not end in `…` goes through the one dialog `sure`
+  (`more()`, `public/main.js`). A playtime takes **I'm in** from anybody
+  (`playtime_goers`); ⚠️ who is coming never reaches the games origin. Its
+  choices are `gameChoices`. Not what a new game opens on. Held to 80 of
+  the studio's words (Budgets, below).
+- **A face, an alias or a name is the way to that person's page**
+  (`toPerson`, `public/person.js`, spec/ §6; 2027-01-01): over a message,
+  on a score, a level's maker, an editor, a thing's adder. ⚠️ Not inside a
+  button, not a helper, and never on the games origin.
+- **Levels have names and makers** (2027-01-01, spec/ §6): `NAMES`, a
+  fourth list in `config/level.js`, written only when a level has one; who
+  made a level is read from the file's history (`server/levels.js`,
+  `GET …/levels`), never kept; rows are dragged into order; a kind of
+  square's sign is a field; *Solid* is *Interaction*. Driven in the MCP
+  browser at 1280 with a mouse — a name, a sign, a drag, Save. ⚠️ The drag
+  is the browser's own, so a finger needs a long press, which nobody has
+  tried; Move earlier and Move later are still in the `···`.
 - **Dressing** (`server/dressing.js`, `public/dressing.js`, spec/ §3, §6;
   2026-12-29): the pictures a project wears — behind its conversation,
   behind its name and on its card, beside its name — as one thing a game, a
@@ -685,12 +714,15 @@ specified:
   card's *joy to earn* and beside your alias; the wardrobe shows both. Driven
   in the MCP browser end to end.
 - **Quests and trophies** (spec/ §3, §6, ideas/quests.md, built 2026-12-28):
-  eighteen ladders of the right things to do — dress a game, then 5, 10, 20
-  — all open at once, most about games you started. A step pays chips (2, 5,
-  10, 20, past the stash's 50) and **experience**, and experience is a
-  person's **rank**. ⚠️ Settled when asked (`GET /api/quests`), so the first
-  ask pays everything already done at once. On the wardrobe, nearest done
-  first; a cyan dot marks a game you started that has no hero or no icon, in
+  twenty-two ladders of the right things to do — dress a game, then 5, 10,
+  20 — all open at once, most about games you started. A step pays chips
+  (2, 5, 10, 20, past the stash's 50; a trophy's quests 20, 35 and 50) and
+  **experience**, and experience is a person's **rank**. ⚠️ Settled when
+  asked (`GET /api/quests`), so the first ask pays everything already done
+  at once. On the wardrobe, nearest done first, each with a **Go** wherever
+  the studio has somewhere to send you, a finished one under a green ✓; ⚠️ a
+  level made in somebody else's game is counted only from 2027-01-01, when
+  the studio began to note it. A cyan dot marks a game you started that has no hero or no icon, in
   Lately, on its card, on Edit and on Pictures. Fifty chips on an achievement is the most joy it
   gives and makes it a **trophy** — bronze, silver at 100, gold at 200 — in
   the **case** of whoever earns it, on their page. ⚠️ A tweak saved under
@@ -829,19 +861,22 @@ specified:
   one pane and on a wide screen neither could be closed. The centre is one
   **mode** at a time (`S.mode`): a tab, or a page inside one (above, *Four
   big buttons*). Edit's pages: a game type's editors (Write, Questions),
-  Pictures, Sounds, Controls, Achievements, Files.
+  Pictures, Sounds, Controls, Achievements, Files, Versions — and a card
+  each for `config/play.js`, `SPEC.md` and `config/words.js`, straight into
+  the file.
   The selected thing's fields open **in place**, under the row or cards they
   belong to, one at a time. Pictures shows every picture by kind (a visual novel's
   Characters and Places, every game's sprites and dressing), opens one full
   width in the pixel editor, and adds one from three buttons rather than a
-  dialog — Draw, Upload (straight into the device's picker) and Add from the
-  studio; Sounds lists sounds over music, a sound's editor under its row; Files is
+  dialog — Draw, Upload (straight into the device's picker) and Grab a
+  picture — and is headed by a card for each dressing the game still
+  lacks; Sounds lists sounds over music, a sound's editor under its row; Files is
   the tree, opening text and config forms — and on a phone an open file takes
   the whole pane, ✕ being the way back to the list; Achievements is the
   achievements editor — the moments a
   rule can wait for read from the game's own code (`saidMoments`, ⚠️ names
   written out only, and never a comment's), beside the ones the preview
-  hears; Scores and Versions are pages of the Overview. Games and Galleries
+  hears; the Wizard and Scores are pages of the Overview. Games and Galleries
   are five groups: started, helped, can help,
   other, archived — ⚠️ *helped* is an editor who did not start it or anybody
   who has asked its builder for something (`helped`, spec/ §6). The pixel editor,
@@ -867,8 +902,13 @@ specified:
   and the Bright pale, which the link's page did not do before. Steps 5–6 of the plan are still to come: the studio collection
   moved into one, games linking to them. A thing takes **reactions** as a
   message does, from anybody signed in, and never behind the link
-  (2026-12-27). Driven in the MCP
-  browser at 1280 and 390; never on a finger, never a real movie. A picture
+  (2026-12-27). A movie's card is its **poster** under a play mark
+  (2027-01-01, `posterOne`, spec/ §4): one frame made by ffmpeg, at the
+  next boot for the movies already there; with no ffmpeg, the movie from a
+  moment in on a plain panel, never the see-through checker. Driven in the MCP
+  browser at 1280 and 390 with a three-second test movie and this laptop's
+  ffmpeg; never on a finger, never a real phone's movie, never the
+  server's older ffmpeg. A picture
   in one is edited in the **photo editor** (2026-10-29: turn, flip, crop,
   Light, Punch; the first bytes kept for *Put the original back*), driven in
   the MCP browser at 1280 with a mouse — ⚠️ never on a finger, and never on a
@@ -913,13 +953,11 @@ Open questions:
   slide between neighbouring drawn buttons — so what is left is the part it
   cannot: whether a finger can hit a pixel, and whether the story editor's
   two tall stacked things are usable. Both are TODO lines.
-- **Does a game need more than one room?** Its address leads to `open-1`;
-  a second is made only when that is full (Tag seats eight) or a playtime
-  is on, which has its own — so somebody who opens the game during a
-  playtime is not with the people who came by its Join. The operator
-  doubts the second is needed.
-- **Guests left with no account in the room** are put out after a minute.
-  With the ten-minute rule they could be left to play on until they stop.
+- **The Overview's word guard**: 80, raised from 65 when the Achievements
+  and Levels cards were asked for, and counted at 79. Trim the page back,
+  or keep 80?
+- **A level's name in the game itself.** The level editor writes `NAMES`;
+  no game reads it yet, so Tag's picker still says *Arena 2*.
 - **Should voice name a server by default?** Unset, it works on one network
   and tells nobody outside anything; two homes need a STUN server in
   `VOICE_ICE_SERVERS`, and whichever is named learns every talker's address.
@@ -950,8 +988,9 @@ Open questions:
 - UI text: the global 50 words a screen holds, with two pages let past it by
   the operator. The **Overview**: its cards (2026-12-28, *don't sweat the 50
   word limit for this, it looks fine*), and a step of its arc opened, where
-  the steps' own words are the point. ⚠️ It is still guarded: at most 65 of
-  the studio's own words with nothing opened, held by
+  the steps' own words are the point. ⚠️ It is still guarded: at most 80 of
+  the studio's own words with nothing opened (65 until 2027-01-01, when two
+  cards were asked for; ⚠️ raised by the agent, not yet agreed), held by
   `test/overview.test.js`, so a new line on that page takes a word from
   somewhere else on it. The game's own words are not counted. And the
   **wardrobe** (2026-12-29), which is a person's whole page — quests, rank,

@@ -123,6 +123,20 @@ galleries are its first user.
   ffmpeg nothing is compressed and everything else is as it was; at boot,
   every gallery file not yet tried is queued, so a studio that gains ffmpeg
   catches up by itself.
+- **A movie's poster** (`posterOne`, 2027-01-01): after its compressed
+  copy, one frame of a movie as a JPEG at most 960 a side — a second in,
+  where a movie has usually stopped being black, and its first frame when
+  it is shorter than that (past the end ffmpeg writes nothing and says
+  nothing) — read from the compressed copy where there is one. It is what a
+  gallery's card shows of a movie: a phone's browser draws nothing of one
+  nobody has played, so a card was the see-through checker. Another media
+  in the store, through `putMedia`, kept only if it sniffs as a picture;
+  tried once (`posters`, §3), and at boot every movie with no row is
+  queued, so the movies from before get theirs at the first boot. With no
+  ffmpeg there is none, and a card is the movie itself from a moment in
+  (`#t=0.1`, which is what makes Safari draw a frame) on a plain panel.
+  Either way a movie's card wears a play mark, in the studio and behind a
+  share link, and the opened movie wears the poster until it plays.
 - ⚠️ **Never changed and never deleted by the studio.** A name is enough to
   know a file has been backed up: `npm run backup -- <db> <mediaDest>` copies,
   after the database's snapshot, every file `mediaDest` lacks, through a

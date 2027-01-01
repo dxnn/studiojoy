@@ -862,15 +862,17 @@ PK `(user_id, what, project_id)`: once a person a game.
 
 **Quests** (`server/quests.js`, ideas/quests.md; Dann, 2026-12-28). A quest
 is a ladder — dress 1 game, then 5, 10, 20 — and the step somebody is on is
-the first number they have not reached. Twenty exist and all are open at
+the first number they have not reached. Twenty-two exist and all are open at
 once: they are a list of the right things to do, not a path. Thirteen are about
 the games a person **started** (dressed, published, kinds of game, three
 achievements, a quiz's questions, levels, a story's scenes, a tweak saved
 under Play, other people playing, chips put on, trophies made, a silver one,
-a gold one), two about
-**helping** (somebody else's game, a thing in a gallery) and five about the
+a gold one), three about
+**helping** (somebody else's game, a thing in a gallery, and — 2027-01-01 —
+a **level made in somebody else's game**: 1, 3, 5, 10 games) and six about the
 person (gear drawn, a whole figure worn, minutes played together, achievements
-earned in other people's games, joy earned).
+earned in other people's games, joy earned, and — 2027-01-01 — **an alias of
+your own**, one step: anything but the `alias <id>` an account starts with).
 
 A step pays **chips** — 2, 5, 10, 20 for a ladder's first to fourth — as a
 `ledger` row with `why = 'quest'`, and **experience** — 10, 25, 50, 100 —
@@ -896,7 +898,12 @@ written for a quest's sake is a `doings` row, for a tool whose use leaves
 nothing else behind: the tweaks' Save sends `X-Studio-Doing: tweak` on its
 PUT, and the file route notes it when the write changed something. ⚠️ That
 is the client's word, as a score is the browser's: forgeable, and worth two
-chips a game.
+chips a game. A level in somebody else's game is a `doings` row too
+(`what = 'level'`, `noteLevel`), but the studio's own: the file route
+counts the levels in `config/level.js` or `config/bodies.js` before and
+after a save and notes it when there are more — once a person a game,
+whoever's game it is, and the quest counts only the games somebody else
+started. ⚠️ Nothing from before 2027-01-01, since nothing was noted then.
 
 ⚠️ Settled when asked for (`questsFor`, behind `GET /api/quests`), like the
 week's chips: nothing watches for a quest being done, so nothing can miss
@@ -1181,6 +1188,14 @@ bytes rather than the item, so a file is compressed once however many
 galleries show it, and an edit's new bytes get a row of their own. An item
 shows `compressed_hash` where there is one and its own `hash` otherwise; its
 **original** is `original_hash ?? hash`, the bytes it was added with.
+
+`posters` (2027-01-01), the same shape for a movie's **poster**: `hash` →
+`media`, the movie; `poster_hash` → `media`, one frame of it as a JPEG, or
+null when nothing could be read of it; `made_at`. No row is *not tried
+yet*. An item says `poster: { hash, src }` or null, and a poster is
+reachable through a gallery that shows its movie — and through that
+gallery's share link — and through nothing else (`mediaIn`,
+`sharedMediaIn`).
 
 ### `dressing`
 
