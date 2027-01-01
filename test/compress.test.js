@@ -11,7 +11,7 @@ import { Readable } from 'node:stream';
 import { openDb } from '../server/db.js';
 import { putMedia } from '../server/media.js';
 import {
-  exifOrientation, plan, compressOne, startCompressing, findTools, run,
+  exifOrientation, plan, compressOne, posterOne, startCompressing, findTools, run,
 } from '../server/compress.js';
 import { setup, signIn, startGames, scratchDir } from './helpers.js';
 
@@ -35,8 +35,12 @@ function withOrientation(value, order = 'MM') {
   return Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1]), len, body, Buffer.from([0xff, 0xda, 0, 2])]);
 }
 
-// ffmpeg's stand-in: ffprobe answers `streams`, and ffmpeg writes `out`.
-function fakeTools({ streams = [{ codec_type: 'video', codec_name: 'mjpeg', pix_fmt: 'yuvj420p' }], out }) {
+// ffmpeg's stand-in: ffprobe answers `streams`, and ffmpeg writes `out` — or,
+// asked for a movie's poster (the one run that seeks), `poster`: a function
+// of where it was asked to look, answering bytes or nothing at all.
+function fakeTools({
+  streams = [{ codec_type: 'video', codec_name: 'mjpeg', pix_fmt: 'yuvj420p' }], out, poster = null, cleaned = null,
+}) {
   const calls = [];
   return {
     ffmpeg: 'ffmpeg',
@@ -45,7 +49,15 @@ function fakeTools({ streams = [{ codec_type: 'video', codec_name: 'mjpeg', pix_
     run: async (bin, args) => {
       calls.push([bin, args]);
       if (bin === 'ffprobe') return { code: 0, stdout: JSON.stringify({ streams }), stderr: '' };
-      fs.writeFileSync(args.at(-1), out);
+      const at = args.indexOf('-ss');
+      if (at !== -1) {
+        const bytes = poster?.(args[at + 1]);
+        if (bytes) fs.writeFileSync(args.at(-1), bytes);
+        return { code: 0, stdout: '', stderr: '' };
+      }
+      // Cleaning a movie is ffmpeg too (server/clean.js), copying its
+      // streams: `cleaned`, where a test wants the two told apart.
+      fs.writeFileSync(args.at(-1), (args.includes('copy') && cleaned) || out);
       return { code: 0, stdout: '', stderr: '' };
     },
   };
@@ -156,6 +168,110 @@ test('an HEVC movie is kept compressed even when it comes out bigger', async () 
   }
 });
 
+// A movie's poster (Dann, 2027-01-01): a card showed a hole where a phone
+// drew nothing of a movie. One frame as a picture, in the store, reachable
+// through this gallery and through its share link, and nowhere else.
+test('a movie gets a poster: the picture its card shows, here and behind the share link', async () => {
+  const asked = [];
+  const tools = fakeTools({
+    streams: [{ codec_type: 'video', codec_name: 'h264' }],
+    cleaned: MP4(20000),
+    out: MP4(2000),
+    // Shorter than a second: nothing written there, so its first frame.
+    poster: (at) => { asked.push(at); return at === '0' ? JPEG(500) : null; },
+  });
+  const app = await setup({ ffmpegTools: tools });
+  const games = await startGames(app);
+  try {
+    await gallery(app);
+    const up = await upload(app.client, 'pics', MP4(20000), 'swim.mp4');
+    assert.equal(up.body.poster, null, 'the answer never waits for ffmpeg');
+    await upload(app.client, 'pics', JPEG(300), 'beach.jpg');
+    await app.compressor.idle();
+    assert.deepEqual(asked, ['1', '0'], 'a second in, then the start — and a picture is never asked for one');
+
+    const [movie, photo] = await items(app);
+    assert.equal(movie.compressed, true);
+    assert.equal(photo.poster, null);
+    assert.equal(movie.poster.src, `/api/projects/pics/media/${movie.poster.hash}`);
+    const got = await app.client.get(movie.poster.src);
+    assert.equal(got.status, 200);
+    assert.equal(got.headers.get('content-type'), 'image/jpeg');
+    // ⚠️ From the compressed copy, which is the one a browser can read.
+    const from = tools.calls.find(([, args]) => args.includes('-ss'))[1];
+    assert.ok(from[from.indexOf('-i') + 1].includes(movie.shown.hash));
+
+    // Tried once: the same bytes added again are cleaned, as every upload
+    // is, and ask ffmpeg for nothing else.
+    const runs = tools.calls.length;
+    await upload(app.client, 'pics', MP4(20000), 'again.mp4');
+    await app.compressor.idle();
+    assert.equal(tools.calls.length, runs + 1);
+    assert.ok(tools.calls.at(-1)[1].includes('copy'));
+
+    // Behind the share link: the card is the poster under a play mark, the
+    // opened movie wears it until it plays, and a picture's card has no mark.
+    const token = (await app.client.json('POST', '/api/projects/pics/gallery/link')).body.share_token;
+    const html = await (await games.client.get(`/_g/${token}`)).text();
+    const cards = html.split('class="thing"').slice(1);
+    assert.match(cards[0], new RegExp(`data-kind="video"[^>]* data-poster="/_g/${token}/${movie.poster.hash}"`));
+    assert.match(cards[0], new RegExp(`<img src="/_g/${token}/${movie.poster.hash}"[^>]*><span class="play"`));
+    assert.ok(!cards[1].includes('class="play"') && !cards[1].includes('data-poster'));
+    assert.equal((await games.client.get(`/_g/${token}/${movie.poster.hash}`)).status, 200);
+    // Another gallery's link, or the studio signed out, reaches nothing.
+    await app.client.json('POST', '/api/projects', { body: { name: 'Other', slug: 'other', kind: 'gallery' } });
+    const other = (await app.client.json('POST', '/api/projects/other/gallery/link')).body.share_token;
+    assert.equal((await games.client.get(`/_g/${other}/${movie.poster.hash}`)).status, 404);
+    assert.equal((await app.client.get(`/api/projects/other/media/${movie.poster.hash}`)).status, 404);
+  } finally {
+    await games.close();
+    await app.close();
+  }
+});
+
+test('a movie nothing could be read of has no poster, is not tried again, and still has its play mark', async () => {
+  const tools = fakeTools({ streams: [{ codec_type: 'video', codec_name: 'h264' }], out: MP4(2000) });
+  const app = await setup({ ffmpegTools: tools });
+  const games = await startGames(app);
+  try {
+    await gallery(app);
+    const up = await upload(app.client, 'pics', MP4(20000), 'swim.mp4');
+    await app.compressor.idle();
+    assert.equal((await items(app))[0].poster, null);
+    assert.equal(app.db.prepare('SELECT poster_hash FROM posters WHERE hash = ?').get(up.body.hash).poster_hash, null);
+    const runs = tools.calls.length;
+    await startCompressing({ db: app.db, mediaDir: app.mediaDir, tools }).idle();
+    assert.equal(tools.calls.length, runs, 'the next boot leaves it alone');
+    const token = (await app.client.json('POST', '/api/projects/pics/gallery/link')).body.share_token;
+    const html = await (await games.client.get(`/_g/${token}`)).text();
+    assert.match(html, /<video src="[^"]+#t=0\.1"[^>]*><\/video><span class="play"/);
+  } finally {
+    await games.close();
+    await app.close();
+  }
+});
+
+test('a movie from before there were posters gets one at the next boot, and its gallery is told', async () => {
+  const movie = { streams: [{ codec_type: 'video', codec_name: 'h264' }], out: MP4(2000) };
+  const app = await setup({ ffmpegTools: fakeTools(movie) });
+  try {
+    await gallery(app);
+    const up = await upload(app.client, 'pics', MP4(20000), 'swim.mp4');
+    await app.compressor.idle();
+    // As a studio from before has it: compressed, and never asked for a poster.
+    app.db.prepare('DELETE FROM posters WHERE hash = ?').run(up.body.hash);
+    const told = [];
+    const broker = { broadcast: (event, data) => told.push([event, data]) };
+    await startCompressing({
+      db: app.db, mediaDir: app.mediaDir, broker, tools: fakeTools({ ...movie, poster: () => JPEG(500) }),
+    }).idle();
+    assert.ok((await items(app))[0].poster);
+    assert.deepEqual(told, [['gallery.changed', { project_slug: 'pics' }]]);
+  } finally {
+    await app.close();
+  }
+});
+
 test('files added before ffmpeg was there are done at the next boot, and their galleries told', async () => {
   const app = await setup();
   try {
@@ -209,4 +325,20 @@ test('ffmpeg makes them for real', { skip: !real && 'no ffmpeg here' }, async ()
   const movie = await compressOne(db, dir, real, gif.hash);
   assert.equal(movie?.mime, 'video/mp4');
   assert.equal((await size(path.join(dir, movie.hash.slice(0, 2), `${movie.hash}.mp4`))).codec_name, 'h264');
+  assert.equal(await posterOne(db, dir, real, gif.hash), null, 'a GIF plays itself on its card: no poster');
+
+  // A movie's poster: a JPEG, 960 on its long side, of a frame a second in —
+  // and of the first frame when the movie is shorter than that.
+  const film = async (name, seconds) => putMedia(db, dir, Readable.from([await make(name, [
+    '-f', 'lavfi', '-i', 'testsrc=size=1920x1080:rate=30', '-t', seconds, '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+  ])]));
+  for (const [name, seconds] of [['long.mp4', '3'], ['short.mp4', '0.4']]) {
+    const clip = await film(name, seconds);
+    await compressOne(db, dir, real, clip.hash);
+    const poster = await posterOne(db, dir, real, clip.hash);
+    assert.equal(poster?.mime, 'image/jpeg', name);
+    const still = await size(path.join(dir, poster.hash.slice(0, 2), `${poster.hash}.jpg`));
+    assert.deepEqual([still.width, still.height], [960, 540], name);
+    assert.equal(await posterOne(db, dir, real, clip.hash), null, 'made once');
+  }
 });

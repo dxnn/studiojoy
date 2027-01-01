@@ -4,7 +4,7 @@
 // has no tree: its things are rows over the media store, read with the
 // project (`S.project.gallery`) and read again whenever anybody changes one.
 
-import { h } from './dom.js';
+import { h, icon } from './dom.js';
 import {
   S, render, api, send, say, frozen, more, sizeText, problem,
 } from './main.js';
@@ -12,6 +12,7 @@ import { LOOK_ROLES } from './drawing.js';
 import { pageLook } from './look.js';
 import { startPhoto, stopPhoto, renderPhoto } from './photo-editor.js';
 import { reactionsRow } from './chat.js';
+import { toPerson } from './person.js';
 
 // What the colour boxes start on for a colour the gallery has not picked:
 // near enough the studio's own (base.css), which are oklch and a colour box
@@ -140,9 +141,25 @@ function media(item, { big = false } = {}) {
   }
   if (item.kind === 'image') return h('img', { src: item.src, alt: item.caption || item.name });
   if (item.kind === 'video') {
-    return h('video', {
-      src: item.src, preload: 'metadata', playsinline: true, controls: big, muted: !big,
-    });
+    // Opened, the movie itself, its poster over it until it plays. On a
+    // card, the poster where ffmpeg made one (server/compress.js) — a phone
+    // draws nothing of a movie nobody has played, so a card was a hole —
+    // else the movie from a moment in, which is what makes Safari draw a
+    // frame of it. Either way the card wears the play mark, which is what
+    // says it is a movie: over the picture, or over the card's own panel.
+    if (big) {
+      return h('video', {
+        src: item.src, preload: 'metadata', playsinline: true, controls: true, poster: item.poster?.src ?? null,
+      });
+    }
+    return [
+      item.poster
+        ? h('img', { src: item.poster.src, alt: item.caption || item.name })
+        : h('video', {
+          src: `${item.src}#t=0.1`, preload: 'metadata', playsinline: true, muted: true,
+        }),
+      h('span', { class: 'gallery-play', 'aria-hidden': 'true' }, icon('play')),
+    ];
   }
   return big
     ? h('audio', { src: item.src, preload: 'metadata', controls: true })
@@ -228,7 +245,7 @@ function card(item) {
       return openThing(item);
     },
   },
-  h('div', { class: 'cpic' }, media(item)),
+  h('div', { class: item.kind === 'video' ? 'cpic movie' : 'cpic' }, media(item)),
   h('div', { class: 'crow' }, h('div', { class: 'cname', text: item.name }), itemMore(item)),
   // What it says under it, cut to two lines; all of it once it is open.
   item.caption ? h('div', { class: 'csub ccap', text: item.caption }) : null,
@@ -266,10 +283,9 @@ function itemWords(item) {
 function openItem(item) {
   return h('div', { class: 'gallery-open scroll', 'data-scroll': 'gallery-open' },
     h('div', { class: 'pad row' },
-      h('span', {
-        class: 'whisper',
-        text: `added by ${item.by} · ${sizeText(item.shown.size)}${item.compressed ? ', compressed' : ''}${item.edited ? ' · edited' : ''}`,
-      }),
+      // Whoever added it is the way to their page.
+      h('span', { class: 'whisper' }, 'added by ', toPerson(item.added_by, h('span', { text: item.by })),
+        ` · ${sizeText(item.shown.size)}${item.compressed ? ', compressed' : ''}${item.edited ? ' · edited' : ''}`),
       // The file as it was added, in a tab of its own, whenever what is shown
       // is not it.
       item.original ? h('a', {

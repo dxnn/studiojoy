@@ -34,13 +34,14 @@ export function startGallery(db, projectId, now = new Date().toISOString()) {
 // its original: the bytes it was added with, which an edit never replaces.
 const ITEMS = `SELECT i.*, m.mime, m.size, u.display_name AS by_name,
     cm.hash AS c_hash, cm.mime AS c_mime, cm.size AS c_size, om.hash AS o_hash, om.size AS o_size,
-    om.clean AS o_clean
+    om.clean AS o_clean, p.poster_hash AS p_hash
   FROM gallery_items i
   JOIN media m ON m.hash = i.hash
   JOIN users u ON u.id = i.added_by
   JOIN media om ON om.hash = COALESCE(i.original_hash, i.hash)
   LEFT JOIN compressed c ON c.hash = i.hash
   LEFT JOIN media cm ON cm.hash = c.compressed_hash
+  LEFT JOIN posters p ON p.hash = i.hash
   WHERE i.project_id = ?`;
 
 // Every emoji on a gallery's things — or on one of them — grouped by thing
@@ -90,6 +91,8 @@ const itemPublic = (slug, row, reactions = []) => {
     created_at: row.created_at,
     src: url(shown.hash),
     shown,
+    // A movie's poster, when ffmpeg made one: the picture its card shows.
+    poster: row.p_hash ? { hash: row.p_hash, src: url(row.p_hash) } : null,
     compressed: row.c_hash !== null,
     // A link to it whenever it is not what is shown. Only a clean one is
     // offered behind the share link (server/clean.js).
@@ -305,7 +308,8 @@ export const mediaIn = (db, project, hash) => db.prepare(
   `SELECT m.* FROM media m
     WHERE m.hash = ? AND EXISTS (
       SELECT 1 FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash
-       WHERE i.project_id = ? AND m.hash IN (i.hash, i.original_hash, c.compressed_hash))`,
+        LEFT JOIN posters p ON p.hash = i.hash
+       WHERE i.project_id = ? AND m.hash IN (i.hash, i.original_hash, c.compressed_hash, p.poster_hash))`,
 ).get(hash, project.id) ?? null;
 
 // ⚠️ Behind the share link, less (spec/ §7): what the page shows, and the
@@ -315,7 +319,9 @@ export const sharedMediaIn = (db, project, hash) => db.prepare(
   `SELECT m.* FROM media m
     WHERE m.hash = ? AND EXISTS (
       SELECT 1 FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash
+        LEFT JOIN posters p ON p.hash = i.hash
        WHERE i.project_id = ? AND (m.hash = COALESCE(c.compressed_hash, i.hash)
+          OR m.hash = p.poster_hash
           OR (m.clean = 1 AND m.hash = COALESCE(i.original_hash, i.hash))))`,
 ).get(hash, project.id) ?? null;
 

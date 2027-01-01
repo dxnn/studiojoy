@@ -568,10 +568,12 @@ export function createGamesApp({
       look: g.look,
       hero: g.items.find((i) => i.id === g.hero_item)?.shown ?? null,
       items: g.items.map(({
-        kind, name, caption, shown, original,
+        kind, name, caption, shown, original, poster,
       }) => ({
         // ⚠️ Only a clean original: one that is not may say where it was made.
         kind, name, caption, shown, original: original?.clean ? { hash: original.hash, size: original.size } : null,
+        // A movie's poster is made by ffmpeg with nothing carried over.
+        poster: poster?.hash ?? null,
       })),
     }));
   });

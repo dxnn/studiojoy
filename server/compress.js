@@ -160,11 +160,53 @@ export async function compressOne(db, mediaDir, tools, hash, now = () => new Dat
   return made;
 }
 
+// A movie's **poster** (Dann, 2027-01-01): one frame of it as a JPEG, which
+// is what a gallery's card shows of it — a phone's browser draws nothing of
+// a movie nobody has played, so a card was a hole. A second in, where a
+// movie has usually stopped being black; its first frame when it is shorter
+// than that. From the compressed copy where there is one, which is the
+// smaller to read and is upright either way. Tried once, as a compressed
+// copy is; returns the poster's row, or null.
+const POSTER_SIDE = 960;
+const POSTER_AT = ['1', '0'];
+
+export async function posterOne(db, mediaDir, tools, hash, now = () => new Date().toISOString()) {
+  const media = db.prepare('SELECT * FROM media WHERE hash = ?').get(hash);
+  if (!media || kindOf(media.mime) !== 'video') return null;
+  if (db.prepare('SELECT 1 FROM posters WHERE hash = ?').get(hash)) return null;
+  const shown = db.prepare(
+    'SELECT m.* FROM compressed c JOIN media m ON m.hash = c.compressed_hash WHERE c.hash = ?',
+  ).get(hash) ?? media;
+  fs.mkdirSync(path.join(mediaDir, 'tmp'), { recursive: true });
+  const tmp = path.join(mediaDir, 'tmp', `p-${crypto.randomBytes(8).toString('hex')}`);
+  let made = null;
+  try {
+    for (const at of POSTER_AT) {
+      const res = await tools.run(tools.ffmpeg, [
+        '-v', 'error', '-y', '-ss', at, '-i', mediaPath(mediaDir, shown),
+        '-map', '0:v:0', '-vf', fit(POSTER_SIDE), '-c:v', 'mjpeg', '-q:v', '4', ...STILL, tmp,
+      ]);
+      // Past the end of a short movie ffmpeg writes nothing and says nothing.
+      if (res.code !== 0 || !fs.existsSync(tmp) || fs.statSync(tmp).size === 0) continue;
+      const put = await putMedia(db, mediaDir, fs.createReadStream(tmp), { clean: true });
+      // Sniffed like any upload: only a picture is ever a poster.
+      if (kindOf(put.mime) === 'image') made = put;
+      break;
+    }
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+  db.prepare('INSERT OR REPLACE INTO posters (hash, poster_hash, made_at) VALUES (?, ?, ?)')
+    .run(hash, made?.hash ?? null, now());
+  return made;
+}
+
 // The one queue: every gallery file not tried yet, from the boot onwards, and
-// each new one as it is added. A file done is announced to every gallery
-// showing it, which reads itself again. With no tools, it does nothing. The
-// boot's files wait for `after` — the boot's cleaning, which moves items onto
-// new bytes — so nothing is compressed twice.
+// each new one as it is added — its compressed copy, and then a movie's
+// poster. A file done is announced to every gallery showing it, which reads
+// itself again. With no tools, it does nothing. The boot's files wait for
+// `after` — the boot's cleaning, which moves items onto new bytes — so
+// nothing is compressed twice.
 export function startCompressing({
   db, mediaDir, broker, tools, after = null,
 }) {
@@ -181,15 +223,24 @@ export function startCompressing({
     waiting.add(hash);
     chain = chain
       .then(() => compressOne(db, mediaDir, tools, hash))
-      .then((made) => { if (made) announce(hash); })
+      .then(async (made) => {
+        const poster = await posterOne(db, mediaDir, tools, hash);
+        if (made || poster) announce(hash);
+      })
       .catch((err) => console.error(`compress ${hash.slice(0, 12)}: ${err.message}`))
       .finally(() => waiting.delete(hash));
     return chain;
   };
   if (tools) {
     chain = chain.then(() => {
+      // …and every movie from before there were posters, which has its
+      // compressed copy and no picture.
       const untried = db.prepare(
-        `SELECT DISTINCT i.hash FROM gallery_items i LEFT JOIN compressed c ON c.hash = i.hash WHERE c.hash IS NULL`,
+        `SELECT DISTINCT i.hash FROM gallery_items i
+           JOIN media m ON m.hash = i.hash
+           LEFT JOIN compressed c ON c.hash = i.hash
+           LEFT JOIN posters p ON p.hash = i.hash
+          WHERE c.hash IS NULL OR (m.mime LIKE 'video/%' AND p.hash IS NULL)`,
       ).all();
       for (const { hash } of untried) queue(hash);
     });

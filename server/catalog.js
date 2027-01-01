@@ -597,19 +597,25 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
     return ['image', 'video'].includes(k) ? k : 'audio';
   };
   const loop = (hash) => `<video src="${src(hash)}" autoplay loop muted playsinline></video>`;
-  // On a card, a still: no controls, since the whole card is the button.
+  // On a card, a still: no controls, since the whole card is the button. A
+  // movie is its poster where ffmpeg made one (server/compress.js) — a phone
+  // draws nothing of a movie nobody has played — and either way wears the
+  // play mark, which is what says it is a movie and not a picture.
+  const PLAY = '<span class="play" aria-hidden="true"></span>';
   const media = (i) => {
     const k = shownKind(i);
     if (k === 'image') return `<img src="${src(i.shown.hash)}" alt="" loading="lazy">`;
     if (k === 'loop') return loop(i.shown.hash);
-    if (k === 'video') return `<video src="${src(i.shown.hash)}#t=0.1" muted playsinline preload="metadata"></video>`;
+    if (k === 'video' && i.poster) return `<img src="${src(i.poster)}" alt="" loading="lazy">${PLAY}`;
+    if (k === 'video') return `<video src="${src(i.shown.hash)}#t=0.1" muted playsinline preload="metadata"></video>${PLAY}`;
     return '<span class="note">♪</span>';
   };
   const size = (bytes) => (bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
   const original = (i) => (i.original
     ? ` data-original="${src(i.original.hash)}" data-original-size="${size(i.original.size)}"`
     : '');
-  const things = items.map((i) => `<button type="button" class="thing" data-kind="${shownKind(i)}" data-src="${src(i.shown.hash)}"${original(i)}>`
+  const poster = (i) => (shownKind(i) === 'video' && i.poster ? ` data-poster="${src(i.poster)}"` : '');
+  const things = items.map((i) => `<button type="button" class="thing" data-kind="${shownKind(i)}" data-src="${src(i.shown.hash)}"${poster(i)}${original(i)}>`
     + `<span class="pic">${media(i)}</span>`
     + `<span class="tname">${escapeHtml(i.name)}</span>`
     + `${i.caption ? `<span class="caption">${escapeHtml(i.caption)}</span>` : ''}</button>`)
@@ -632,8 +638,18 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
     border: 1px solid color-mix(in oklab, var(--g-accent) 40%, var(--border)); border-radius: 14px; background: var(--panel); overflow: hidden;
   }
   .thing:hover { background: var(--panel); color: var(--text); border-color: var(--g-primary); }
-  .pic { display: grid; place-items: center; aspect-ratio: 4 / 3; min-height: 0; overflow: hidden; margin-bottom: 8px; background: var(--panel-3); }
+  .pic { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; min-height: 0; overflow: hidden; margin-bottom: 8px; background: var(--panel-3); }
   .pic img, .pic video { width: 100%; height: 100%; object-fit: cover; }
+  /* A movie's mark: over its poster, or over the plain panel when the
+     browser drew nothing of it. */
+  .pic .play {
+    position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; transform: translate(-50%, -50%);
+    border-radius: 50%; background: oklch(0 0 0 / 0.55); box-shadow: 0 0 0 2px oklch(1 0 0 / 0.75); pointer-events: none;
+  }
+  .pic .play::after {
+    content: ''; position: absolute; left: 20px; top: 15px;
+    border-style: solid; border-width: 11px 0 11px 17px; border-color: transparent transparent transparent #fff;
+  }
   .pic .note { margin: 0; font-size: 48px; color: var(--g-accent); }
   .tname { padding: 0 14px; font-weight: 600; color: var(--g-primary); }
   .caption {
@@ -728,6 +744,7 @@ export function galleryPage({ token, name, blurb, look = {}, hero = null, items 
       else if (kind === 'loop') Object.assign(el, { autoplay: true, loop: true, muted: true });
       else el.controls = true;
       if (kind !== 'image') el.playsInline = true;
+      if (card.dataset.poster) el.poster = card.dataset.poster;
       big.replaceChildren(el);
       view.querySelector('.vname').textContent = card.querySelector('.tname').textContent;
       view.querySelector('.vcaption').textContent = card.querySelector('.caption')?.textContent ?? '';

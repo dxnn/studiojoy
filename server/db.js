@@ -389,6 +389,16 @@ const MIGRATIONS = [
     compressed_hash TEXT REFERENCES media,
     made_at TEXT NOT NULL
   )`,
+  // A movie's **poster** (server/compress.js): one frame of it as a picture,
+  // another media in the store, which is what a gallery's card shows of it —
+  // a phone's browser draws nothing of a movie it has not been told to play.
+  // As `compressed` is: a row with no `poster_hash` was tried and nothing
+  // came of it; no row is not tried yet.
+  `CREATE TABLE IF NOT EXISTS posters (
+    hash TEXT PRIMARY KEY REFERENCES media,
+    poster_hash TEXT REFERENCES media,
+    made_at TEXT NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items ON gallery_items (project_id, position)`,
   `CREATE INDEX IF NOT EXISTS idx_gallery_items_by ON gallery_items (added_by)`,
   // An emoji a person put on a thing in a gallery: message_reactions' shape

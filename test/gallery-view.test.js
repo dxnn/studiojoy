@@ -70,6 +70,33 @@ test('an editor opens a song to its fields and no photo editor', async () => {
   assert.equal(S.photo, null);
 });
 
+// A movie's card (Dann, 2027-01-01): some were a hole, the see-through
+// checker where a phone drew nothing of a movie nobody had played. Its
+// poster where the studio made one, the movie from a moment in where it did
+// not, and either way the play mark, which is what says it is a movie.
+test('a movie’s card is its poster under a play mark, and never the see-through checker', () => {
+  inGallery({ mine: false });
+  const movie = (id, poster) => ({
+    ...thing(id, '', 'video'), shown: { hash: `h${id}`, mime: 'video/mp4', size: 10 }, poster,
+  });
+  S.project.gallery.items = [movie(1, { hash: 'p1', src: '/x/p1' }), movie(2, null), thing(3)];
+  const pics = withClass(renderGalleryMode(), 'gallery-card').map((c) => withClass(c, 'cpic')[0]);
+  assert.deepEqual(pics.map((p) => p.className), ['cpic movie', 'cpic movie', 'cpic']);
+  assert.deepEqual(pics.map((p) => p.children.map((k) => k.tag)), [['img', 'span'], ['video', 'span'], ['img']]);
+  assert.equal(pics[0].children[0].attrs.src, '/x/p1');
+  // ⚠️ From a moment in: what makes Safari draw a frame of it.
+  assert.equal(pics[1].children[0].attrs.src, '/x/2#t=0.1');
+  assert.ok(pics.slice(0, 2).every((p) => p.children[1].className === 'gallery-play' && p.children[1].attrs['aria-hidden']));
+
+  // Opened, the movie itself with its controls, its poster over it until it plays.
+  press(withClass(renderGalleryMode(), 'gallery-card')[0]);
+  const big = withClass(renderGalleryMode(), 'gallery-big')[0].children[0];
+  assert.deepEqual([big.tag, big.attrs.src, big.attrs.poster, big.attrs.controls], ['video', '/x/1', '/x/p1', '']);
+  S.galleryOpen = 2;
+  assert.equal(withClass(renderGalleryMode(), 'gallery-big')[0].children[0].attrs.poster, undefined);
+  S.galleryOpen = null;
+});
+
 /* Reactions: a message's chips and its + (chat.js), on a thing ------------- */
 
 const JSON_TYPE = { 'content-type': 'application/json' };
