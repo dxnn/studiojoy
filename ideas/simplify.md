@@ -181,12 +181,11 @@ Seam: `schema.js` (the `CREATE`s and the columns), `migrations.js` (the one-time
 Done 2026-12-30. The first four were as said, and each comment is over its
 own code now. The fifth was stale as well as misplaced — it drew the editors
 dialog as two sides with a button between — and is gone. Two had already
-been fixed. "Crew tab" was in eleven comments, not two; all say page. ⚠️
-Left: "the rail" in the present tense in about a dozen comments
-(`files-tab.js:4`, `level-form.js:9`, `track-form.js:6`, `scoreboard.js:3`
-and `:56`, `story-guide.js:12`, `tweaks.js:34`, `main.js:923`, `:928` and
-`:1405`, `dialogs.js`, `drawing.js:67` and `:612`). Each needs somebody to
-say what took the rail's place there, which is not a word swap.
+been fixed. "Crew tab" was in eleven comments, not two; all say page. "The
+rail" in the present tense was in eighteen comments across eleven files, not
+a dozen; each now says what is there instead (2026-12-31), read off its own
+code — two of them (`scoreboard.js`) were also still about the Share page.
+Six that speak of the rail as history are left as they are.
 
 - `server/db.js:210`–`215`: the studio-wide budget, over `mentions`.
 - `server/db.js:595`–`600`: a message's chat, over `admin`.

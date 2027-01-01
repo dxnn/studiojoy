@@ -1,8 +1,8 @@
-// The Share page's scoreboard section: the kept scores for this game, with
-// the admin's two moves — delete all, and the per-game switch. The board's
-// rows are also the rail's, and the best of them is the number in the strip
-// under the preview, so the rendering and the on/off test are exported rather
-// than written twice. There is no deleting one score: the board goes whole or
+// The Scores page, of the Overview: the kept scores for this game, with the
+// admin's two moves — delete all, and the per-game switch. The Overview's
+// own Scores card asks the same on/off test, and the best score is the
+// number in the strip under the preview, so both are exported rather than
+// written twice. There is no deleting one score: the board goes whole or
 // it stays. All of it talks to the studio origin: the games listener never
 // reads a cookie, so nothing over there moderates.
 
@@ -52,9 +52,9 @@ function agoText(iso) {
 // showing a BEST is the studio contradicting itself.
 export const scoresOn = () => S.project.scores_on !== false && S.project.scores_on !== 0;
 
-// The board itself, rows or the reason there are none. Share's section and
-// the rail's summary paint from this: two lists of the same scores that could
-// disagree is two lists to keep right. Each row is its alias, as everywhere,
+// The board itself, rows or the reason there are none: the Scores page's
+// list. The Overview's card shows the first few of the same `S.scores` in
+// rows of its own (overview.js). Each row is its alias, as everywhere,
 // or the person behind it when the studio has asked (`real` comes only from
 // the studio origin's own route).
 export function renderScoreList() {

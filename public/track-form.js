@@ -3,7 +3,8 @@
 // from the unsaved model with the points as handles: drag a handle to move
 // it, click on the road between two handles to add one, drag a rock, a pad or
 // a puddle to move it. Beside it a column for the width, what is on the road,
-// and the checks; the selected point's or thing's own numbers are the rail's.
+// and the checks; the selected point's or thing's own numbers open in that
+// column, in place (`selectedFields`).
 // The model reading, the file writing, the geometry and the checks are
 // track-editor.js; the file and the bar are plan-editor.js, shared with the
 // world and the level; this is what is drawn, what a drag does, and the

@@ -37,9 +37,9 @@ import {
   MAX_TAG, MAX_TAGS, tagOf, isTag,
 } from './tags.js';
 
-// The way to a game's first achievements, beside the form and in the empty
-// rail: a builder room about them with the ask waiting (chats.js). A button,
-// because it makes a room rather than looking at one.
+// The way to a game's first achievements, beside *Add an achievement* while
+// the game has none: the builder's room with the ask waiting in the composer
+// (chats.js). A button, because it writes there rather than looking.
 // ⚠️ Returned, not fired: it opens something (see syncUrl). Absent while the
 // game is in Game Design, which has no builder until Make it.
 export const makeAchievementsButton = () => (S.project?.type === 'design' ? null : h('button', {

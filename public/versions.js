@@ -191,8 +191,8 @@ export function renderVersionsTab() {
       // Same argument as the picture, for the sense a sound is made for: a
       // commit subject cannot tell you what a version of a blip sounds like.
       soundRows(c.sha, soundsIn(c), false),
-      // Wrapped: three controls and a "Current version" do not fit a narrow
-      // rail, and a label broken across two lines mid-phrase reads worse than
+      // Wrapped: three controls and a "Current version" do not fit a phone's
+      // width, and a label broken across two lines mid-phrase reads worse than
       // a control moved to the next line whole.
       h('div', { class: 'row wrap', style: 'margin-top:5px' },
         h('button', {

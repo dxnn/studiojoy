@@ -922,12 +922,12 @@ async function applyView({
   render();
 }
 
-// Back, and the first load. Same game means the rail moves on its own rather
-// than the project being fetched again: openProject clears the pins, the open
-// traces and anything mid-stream, which is far too much to throw away for a
-// Back that only closed a file.
+// Back, and the first load. Same game means the mode, the chat and the open
+// file move on their own rather than the project being fetched again:
+// openProject clears the pins, the open traces and anything mid-stream,
+// which is far too much to throw away for a Back that only closed a file.
 // One at a time. Two Backs pressed quickly both fetch, and interleaved they
-// can settle in the other order — leaving the rail describing the address
+// can settle in the other order — leaving the pane showing the address
 // before last. Queued, the last address applied is the one showing.
 let following = Promise.resolve();
 
@@ -967,7 +967,8 @@ const followUrl = () => {
 // are and opens a stream the moment it is loaded cannot be imported by
 // `npm test`, and that is what keeps every render function in here untested.
 // The rest of what this file does at import — a listener, an iframe, reading
-// the stored rail width — a fake DOM can stand in for; a fire cannot.
+// what this browser remembers (`prefs`) — a fake DOM can stand in for; a
+// fire cannot.
 export async function start() {
   const me = await api('GET', '/api/me');
   // A studio that cannot be reached is not a studio you are signed out of, and
@@ -1414,8 +1415,8 @@ document.addEventListener('scroll', placePreview, true);
 // Play (spec.md §6): the game as big as the pane allows in the shape
 // chosen, its controls under it, what it reported, then the tweaks — its
 // tuning files as fields that go into the running game and nowhere else until
-// saved (tweaks.js). One scroller, on the game's own loud surface, the rail's
-// as it was: this is where the game is.
+// saved (tweaks.js). The game's side and the tweaks' each scroll on their
+// own, on the game's own loud surface: this is where the game is.
 //
 // The frame loads the studio's wrapper — the game's own index.html with the
 // reporter injected — while Open, and everyone playing, gets the untouched

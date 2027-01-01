@@ -31,7 +31,7 @@ const FIRST_OPEN = 'config/play.js';
 
 export const tweakable = (path) => isConfigPath(path) && !CONTENT.has(path);
 
-// The files as the tree has them, read when the rail first wants them, by
+// The files as the tree has them, read when Test first wants them, by
 // game, and read again when one changes.
 const texts = new Map(); // `${slug}:${path}` -> text
 const reading = new Set();

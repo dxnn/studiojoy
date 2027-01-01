@@ -341,7 +341,7 @@ export const DIALOGS = {
           close();
           await loadProjects();
           // Reopening the game you are already in is not somewhere new to go
-          // Back from, even though it does clear the rail.
+          // Back from, even though it does close whatever was open in it.
           await urlAs('replace', () => openProject(S.slug));
         },
       })));

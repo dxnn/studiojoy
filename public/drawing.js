@@ -64,7 +64,8 @@ const GRID_FROM = 8;
 // The **paper**: what shows through a see-through pixel. Dark is the studio's
 // checkerboard; light is white and pale grey, which some pictures are easier
 // to draw on. Still a checker either way, so a white pixel never passes for a
-// see-through one. Remembered per browser, like the rail's width; gear mode's
+// see-through one. Remembered per browser, like the shape a game is tried
+// in; gear mode's
 // shade outside the shape follows it (decided 2026-10-05).
 export const lightPaper = () => prefs.get('draw-paper', 'dark') === 'light';
 const SHADE = { dark: [14, 10, 26, 200], light: [128, 124, 146, 200] };
@@ -609,7 +610,8 @@ export function renderDrawing({ bar = null } = {}) {
   };
   // The observer's content rect is the pane inside its padding, which is the
   // room the picture actually has. Reading it here is what keeps Fit fitting
-  // when the window changes, the rail folds or the tools wrap to a new line.
+  // when the window changes, the sidebar is put away or brought back, or the
+  // tools wrap to a new line.
   new ResizeObserver(([entry]) => { pane = entry.contentRect; sizeBox(); }).observe(media);
 
   // Stepping from Fit means stepping from whatever Fit currently is, so the

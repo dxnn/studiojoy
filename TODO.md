@@ -170,8 +170,8 @@ deliberately deferred.
   `MAX_FILE_BYTES` as config (ideas/galleries.md, 6)
 - work through what is left of the two reviews of 2026-12-29:
   ideas/simplify.md (R1, what can be removed; S6 and S8, what can shrink —
-  and of S3 the two dialogs still to move out, of S9 "the rail" in a dozen
-  comments; M1 to M5, what is modelled twice) and
+  and of S3 the two dialogs still to move out; M1 to M5, what is modelled
+  twice) and
   ideas/lower-levels.md (3 to 10). Their suspected bugs are all fixed, the
   file holder (1) and the gate (2) are built, and R2 to R4, S1 to S5, S7,
   S9 and M6 are done. ⚠️ An agent's

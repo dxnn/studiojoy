@@ -6,9 +6,9 @@
 // across the grid to paint it. A game that names its own squares
 // (level-editor.js, `lentAll`) is painted with those and nothing else, and
 // nothing here says "ball" to it. Beside it the levels in the order they are
-// played, the kinds to paint with, the grid's size and the checks; the rail
-// says what the chosen kind does, and is where a made-up kind is named and
-// coloured. The model and the checks are level-editor.js; the drag plumbing
+// played, the kinds to paint with, the grid's size and the checks; a made-up
+// kind's row opens in place to say what it does, and is where it is named
+// and coloured. The model and the checks are level-editor.js; the drag plumbing
 // is plan-canvas.js; the file, the bar and the levels' rows are
 // plan-editor.js, shared with the track and the world; this is what is
 // drawn, what a press paints, and the column beside it.

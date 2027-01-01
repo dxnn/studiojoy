@@ -1,7 +1,8 @@
 // Code: the file tree and the open file's editor under it — a config file as
 // fields, the quiz or Controls in their own editors, plain text with syntax
 // colour and an SVG's live preview, or a picture/sound handed to their own
-// editors. The same renderOpenFile also fills the rail under Pics and Hear.
+// editors. The same renderOpenFile is the whole pane for a picture opened
+// under Pics, and for the text behind the quiz and Controls.
 
 import { h } from './dom.js';
 import { langFor, tokenize } from './highlight.js';
@@ -251,9 +252,9 @@ export function renderFilesTab() {
 
   return [
     // One button, four ways in. The four used to sit here in a row that
-    // wrapped to two lines in a narrow rail and put the rarest of them beside
-    // the commonest; which kind of file you are adding is a question, so it is
-    // asked in a dialog.
+    // wrapped to two lines where the pane was narrow and put the rarest of
+    // them beside the commonest; which kind of file you are adding is a
+    // question, so it is asked in a dialog.
     // It carries `short` for the same reason the list does: it belongs to the
     // list, so on a phone it goes with it.
     h('div', { class: `pad row wrap tree-top${S.open ? ' short' : ''}` },
@@ -276,8 +277,8 @@ export function renderFilesTab() {
 // send the copy to another game instead, and copying out of a game takes
 // nothing from it — the rights that matter are the destination's, which the
 // dialog minds.
-// `key` tells two ··· for the same file apart — the open file's bar and the
-// rail both wear one — so opening one does not open both.
+// `key` tells two ··· for the same file apart — the open file's bar and its
+// row in the list both wear one — so opening one does not open both.
 export function fileMore(path, key = `file:${path}`) {
   const picture = S.files.find((f) => f.path === path)?.mime?.startsWith('image/');
   return more(key, [

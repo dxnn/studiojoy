@@ -9,7 +9,8 @@
 // click around, and it asks again from the story as it stands.
 //
 // A picture is a file rather than a line in the model, so the four ways to
-// one commit at once: Draw opens a blank one in the rail, Upload takes any
+// one commit at once: Draw opens a blank one under Files, in the pixel
+// editor, Upload takes any
 // picture from this device and saves it as the PNG the story expects, *Make
 // one for me* asks the studio to draw a flat one, and a plain card — the
 // stand-in's first rung — is drawn here in the game's colours with the name
