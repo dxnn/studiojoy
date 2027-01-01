@@ -184,6 +184,8 @@ button.gear-piece:hover { border-color: var(--accent); }
 .quest { display: flex; align-items: center; gap: 10px; min-height: 30px; }
 .quest-name { flex: 1; min-width: 0; }
 .quest.done .quest-name { color: var(--muted); }
+/* Done: a green tick, ahead of its name. */
+.quest-check { color: var(--ok); font-weight: 700; width: 1em; text-align: center; }
 .quest-pays { white-space: nowrap; }
 /* A trophy case: each trophy its medal, its own icon, its name and its game. */
 .trophies { display: flex; flex-wrap: wrap; gap: 8px; }

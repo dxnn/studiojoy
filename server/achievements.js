@@ -157,13 +157,16 @@ export async function achievementCounts(db, project, dir) {
   const holders = new Map();
   for (const r of db
     .prepare(
-      `SELECT a.achievement, u.alias AS name, u.display_name AS real
+      `SELECT a.achievement, u.alias AS name, u.display_name AS real,
+              CASE WHEN u.deleted = 0 THEN u.id END AS id
          FROM achievements a JOIN users u ON u.id = a.user_id
         WHERE a.project_id = ? ORDER BY a.created_at, a.user_id`,
     )
     .all(project.id)) {
     if (!holders.has(r.achievement)) holders.set(r.achievement, []);
-    holders.get(r.achievement).push({ name: r.name, real: r.real });
+    // `id` is whose page their name leads to, in the studio: nobody's, for
+    // an account that has left. ⚠️ The studio's route only (alias.js).
+    holders.get(r.achievement).push({ name: r.name, real: r.real, id: r.id });
   }
   // The chips on it, the joy that is — never past JOY_MOST — and the trophy
   // it has become, or null.

@@ -16,6 +16,7 @@ import { versionNew } from '../files/pending.js';
 import { requireProject, projectDirFor, authorFor } from './helpers.js';
 import { keepsJoy } from './files.js';
 import { ACHIEVEMENTS_FILE } from '../achievements.js';
+import { levelsMade } from '../levels.js';
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
@@ -55,6 +56,17 @@ export function historyRoutes(r) {
       countCommits(dir, path),
     ]);
     json(ctx.res, 200, { commits, total });
+  });
+
+  // Who made each level, and when, read from the level file's own history
+  // (server/levels.js) — for the Overview's Levels card, which asks for it
+  // on its own and does not wait.
+  r.get('/api/projects/:slug/levels', async (ctx) => {
+    requireAuth(ctx);
+    const project = requireProject(ctx, { files: true });
+    json(ctx.res, 200, {
+      levels: await levelsMade(ctx.db, projectDirFor(ctx, project), { saving: ctx.pending.authorOf(project.slug) }),
+    });
   });
 
   r.get('/api/projects/:slug/history/:sha/*path', async (ctx) => {

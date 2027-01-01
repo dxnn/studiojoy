@@ -123,7 +123,7 @@ test('a page inside a tab says what it is, with the way back to its tab; a tab i
   for (const [mode, title, back] of [
     ['pics', 'Pictures', 'Edit'], ['hear', 'Sounds', 'Edit'], ['code', 'Files', 'Edit'],
     ['story', 'Write', 'Edit'], ['achievements', 'Achievements', 'Edit'],
-    ['versions', 'Versions', 'Overview'], ['scores', 'Scores', 'Overview'],
+    ['versions', 'Versions', 'Edit'], ['scores', 'Scores', 'Overview'], ['wizard', 'Wizard', 'Overview'],
   ]) {
     inGame({ mode });
     const bar = subBar(S.project);
@@ -137,7 +137,7 @@ test('a page inside a tab says what it is, with the way back to its tab; a tab i
   const going = press(withClass(subBar(S.project), 'back')[0]);
   assert.equal(typeof going?.then, 'function', '⚠️ it opens a place');
   await going;
-  assert.equal(S.mode, 'overview');
+  assert.equal(S.mode, 'edit', 'a game’s versions are a page of Edit');
 });
 
 /* The bar over it all --------------------------------------------------------- */
@@ -163,7 +163,9 @@ test('the bar over a game is its name and the search; its choices are the Overvi
 });
 
 test('⚠️ the pane says which tab it is in, which is what its colour is read from', () => {
-  for (const [mode, tab] of [['overview', 'overview'], ['versions', 'overview'], ['pics', 'edit'], ['play', 'play']]) {
+  for (const [mode, tab] of [
+    ['overview', 'overview'], ['wizard', 'overview'], ['versions', 'edit'], ['pics', 'edit'], ['play', 'play'],
+  ]) {
     inGame({ mode });
     assert.ok(hasClass(renderChat(), `tab-${tab}`), `${mode} → tab-${tab}`);
   }

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  install, all, textOf, press,
+  install, all, textOf, press, withClass,
 } from './dom-stand-in.js';
 
 // ⚠️ Before main.js, which reads `document` on the way in.
@@ -332,7 +332,7 @@ test('a kind of square says how many of it a level has, under its row', async (t
 // Two things a kid's dad walked into (2026-12-28): the open kind's row did
 // not close it, and the words beside Solid said "bumps into it, like a wall"
 // whatever the box held — so the floor read as a wall.
-test('a kind\'s row opens and closes it, and Solid says what the box is set to', async (t) => {
+test('a kind\'s row opens and closes it, and Interaction says what meeting it does', async (t) => {
   const real = globalThis.fetch;
   t.after(() => { globalThis.fetch = real; });
   const e = EDITORS[0];
@@ -350,10 +350,13 @@ test('a kind\'s row opens and closes it, and Solid says what the box is set to',
   await e.load();
   const st = S.level;
   const row = (name) => all(e.render()).find((n) => /canvas-row/.test(n.className) && textOf(n).startsWith(name));
-  // The words in the label around the Solid box, when a kind is open.
+  // What the Interaction box is set to, in its own words, when a kind is
+  // open: a choice of the two things a kind can be, where a box marked
+  // Solid was (Dann, 2027-01-01).
+  const box = () => byId(e.render(), 'level-square-solid');
   const solid = () => {
-    const label = all(e.render()).find((n) => n.tag === 'label' && byId(n, 'level-square-solid'));
-    return label && textOf(label);
+    const field = box();
+    return field && textOf(field.children.find((o) => o.attrs.value === field.value));
   };
 
   // Nothing is open on the way in, whatever is being painted with.
@@ -363,8 +366,19 @@ test('a kind\'s row opens and closes it, and Solid says what the box is set to',
   press(row('Floor'));
   assert.equal(st.tool, '.');
   assert.equal(st.open, '.');
+  assert.equal(box().tag, 'select');
+  assert.deepEqual(box().children.map(textOf), ['A player goes over it', 'A player bumps into it, like a wall']);
   assert.match(solid(), /A player goes over it/);
   assert.doesNotMatch(solid(), /like a wall/);
+  // Its row is called Interaction, and no row is called Solid.
+  const names = withClass(e.render(), 'ilabel').map(textOf);
+  assert.deepEqual(names, ['Name', 'Colour', 'Interaction', 'How many'], 'one of the studio’s six has no sign to change');
+  // Choosing the other is the change, and the file is unsaved.
+  box().handlers.get('change')({ currentTarget: { value: 'solid' } });
+  assert.equal(st.model.squares['.'].solid, true);
+  assert.equal(st.dirty, true);
+  box().handlers.get('change')({ currentTarget: { value: 'over' } });
+  assert.equal(st.model.squares['.'].solid, false);
 
   // The same row again: closed, and still what is painted with.
   press(row('Floor'));
@@ -400,14 +414,16 @@ test('levels with tags are in groups, and a level\'s ··· is where its tags ar
   const side = () => all(e.render()).filter((n) => /level-group|canvas-row/.test(n.className ?? ''))
     .map((n) => (/level-group/.test(n.className)
       ? `[${textOf(n)}]`
-      : all(n).map((c) => (c.className === 'label' ? textOf(c) : '')).find((name) => /^Level \d+$/.test(name))))
+      : all(n).map((c) => (/\blabel\b/.test(c.className ?? '') ? textOf(c) : '')).find((name) => /^Level \d+$/.test(name))))
     .filter(Boolean);
   assert.deepEqual(side(), ['[1 player]', 'Level 1', 'Level 2', '[2 players]', 'Level 1']);
 
-  // The third level's ···: Tags, ahead of the four every level has.
+  // The third level's ···: its name and its tags, ahead of the four every
+  // level has.
   S.menu = 'level:2';
   let items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
-  assert.deepEqual(items.map((n) => n.textContent), ['Tags', 'Duplicate', 'Move earlier', 'Delete']);
+  assert.deepEqual(items.map((n) => n.textContent), ['Name', 'Tags', 'Duplicate', 'Move earlier', 'Delete']);
+  items = items.slice(1);
   press(items[0]);
   assert.equal(st.tagging, 2);
   assert.equal(st.at, 2, 'and it is the level on the canvas');
@@ -434,7 +450,7 @@ test('levels with tags are in groups, and a level\'s ··· is where its tags ar
 
   // The same item closes it, its words flipped.
   S.menu = 'level:2';
-  items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
+  items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? '')).slice(1);
   assert.equal(items[0].textContent, 'Hide tags');
   press(items[0]);
   assert.equal(st.tagging, null);
@@ -442,6 +458,153 @@ test('levels with tags are in groups, and a level\'s ··· is where its tags ar
 
   await e.save();
   assert.match(files[e.file].text, /const TAGS = \[\n {2}\["1 player"\],\n {2}\["1 player"\],\n {2}\["race"\],\n\];/);
+});
+
+// A level is named, dragged to where it is played, and says who made it
+// (Dann, 2027-01-01). Its name is a fourth list in the file; who made it is
+// the studio's to say, from the file's versions (server/levels.js).
+test('a level is named under its row, dragged to its place, and says who made it', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const e = EDITORS[0];
+  const text = [
+    'const LEVELS = [', '  [', '    "#S.G#",', '  ],', '  [', '    "#S..G#",', '  ],', '  [', '    "#S...G#",', '  ],', '];', '',
+    'const SQUARES = {};', '',
+  ].join('\n');
+  const files = { [e.file]: { text, etag: '"one"' } };
+  studio(files);
+  // Who made each, as the studio answers: Robin the second, a helper the third.
+  const files0 = globalThis.fetch;
+  let askedWho = 0;
+  const levelsUrl = (url) => { const is = String(url).endsWith('/api/projects/frog/levels'); askedWho += is ? 1 : 0; return is; };
+  globalThis.fetch = async (url, opts) => (levelsUrl(url)
+    ? new Response(JSON.stringify({
+      levels: [
+        {
+          n: 1, name: '', by: 'Dann', by_id: 1, alias: 'Captain', at: '2027-01-01T00:00:00Z',
+        },
+        {
+          n: 2, name: '', by: 'Robin', by_id: 2, alias: 'Sparrow', at: '2027-01-01T00:00:00Z',
+        },
+        {
+          n: 3, name: '', by: 'Builder', by_id: null, alias: null, at: '2027-01-01T00:00:00Z',
+        },
+      ],
+    }), { headers: JSON_TYPE })
+    : files0(url, opts));
+  inGame(e, files);
+  S.me = { id: 1, alias: 'Captain', avatar: {} };
+  S.people = [];
+  await e.load();
+  await new Promise((done) => { setTimeout(done, 5); });
+  // (At least: the reads of the tests before this one ask a beat later too,
+  // and this is the first beat any of them has waited for.)
+  assert.ok(askedWho >= 1, 'asked once the file is read');
+  const st = S.level;
+  const rows = () => all(e.render()).filter((n) => n.attrs?.['data-level'] !== undefined);
+  const makers = () => rows().map((r) => textOf(all(r).find((n) => /level-maker/.test(n.className ?? ''))));
+  assert.deepEqual(makers(), ['Captain', 'Sparrow', 'Builder']);
+  // A person is the way to their page — yourself, to your own — and a
+  // helper is a name.
+  assert.deepEqual(rows().map((r) => all(r).find((n) => n.tag === 'a')?.attrs.href), ['/wardrobe', '/people/2', undefined]);
+
+  // Its name: the first item of its ···, a field under its row.
+  S.menu = 'level:1';
+  let items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
+  assert.equal(items[0].textContent, 'Name');
+  press(items[0]);
+  assert.equal(st.naming, 1);
+  assert.equal(st.at, 1, 'and it is the level on the canvas');
+  const field = byId(e.render(), 'level-name');
+  // Kept as it is typed — a render in the background keeps it too — and
+  // tidied when the field is left.
+  field.handlers.get('input')({ currentTarget: { value: '  The   yard ' } });
+  assert.equal(st.model.levels[1].name, '  The   yard ');
+  assert.equal(st.dirty, true);
+  field.handlers.get('change')({ currentTarget: { value: '  The   yard ' } });
+  assert.equal(st.model.levels[1].name, 'The yard');
+  assert.deepEqual(rows().map((r) => textOf(r).replace(/(Captain|Sparrow|Builder).*$/, '')), ['Level 1', 'The yard', 'Level 3']);
+  S.menu = 'level:1';
+  items = all(e.render()).filter((n) => /menu-item/.test(n.className ?? ''));
+  assert.equal(items[0].textContent, 'Done naming');
+  press(items[0]);
+  assert.equal(byId(e.render(), 'level-name'), undefined);
+
+  // Dragged: the third row dropped on the first takes its place, and each
+  // keeps its maker.
+  const [first, , third] = rows();
+  assert.equal(third.attrs.draggable, 'true');
+  const carried = { effectAllowed: '', dropEffect: '', setData() {} };
+  third.handlers.get('dragstart')({ dataTransfer: carried });
+  const over = { preventDefault() { this.stopped = true; }, dataTransfer: carried, currentTarget: { classList: { add() {}, remove() {} } } };
+  first.handlers.get('dragover')(over);
+  assert.equal(over.stopped, true, 'a row it can land on says so');
+  first.handlers.get('drop')({ preventDefault() {}, dataTransfer: carried });
+  assert.deepEqual(st.model.levels.map((lv) => lv.rows[0].length), [7, 5, 6]);
+  assert.deepEqual(makers(), ['Builder', 'Captain', 'Sparrow']);
+  assert.equal(st.model.levels[2].name, 'The yard', 'and its name');
+  // Dropped on itself: nothing.
+  const [again] = rows();
+  again.handlers.get('dragstart')({ dataTransfer: carried });
+  again.handlers.get('drop')({ preventDefault() {}, dataTransfer: carried });
+  assert.deepEqual(st.model.levels.map((lv) => lv.rows[0].length), [7, 5, 6]);
+
+  // A level made here, now, is yours before the studio has said so.
+  press(button(e.render(), '+ Add a level'));
+  assert.equal(makers().filter((who) => who === 'Captain').length, 2);
+
+  await e.save();
+  assert.match(files[e.file].text, /\nconst NAMES = \[\n(?: {2}"",\n)+ {2}"The yard",\n\];\n$/);
+  // One level alone has nowhere to be dragged.
+  files[e.file] = { text: text.replace(/ {2}\[\n {4}"#S\.\.G#",\n {2}\],\n {2}\[\n {4}"#S\.\.\.G#",\n {2}\],\n/, ''), etag: '"two"' };
+  inGame(e, files);
+  await e.load();
+  assert.equal(rows()[0].attrs.draggable, undefined);
+});
+
+// The sign a kind is painted as, under its row: one character, changed as
+// soon as it is one nothing else has.
+test('a made-up kind’s sign is its own to change, and one of the studio’s six has none to', async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  const find = document.getElementById;
+  t.after(() => { document.getElementById = find; });
+  document.getElementById = () => null;
+  const e = EDITORS[0];
+  const text = [
+    'const LEVELS = [', '  [', '    "#####",', '    "#SbG#",', '    "#####",', '  ],', '];', '',
+    'const SQUARES = {',
+    '  b: { name: "Bomb", colour: "#ff5533", solid: false },',
+    '};', '',
+  ].join('\n');
+  const files = { [e.file]: { text, etag: '"one"' } };
+  studio(files);
+  inGame(e, files);
+  await e.load();
+  const st = S.level;
+  st.open = 'b';
+  st.tool = 'b';
+  assert.deepEqual(withClass(e.render(), 'ilabel').map(textOf), ['Name', 'Colour', 'Sign', 'Interaction', 'How many']);
+  const sign = () => byId(e.render(), 'level-square-sign');
+  assert.equal(sign().value, 'b');
+  assert.equal(sign().attrs.maxlength, '1');
+  // Taken: nothing moves, and it is said why.
+  sign().handlers.get('input')({ currentTarget: { value: '#' } });
+  assert.equal(st.model.levels[0].rows[1][2], 'b');
+  assert.equal(st.dirty, false);
+  // Empty, mid-typing: nothing yet.
+  sign().handlers.get('input')({ currentTarget: { value: '' } });
+  assert.equal(st.model.levels[0].rows[1][2], 'b');
+  // One nothing has: every square painted with it moves, and it stays the
+  // kind that is open and painted with.
+  sign().handlers.get('input')({ currentTarget: { value: '!' } });
+  assert.equal(st.model.levels[0].rows[1][2], '!');
+  assert.deepEqual(Object.keys(st.model.squares), ['!']);
+  assert.deepEqual([st.open, st.tool, st.dirty], ['!', '!', true]);
+  assert.equal(sign().value, '!');
+  await e.save();
+  assert.match(files[e.file].text, /"#S!G#"/);
+  assert.match(files[e.file].text, /"!": \{ name: "Bomb"/);
 });
 
 // "Take the crate out" named a variable that was not there: the crate went,
@@ -459,7 +622,13 @@ test('taking the chosen thing out of the world clears the choice and marks it un
   const before = bodies.length;
   st.selected = bodies.findIndex((b) => b.kind === 'box');
   assert.ok(st.selected >= 0, 'the template has a crate');
+  // ⚠️ Red, so it asks first (main.js, sure): nothing goes until the
+  // dialog's own button is pressed.
   press(button(e.render(), 'Take the crate out'));
+  assert.equal(bodies.length, before, 'not yet');
+  assert.equal(S.dialog.kind, 'sure');
+  await S.dialog.act();
+  S.dialog = null;
   assert.equal(bodies.length, before - 1);
   assert.equal(st.selected, null);
   assert.equal(st.dirty, true);

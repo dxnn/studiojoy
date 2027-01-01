@@ -262,3 +262,116 @@ test('an achievement gives fifty joy at most, and is a trophy that more chips ra
   assert.equal(quest(body, 'put').done, true);
   assert.equal(quest(body, 'players').steps, 1, 'Pat played Dann\'s game');
 });
+
+/* Levels, and who made them (server/levels.js; Dann, 2027-01-01) --------------- */
+
+const level = (...levels) => [
+  'const LEVELS = [', ...levels.flatMap((rows) => ['  [', ...rows.map((row) => `    ${JSON.stringify(row)},`), '  ],']), '];', '',
+  'const SQUARES = {};', '',
+].join('\n');
+const A = ['#S.G#'];
+const B = ['#S..G#'];
+const C = ['#S...G#'];
+const FILE_OF_LEVELS = 'config/level.js';
+
+test('a level made in somebody else’s game is a quest, counted by the studio, once a game', async (t) => {
+  const { app, dann } = await studio(t);
+  await game(app, 'Tank', 'tank');
+  await write(app, 'tank', FILE_OF_LEVELS, level(A));
+  await write(app, 'tank', FILE_OF_LEVELS, level(A, B));
+  assert.equal(quest(await quests(app), 'leveled').have, 0, 'a level in your own game is not this quest');
+  assert.equal(quest(await quests(app), 'leveled').name, 'Make a level in somebody else’s game');
+
+  // Robin, in a browser of their own, in Dann's open game.
+  const robin = app.newClient();
+  const who = await signIn(app, { email: 'robin@example.com', displayName: 'Robin', client: robin });
+  const put = (slug, text, headers = {}) => robin.json('PUT', `/api/projects/${slug}/files/${FILE_OF_LEVELS}`, {
+    rawBody: text, headers: { 'content-type': 'application/octet-stream', ...headers },
+  });
+  const theirs = async () => quest((await robin.json('GET', '/api/quests')).body, 'leveled');
+  const noted = () => app.db.prepare("SELECT COUNT(*) AS n FROM doings WHERE user_id = ? AND what = 'level'").get(who.id).n;
+
+  // A level changed where it stood is not one made, and nor is one taken out.
+  await put('tank', level(A, C));
+  await put('tank', level(A));
+  assert.equal(noted(), 0);
+  // ⚠️ Nor is the studio told so by a client: the count is the file's.
+  await put('tank', level(B), { 'x-studio-doing': 'level' });
+  assert.equal(noted(), 0, 'a word in a header makes no level');
+  assert.equal((await theirs()).have, 0);
+
+  // One more level than the file had: made.
+  assert.equal((await put('tank', level(B, C))).status < 300, true);
+  assert.equal(noted(), 1);
+  const after = await theirs();
+  assert.equal(after.have, 1);
+  assert.equal(after.steps, 1, 'the first step, done');
+  assert.equal(after.name, 'Make a level in 3 other people’s games', 'and it asks for more');
+  // A second level in the same game is the same game.
+  await put('tank', level(B, C, A));
+  assert.equal(noted(), 1);
+  assert.equal((await theirs()).have, 1);
+  // Another of Dann's games is another.
+  await game(app, 'Boat', 'boat');
+  await write(app, 'boat', FILE_OF_LEVELS, level(A));
+  await put('boat', level(A, B));
+  assert.equal((await theirs()).have, 2);
+  // Robin's own game is not somebody else's.
+  await robin.json('POST', '/api/projects', { body: { name: 'Mine', slug: 'mine' } });
+  await put('mine', level(A));
+  await put('mine', level(A, B));
+  assert.equal((await theirs()).have, 2);
+  assert.equal(quest(await quests(app), 'leveled').have, 0, 'and none of it is Dann’s');
+  assert.ok(dann.id !== who.id);
+});
+
+test('an alias of your own is a quest, done by picking one', async (t) => {
+  const { app } = await studio(t);
+  const before = quest(await quests(app), 'alias');
+  assert.deepEqual([before.name, before.have, before.need, before.done], ['Pick your alias', 0, 1, false]);
+  const set = await app.client.json('PATCH', '/api/me', { body: { alias: 'Captain' } });
+  assert.equal(set.status, 200);
+  const body = await quests(app);
+  assert.ok(body.fresh.some((f) => f.id === 'alias'), 'paid at the next ask');
+  assert.equal(quest(body, 'alias').done, true);
+});
+
+test('who made a level is read from the versions of its file: the first to hold it, followed as it moves', async (t) => {
+  const { app } = await studio(t);
+  await game(app, 'Tank', 'tank');
+  const made = async (client = app.client) => (await client.json('GET', '/api/projects/tank/levels')).body.levels;
+  assert.deepEqual(await made(), [], 'a game with no levels has none made');
+
+  await write(app, 'tank', FILE_OF_LEVELS, level(A));
+  // ⚠️ Saved a moment ago and not yet a version: Dann's already.
+  let levels = await made();
+  assert.deepEqual(levels.map((l) => [l.n, l.name, l.by]), [[1, '', 'Dann']]);
+  assert.equal(typeof levels[0].by_id, 'number');
+  assert.ok(levels[0].alias, 'the alias its maker has, for the face beside it');
+  await app.pending.settle('tank');
+
+  // Robin adds one after it, and names it.
+  const robin = app.newClient();
+  await signIn(app, { email: 'robin@example.com', displayName: 'Robin', client: robin });
+  const put = (text) => robin.json('PUT', `/api/projects/tank/files/${FILE_OF_LEVELS}`, {
+    rawBody: text, headers: { 'content-type': 'application/octet-stream' },
+  });
+  await put(`${level(A, B)}\nconst NAMES = [\n  "",\n  "The yard",\n];\n`);
+  await app.pending.settle('tank');
+  levels = await made();
+  assert.deepEqual(levels.map((l) => [l.n, l.name, l.by]), [[1, '', 'Dann'], [2, 'The yard', 'Robin']]);
+
+  // Moved to the front, it is still Robin's; changed where it stands, still
+  // theirs — by its name — and Dann's first level, changed by Robin, is
+  // still Dann's, by its place.
+  await put(`${level(B, A)}\nconst NAMES = [\n  "The yard",\n  "",\n];\n`);
+  await app.pending.settle('tank');
+  assert.deepEqual((await made()).map((l) => l.by), ['Robin', 'Dann']);
+  await put(`${level(C, ['#SoG#'])}\nconst NAMES = [\n  "The yard",\n  "",\n];\n`);
+  await app.pending.settle('tank');
+  assert.deepEqual((await made()).map((l) => l.by), ['Robin', 'Dann']);
+
+  // Anybody signed in to the studio may ask; nobody signed out.
+  assert.equal((await made(robin)).length, 2);
+  assert.equal((await app.newClient().json('GET', '/api/projects/tank/levels')).status, 401);
+});

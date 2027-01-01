@@ -25,6 +25,11 @@ export function achievementRoutes(r) {
       moments: await saidMoments(dir),
       stash: stashOf(ctx.db, user.id),
       can_put: project.published === 1 && isAuthor(ctx.db, project.id, user.id),
+      // All the joy this game has given, to everybody: its Overview's number.
+      joy_paid: Number(ctx.db.prepare(
+        `SELECT COALESCE(SUM(delta), 0) AS n FROM ledger
+          WHERE project_id = ? AND currency = 'joy' AND why = 'earned'`,
+      ).get(project.id).n),
     });
   });
 

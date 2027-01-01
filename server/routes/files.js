@@ -14,7 +14,8 @@ import {
   requireProject, projectDirFor, authorFor, hasTree,
 } from './helpers.js';
 import { joyRefusal } from '../achievements.js';
-import { noteDoing } from '../quests.js';
+import { noteDoing, noteLevel } from '../quests.js';
+import { LEVEL_FILES, levelsIn } from '../levels.js';
 
 // An achievement with joy on it stays (achievements.js, joyRefusal): a write
 // that would take one out is refused. 422 rather than 409, which every editor
@@ -264,6 +265,12 @@ export function fileRoutes(r) {
       // quests that count it (server/quests.js): only a write that changed
       // something, and only a word that module knows.
       noteDoing(ctx.db, user.id, ctx.req.headers['x-studio-doing'], project.id);
+      // And one the studio can see for itself: the file of levels now holds
+      // more of them than it did, so this person made a level here.
+      if (LEVEL_FILES.includes(rel)) {
+        const had = levelsIn(existing)?.length ?? 0;
+        if ((levelsIn(buffer)?.length ?? 0) > had) noteLevel(ctx.db, user.id, project.id);
+      }
 
       ctx.broker.broadcast('files.changed', {
         project_slug: project.slug, paths: [rel],

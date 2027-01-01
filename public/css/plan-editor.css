@@ -68,6 +68,16 @@
 .canvas-row.on, .level-tools button.on { background: color-mix(in oklab, var(--look-primary) 28%, transparent); color: #fff; }
 .canvas-row .label { flex: 1; }
 .canvas-row .hint.mono { font-size: 11px; }
+/* A level's row: what it is called over who made it — a small face and an
+   alias. Dragged to where it is played; the row it would land on is ruled
+   along its top. */
+.canvas-row .level-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.canvas-row .level-words > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.level-maker { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; font-weight: 400; color: var(--muted-hi); }
+.canvas-row .level-maker .avatar-head { width: 18px; height: 18px; }
+.canvas-row.on .level-maker { color: inherit; }
+.canvas-row[draggable='true'] { cursor: grab; }
+.canvas-row.drop { box-shadow: inset 0 2px 0 var(--accent); }
 /* The tags a run of levels shares, over the first of them: who they are for. */
 .plan-side .level-group {
   margin: 8px 0 2px;

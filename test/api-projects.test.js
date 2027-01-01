@@ -843,4 +843,15 @@ test('stamps are earned one at a time, taken back one at a time, and are an edit
 
   await app.client.json('POST', '/api/projects', { body: { name: 'Room', slug: 'room', kind: 'chat' } });
   assert.equal((await app.client.json('POST', '/api/projects/room/stage', { body: { stage: 1 } })).status, 400);
+
+  // ⚠️ A step the tree says is done is passed over (arc.js, stepAt): with a
+  // SPEC.md a blank game is on its second step, so that is the one earned —
+  // and the first comes with it, which nobody has to press.
+  await app.client.json('POST', '/api/projects', { body: { name: 'Boat', slug: 'boat', type: null } });
+  await app.client.json('PUT', '/api/projects/boat/files/SPEC.md', { rawBody: '# Boat\n\nA boat.\n' });
+  const boat = (stage) => app.client.json('POST', '/api/projects/boat/stage', { body: { stage } });
+  assert.equal((await boat(1)).status, 409, 'not the step it is on');
+  assert.equal((await boat(3)).status, 409, 'nor past it');
+  assert.equal((await boat(2)).status, 200);
+  assert.equal((await boat(1)).status, 200, 'and still one back');
 });

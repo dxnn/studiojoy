@@ -15,7 +15,7 @@ import {
   S, render, say, openMode, openProject, hasTree, frozen, SEARCH_BOX, prefs,
 } from './main.js';
 import { gameChoices } from './chat.js';
-import { modesFor } from './game-types.js';
+import { modesFor, editorsFor } from './game-types.js';
 import { openChat, askBuilder } from './chats.js';
 import { openWardrobe } from './wardrobe.js';
 import { openPerson } from './person.js';
@@ -24,8 +24,9 @@ import { openPlace, signOut, GAME_GROUPS } from './places.js';
 import { toggleNotify, notifyState } from './notify.js';
 import { createSound } from './sound-editor.js';
 import { pickToUpload } from './upload.js';
-import { showArc } from './arc-card.js';
-import { addMultiplayer, hasMultiplayer, copyLink } from './overview.js';
+import {
+  addMultiplayer, hasMultiplayer, copyLink, addLevels,
+} from './overview.js';
 
 /* Matching ------------------------------------------------------------------ */
 
@@ -130,6 +131,11 @@ function gameActions(p) {
       'new level, more levels, next level, extra, another stage, longer game, bonus round'),
     level && edit('level', 'level', 'Level', 'Make a new kind of square', 'Lava, ice, spikes: you say what it is',
       'tile block lava ice spikes water trap poison danger bouncy material brick'),
+    // A game with no editor of its own can be given the level editor: here
+    // and nowhere on a page (overview.js, addLevels).
+    act('level', 'edit', '', 'Add levels', 'Squares to paint: the builder is asked to use them',
+      'level levels map maze grid squares tiles stage board arena rooms platform editor paint',
+      addLevels, can && p.type !== 'design' && editorsFor(p.type).length === 0),
     ...others.map((m) => edit(m.id, m.icon, m.label, m.label, m.what, 'story scene question track world edit', null, true)),
     edit('pics', 'edit', 'Pictures', 'Draw a picture', 'A blank page for a character, a thing or a place',
       'drawing paint painting art sketch pixel doodle sprite character guy girl boy person player monster enemy baddie bad guy boss animal skin costume image colouring crayon see',
@@ -205,14 +211,15 @@ function gameActions(p) {
     act('people', 'overview', '', 'Add multiplayer', 'Lots of players at once, on their own screens',
       'online friends together two player 2 player coop co-op versus vs network team voice multi',
       addMultiplayer, can && has('play') && !hasMultiplayer()),
-    act('versions', 'overview', 'Versions', 'Go back to an old version', 'Every change is kept, so nothing is lost',
+    act('versions', 'edit', 'Versions', 'Go back to an old version', 'Every change is kept, so nothing is lost',
       'undo history restore before broke revert oops mistake lost recover yesterday old time machine recall backup again ruined',
       then('versions')),
     act('people', 'overview', 'Editors', 'Let somebody help make it', 'Choose who can change the game',
       'editor author share editing permission lock unlock open invite team friend collaborate allow add person together',
       choice('authors')?.onPick),
-    act('steps', 'overview', 'Next step', 'See what to do next', 'The next thing that would make it better',
-      'steps progress stamp ideas idea stuck bored finish goal todo to do better help', then('overview', () => { showArc(); render(); })),
+    act('wand', 'overview', 'Wizard', 'See what to do next', 'The next thing that would make it better',
+      'steps step progress stamp ideas idea stuck bored finish goal todo to do better help wizard guide next',
+      then('wizard')),
     act('edit', 'overview', '', 'Rename the game', 'Call it something else', 'name title call change name new name',
       choice('rename')?.onPick),
     act('fork', 'overview', '', 'Make a copy of the game', 'Change the copy, and the first stays as it was',
@@ -236,7 +243,8 @@ function studioActions() {
       'avatar clothes hair outfit dress up me profile my page alias nickname username character hat gear shop buy joy skin',
       () => openWardrobe()),
     act('steps', 'Crew', 'See your quests', 'Things to do that pay chips',
-      'task tasks mission missions rank experience xp level up chips earn reward daily trophy trophies', () => openWardrobe()),
+      'task tasks mission missions rank experience xp level up chips earn reward daily trophy trophies',
+      () => openWardrobe({ quests: true })),
     act('pictures', '', 'Look at the galleries', 'Pictures, movies and music from everybody',
       'photo photos movie movies video videos album film watch images', () => openPlace('galleries')),
     act('people', '', 'See the crew', 'Everybody here, and all the helpers',

@@ -30,8 +30,10 @@ test('a game is four tabs: Overview, Chat, Edit and Test', () => {
 });
 
 test('every other page is inside a tab: the Overview’s two, and Edit’s cards', () => {
-  assert.deepEqual(labels(pagesIn(game(), 'overview')), ['Scores', 'Versions']);
-  assert.deepEqual(labels(pagesIn(game(), 'edit')), ['Pictures', 'Sounds', 'Controls', 'Achievements', 'Files']);
+  // The Wizard is the Overview's, and a game's versions are Edit's last
+  // (since 2027-01-01: they were the Overview's, and took seconds to show).
+  assert.deepEqual(labels(pagesIn(game(), 'overview')), ['Wizard', 'Scores']);
+  assert.deepEqual(labels(pagesIn(game(), 'edit')), ['Pictures', 'Sounds', 'Controls', 'Achievements', 'Files', 'Versions']);
   assert.deepEqual(pagesIn(game(), 'chat'), [], 'a room is not a page: it is chosen from Chat’s cards');
   assert.deepEqual(pagesIn(game(), 'play'), []);
   // No page is nowhere: each is a tab or in one.
@@ -60,7 +62,7 @@ test('⚠️ the ids are the code\'s own words, whatever the buttons say', () =>
   // label moving must never move one. See spec/ §6.
   assert.deepEqual(
     idsOf(game()),
-    ['overview', 'scores', 'versions', 'chat', 'edit', 'pics', 'hear', 'controls', 'achievements', 'code', 'play'],
+    ['overview', 'wizard', 'scores', 'chat', 'edit', 'pics', 'hear', 'controls', 'achievements', 'code', 'versions', 'play'],
   );
   const byId = Object.fromEntries(modesFor(game()).map((m) => [m.id, m.label]));
   assert.deepEqual(
@@ -131,7 +133,7 @@ test('a game that holds the grid library has the level editor, whatever it was m
 test('a game in Game Design has the cards and no Controls', () => {
   assert.deepEqual(
     idsOf(game('design')),
-    ['overview', 'scores', 'versions', 'chat', 'edit', 'design', 'pics', 'hear', 'achievements', 'code'],
+    ['overview', 'wizard', 'scores', 'chat', 'edit', 'design', 'pics', 'hear', 'achievements', 'code', 'versions'],
   );
   assert.deepEqual(labels(pagesIn(game('design'), 'edit')).slice(0, 2), ['Game Design', 'Pictures']);
   assert.equal(editorsFor('design')[0].id, 'design', 'so it is what a new game opens on');

@@ -125,6 +125,9 @@ export function createPending({ mutex, db = null, broker = null, idleMs = DEFAUL
       [...windows.keys()].map((slug) => settle(slug).catch(() => null)),
     ),
     has: (slug) => windows.has(slug),
+    // Whose saves are waiting for their commit, or null: who made what is on
+    // disk and not yet in history (server/levels.js).
+    authorOf: (slug) => windows.get(slug)?.author ?? null,
     // What the preview is stamped with, given HEAD as the caller read it.
     stampOf(slug, head) {
       const w = windows.get(slug);

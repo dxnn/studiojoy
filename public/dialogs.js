@@ -239,6 +239,13 @@ const wide = (title, ...body) => {
 // take it is an error only when that dialog is opened, so
 // test/dialogs.test.js checks every entry here.
 export const DIALOGS = {
+  // Anything red that asks no question of its own (main.js, `sure`): every
+  // red thing asks first (Dann, 2027-01-01). What it is called is the
+  // question, and the button that answers it; `words` is what it will mean.
+  sure(d) {
+    return ask(`${d.text.replace(/…$/, '')}?`, d.words ?? [], { go: d.text, act: d.act });
+  },
+
   // A piece of gear's own dialog lives with the wardrobe it opens from.
   gear: (d) => gearDialog(d, wrap, close),
   decoration: (d) => decorationDialog(d, wrap, close),

@@ -23,7 +23,7 @@ import {
 import { parseConfigFile } from './config-file.js';
 import { h, inspector, fieldRow } from './dom.js';
 import {
-  S, render, send, frozen, encodePath, more,
+  S, render, send, frozen, encodePath, more, sure,
 } from './main.js';
 import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
@@ -358,7 +358,7 @@ function selectedFields(st) {
         })),
       ro || model.points.length <= MIN_POINTS ? null : h('button', {
         class: 'link tiny danger', text: 'Delete this point',
-        onclick: () => { removePoint(model, i); st.selected = null; markUnsaved(); render(); },
+        onclick: () => sure('Delete this point', () => { removePoint(model, i); st.selected = null; markUnsaved(); render(); }),
       }));
   }
 
@@ -380,7 +380,7 @@ function selectedFields(st) {
       fieldRow('Size', numField('track-size', t.size, (v) => { t.size = Math.max(4, Math.round(v) || 4); })),
       ro ? null : h('button', {
         class: 'link tiny danger', text: `Take the ${NAMES[t.kind].slice(2)} off`,
-        onclick: () => { removeThing(model, i); st.selected = null; markUnsaved(); render(); },
+        onclick: () => sure(`Take the ${NAMES[t.kind].slice(2)} off`, () => { removeThing(model, i); st.selected = null; markUnsaved(); render(); }),
       }));
   }
   return null;

@@ -21,7 +21,9 @@ import {
   KINDS, ROUND, WORLD, WORLD_FILE,
 } from './world-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
-import { S, render, frozen, more } from './main.js';
+import {
+  S, render, frozen, more, sure,
+} from './main.js';
 import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
 import {
@@ -325,7 +327,7 @@ function bodyFields(st, model) {
         ],
       ro ? null : h('button', {
         class: 'link tiny danger', text: `Take the ${LABELS[b.kind].toLowerCase()} out`,
-        onclick: () => { removeBody(model, i); st.selected = null; markUnsaved(); render(); },
+        onclick: () => sure(`Take the ${LABELS[b.kind].toLowerCase()} out`, () => { removeBody(model, i); st.selected = null; markUnsaved(); render(); }),
       }));
   }
   return null;

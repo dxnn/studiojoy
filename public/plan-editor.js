@@ -147,6 +147,10 @@ export function paper(ctx, world, deep) {
 
 /* Levels -------------------------------------------------------------------- */
 
+// The row being dragged, and of which editor's list: a render mid-drag
+// rebuilds the rows, and the drag is still on.
+let dragged = null;
+
 // The level being worked on, kept inside the list.
 export const clampAt = (at, model) => Math.max(0, Math.min(model.levels.length - 1, at ?? 0));
 
@@ -164,30 +168,63 @@ export const levelParam = (st) => (st?.model && st.at > 0 ? String(st.at + 1) : 
 // A game whose levels are in groups (the level editor's tags) says so with
 // three more: `group`, the heading a level is under — said once, over the
 // first of a run — `place`, which of its group it is, and `extra`, what its
-// ··· has before the four; `under` is what is open beneath its row.
+// ··· has before the four; `under` is what is open beneath its row. A level
+// with a `name` is called it, and `by` is who made one — a node, under its
+// name.
+//
+// A row is dragged to where it should be played (Dann, 2027-01-01): dropped
+// on another, it takes that one's place. ⚠️ The browser's own drag, which a
+// finger has only after a long press — so *Move earlier* and *Move later*
+// stay in the ···, and are the way on a phone.
 export function levelRows(st, {
   menu, problems, about, go, changed, ops, addTitle, only = null,
   group = () => '', place = (lv, i) => i + 1, extra = () => [], under = () => null,
+  by = () => null,
 }) {
   const { model } = st;
   const ro = frozen();
   const count = model.levels.length;
   const grouped = model.levels.some((lv) => group(lv));
+  const drags = !ro && !only && count > 1;
   const row = (lv, i) => {
     const bad = problems(lv);
-    const name = `Level ${place(lv, i)}`;
+    const name = lv.name || `Level ${place(lv, i)}`;
     const head = group(lv);
     const first = grouped && (i === 0 || group(model.levels[i - 1]) !== head);
+    const who = by(lv, i);
     return [
       first ? h('div', { class: 'level-group', text: head || 'No tag' }) : null,
       h('div', {
         class: `canvas-row${st.at === i ? ' on' : ''}`,
+        'data-level': String(i),
+        draggable: drags ? 'true' : null,
+        ondragstart: drags ? (e) => {
+          dragged = { st, from: i };
+          e.dataTransfer.effectAllowed = 'move';
+          // Firefox starts no drag that carries nothing.
+          e.dataTransfer.setData('text/plain', name);
+        } : null,
+        ondragover: drags ? (e) => {
+          if (dragged?.st !== st || dragged.from === i) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          e.currentTarget.classList.add('drop');
+        } : null,
+        ondragleave: drags ? (e) => e.currentTarget.classList.remove('drop') : null,
+        ondragend: drags ? () => { dragged = null; } : null,
+        ondrop: drags ? (e) => {
+          e.preventDefault();
+          const from = dragged?.st === st ? dragged.from : null;
+          dragged = null;
+          if (from === null || from === i) return;
+          changed(ops.move(model, from, i - from));
+        } : null,
         onclick: (e) => {
           if (e.target.closest('button')) return;
           go(i);
         },
       },
-      h('span', { class: 'label', text: name }),
+      h('span', { class: 'label level-words' }, h('span', { text: name }), who),
       bad ? h('span', { class: 'hint warn', text: `⚠ ${bad}` }) : null,
       about(lv),
       ro || only ? null : more(`${menu}:${i}`, [

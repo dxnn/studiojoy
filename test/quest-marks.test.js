@@ -22,7 +22,7 @@ const { renderTabs } = await import('../public/chat.js');
 const { renderEdit } = await import('../public/edit.js');
 const { renderPlace } = await import('../public/places.js');
 const {
-  needsDressing, questSection, trophyCase, doneWords,
+  needsDressing, questSection, trophyCase, doneWords, gamesToLevel,
 } = await import('../public/quests.js');
 
 const game = (slug, extra) => ({
@@ -132,25 +132,33 @@ test('your page says your rank, and the quests nearest done first', () => {
   assert.match(textOf(withClass(page, 'quest')[0]), /4 \/ 5.*2 chips/);
 
   // The rest, and the finished ones, are behind one button, flipped.
-  const more = () => all(page).find((n) => n.tag === 'button' && /quests|nearest/.test(textOf(n)));
+  const more = () => all(page).find((n) => n.tag === 'button' && /quests|fewer/.test(textOf(n)));
   assert.equal(textOf(more()), 'All 8 quests');
   press(more());
   page = questSection(st);
   assert.equal(names().length, 8);
   assert.equal(names().at(-1), 'figure 1');
-  assert.match(textOf(withClass(page, 'quest').at(-1)), /Done/);
-  assert.equal(textOf(more()), 'Only the nearest');
+  // Done is a green tick, said for somebody who cannot see it — and only
+  // on the ones that are.
+  const ticks = withClass(page, 'quest-check');
+  assert.deepEqual(ticks.map((n) => [textOf(n), n.attrs['aria-label']]), [['✓', 'Done']]);
+  assert.ok(withClass(page, 'quest').at(-1).children.includes(ticks[0]));
+  assert.equal(textOf(more()), 'Show fewer');
 
   // Every quest still open has somewhere to go (Dann, 2027-01-01): the game
   // it is about on the right page, a new game when none of yours fits…
-  const goOf = (id) => all(withClass(page, 'quest').find((n) => textOf(n).startsWith(id)))
+  const goOf = (id) => all(withClass(page, 'quest').find((n) => textOf(withClass(n, 'quest-name')[0]).startsWith(id)))
     .find((n) => (n.tag === 'button' || n.tag === 'a') && textOf(n) === 'Go');
   assert.match(goOf('dressed').attrs.title, /Open bare on Pictures/);
   assert.match(goOf('published').attrs.title, /Open bare on its Overview, where Publish is/);
   assert.match(goOf('rules').attrs.title, /Open bare on Achievements/);
   assert.match(goOf('players').attrs.title, /Open bare on its Overview, where its link is/);
   assert.match(goOf('questions').attrs.title, /Start a new game/, 'no quiz of yours: a new game');
-  assert.equal(goOf('figure'), undefined, 'done is done');
+  // ⚠️ A quest that is done keeps its Go: where it was done is still
+  // somewhere worth going.
+  page = questSection(st, { figure: { title: 'Draw a head, here', go: () => {} } });
+  assert.match(goOf('figure').attrs.title, /Draw a head/);
+  assert.ok(hasClass(withClass(page, 'quest').at(-1), 'done'));
   press(goOf('questions'));
   assert.deepEqual(S.dialog, { kind: 'new-project', what: 'game' });
   S.dialog = null;
@@ -171,6 +179,27 @@ test('your page says your rank, and the quests nearest done first', () => {
   press(goOf('gear'));
   assert.equal(drew, 1);
   assert.equal(withClass(page, 'quest').every((n) => all(n).some((k) => textOf(k) === 'Go')), true, 'a Go on every one');
+
+  // A level in somebody else's game: the level editor of a published game
+  // of theirs that has levels — whatever its type, by the grid library it
+  // holds — and one you may change before one you may not. Never your own,
+  // never one that is not out, and the games page while there is none.
+  S.quests.quests = [quest('leveled', 0, 1)];
+  page = questSection(st);
+  assert.match(goOf('leveled').attrs.title, /none of anybody else’s has levels yet/, 'yours do not count');
+  const theirs = (slug, extra) => game(slug, { originator: false, mine: false, published: true, ...extra });
+  S.projects = [
+    game('out', { type: 'rollball', published: true }),
+    theirs('hidden', { type: 'rollball', published: false }),
+    theirs('plain'),
+    theirs('locked', { type: 'knockdown' }),
+    theirs('tag', { grid: true, open_edit: true }),
+  ];
+  page = questSection(st);
+  assert.match(goOf('leveled').attrs.title, /^Somebody else’s game, where its levels are made\n/);
+  assert.deepEqual(gamesToLevel().map((p) => p.slug), ['tag'], 'the one you may change');
+  S.projects.at(-1).open_edit = false;
+  assert.deepEqual(gamesToLevel().map((p) => p.slug), ['locked', 'tag'], 'none you may change: the ones to look at');
 
   S.quests = null;
   S.projects = [];

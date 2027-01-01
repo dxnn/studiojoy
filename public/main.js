@@ -53,7 +53,8 @@ import {
 import { renderWardrobe, openWardrobe, closeWardrobe } from './wardrobe.js';
 import { renderPerson, openPerson, closePerson } from './person.js';
 import { renderDecorations, openDecorations, closeDecorations } from './decorations.js';
-import { renderOverview } from './overview.js';
+import { renderOverview, overviewNeeds } from './overview.js';
+import { renderWizard } from './wizard.js';
 import { renderEdit } from './edit.js';
 import { renderTweaks } from './tweaks.js';
 import { loadPeople } from './people.js';
@@ -406,7 +407,7 @@ export const hasTree = () => S.project?.kind === 'game';
 // The preview is a game's, under Play. A chat has no game, and a game in Game
 // Design has none yet: a blank page saying to ask a helper who is not there
 // would only mislead.
-const hasPreview = () => hasTree() && S.project.type !== 'design';
+export const hasPreview = () => hasTree() && S.project.type !== 'design';
 
 // Whether this game is yours to change: you are one of its authors, or it is
 // open to the whole studio. Archived is the other half of the same question —
@@ -666,8 +667,24 @@ export function commitNow(slug = S.slug, { keepalive = false } = {}) {
 // list of shapes to try the game in — `face` is its class and what it shows,
 // and there an item can be `on`, the one chosen, and carry a `sub` saying
 // what it is.
+// ⚠️ Every red thing asks first (Dann, 2027-01-01; CLAUDE.md, *destructive
+// actions confirm first*). One that opens a question of its own says so by
+// ending on an ellipsis — *Delete…* — and is left alone; any other red item
+// is asked about here, in one dialog (dialogs.js, `sure`), so a new one
+// cannot forget to. `sure` is the same for a red button that is not in a
+// menu: what it is called, what it will mean, and what to do on a yes.
+export function sure(text, act, words = null) {
+  S.dialog = {
+    kind: 'sure', text, act, words,
+  };
+  render();
+}
+
 export function more(key, items, { label = 'More', small = true, face = null } = {}) {
-  const list = items.filter(Boolean);
+  // What it will mean is the item's own hover line, when that is one line:
+  // three lines are a hover's shape, and read as nonsense run together.
+  const list = items.filter(Boolean).map((item) => (item.danger && !item.text.endsWith('…')
+    ? { ...item, onPick: () => sure(item.text, item.onPick, item.title?.includes('\n') ? null : item.title ?? null) } : item));
   if (list.length === 0) return null;
   const open = S.menu === key;
   const button = h('button', {
@@ -734,13 +751,26 @@ export async function openMode(id) {
     if (inRoom()) readChat();
     // A gallery's Share is its link, which came with the gallery.
     if (['achievements', 'scores'].includes(S.mode)) await loadShare();
-    // The Overview's card shows the last few versions.
-    if (['versions', 'overview'].includes(S.mode) && historyNeedsLoad(null)) await loadHistory(null);
+    if (S.mode === 'versions' && historyNeedsLoad(null)) await loadHistory(null);
+    // Edit's last card shows the newest few: asked for and never waited
+    // for, so the page is up first and the card fills in (versionsForEdit).
+    versionsForEdit();
+    // The same of what the Overview adds to what came with the game.
+    overviewNeeds();
     // Questions is the quiz file: arriving opens it.
     if (S.mode === 'quiz') await openQuiz();
     if (S.mode === 'controls') await openControls();
   });
   render();
+}
+
+// The newest versions, for the card at the end of Edit (edit.js). ⚠️ Not
+// awaited: on the Overview the card was absent until the log came back, a
+// few seconds on a game with a long history, and a page that waits for its
+// last card is a page that is late (Dann, 2027-01-01). The card is there at
+// once and fills in when this lands, which renders for itself.
+function versionsForEdit() {
+  if (S.mode === 'edit' && hasTree() && historyNeedsLoad(null)) loadHistory(null);
 }
 
 // ⚠️ The pill you are on, pressed again, is the way back to how that mode
@@ -901,9 +931,10 @@ async function applyView({
       if (version) await loadDiff(version, { goTo: true });
       else S.diff = null;
     }
+  } else if (want === 'edit') {
+    versionsForEdit();
   } else if (want === 'overview') {
-    // Its Versions card shows the last few.
-    if (historyNeedsLoad(null)) await loadHistory(null);
+    overviewNeeds();
   } else if (want === 'achievements' || want === 'scores') {
     await loadShare();
   } else if (want === 'code' || want === 'pics' || want === 'hear') {
@@ -1398,6 +1429,15 @@ function placePreview() {
   });
 }
 
+// The frame's place on a page that is not Test — the Wizard's small player
+// (wizard.js). The same one frame, laid over this box as it is over Test's,
+// as big as the box's own width lets it be; and since the game runs while
+// its place is on screen (playOnScreen), it runs here too.
+export function previewPlace() {
+  previewSlot = h('div', { class: 'preview-frame slot' });
+  return previewSlot;
+}
+
 // After a render: the open game's wrapper loaded whether or not Play is on
 // screen — off it the game waits, paused — and nothing at all without one.
 // The address is the game's and a version, nothing more: "Try this scene"
@@ -1492,6 +1532,7 @@ export function renderModeBody() {
   const editor = editorShowing();
   if (editor) return editor.render();
   if (S.mode === 'overview') return renderOverview();
+  if (S.mode === 'wizard') return renderWizard();
   if (S.mode === 'edit') return renderEdit();
   if (S.mode === 'play') return renderPlayMode();
   if (S.mode === 'pics') return renderPicsMode();

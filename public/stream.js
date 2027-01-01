@@ -16,14 +16,16 @@ import { loadQuests } from './quests.js';
 import { achievementsChanged } from './achievements-form.js';
 import { stickToBottom, readChat } from './chats.js';
 import {
-  refreshFiles, openFile, countVersions, saving,
+  refreshFiles, openFile, countVersions, saving, loadAbout,
 } from './files.js';
+import { WORDS_FILE } from './config-file.js';
 import { slotOf, dressingChanged } from './dressing.js';
 import { LOOK_FILE, loadPalette } from './drawing.js';
 import { loadHistory } from './history.js';
 import { problemPanelLive, paintProblems } from './telemetry.js';
 import { notifyMessage, notifyPlaytime, notifyWaiting } from './notify.js';
 import { reloadGallery } from './gallery.js';
+import { overviewNeeds } from './overview.js';
 
 /* Live events ------------------------------------------------------------- */
 
@@ -159,6 +161,15 @@ function mine(data) {
 function here(data) {
   return mine(data) && (data.chat_id === undefined || data.chat_id === null
     || data.chat_id === S.chat?.id);
+}
+
+// The Wizard (wizard.js) says what the builder is doing without its room
+// being the conversation on screen: what happens there repaints that page
+// too. ⚠️ Where a turn starts, names a tool, ends or lands — never a chunk:
+// the page shows a line, not the words as they come.
+export function wizardSees(data) {
+  return mine(data) && S.mode === 'wizard' && data.chat_id !== S.chat?.id
+    && S.chats.some((c) => c.builder && c.id === data.chat_id);
 }
 
 // Reasoning traces are never persisted (spec.md §8), so the copy held here is
@@ -335,7 +346,7 @@ export function applyMessage(data) {
   // still told to whoever asked for the plan, every piece (tellsMe, below).
   if (data.plan_message_id) {
     if (!(here(data) && inRoom()) && tellsMe(data)) notifyMessage(data);
-    if (here(data)) render();
+    if (here(data) || wizardSees(data)) render();
     return;
   }
   // Somebody other than you said something. Where it landed decides what
@@ -370,7 +381,8 @@ export function applyMessage(data) {
       render();
     }
   }
-  if (!here(data)) return;
+  // Your own words, sent from the Wizard: its line about them is done.
+  if (!here(data)) { if (wizardSees(data)) render(); return; }
   // Helpers the message called in by name. Merged rather than refetched,
   // for the same reason attaching one from the Crew page is: a refetch
   // would throw away the open file, the pins and anything mid-stream.
@@ -439,7 +451,7 @@ export function onEvent(name, data) {
         reply: '', working: '', trace: '', tool: null, error: false, nodes: null,
         open: false, workingOpen: false, startedAt: Date.now(),
       });
-      if (here(data)) render();
+      if (here(data) || wizardSees(data)) render();
       return;
     }
 
@@ -479,7 +491,7 @@ export function onEvent(name, data) {
         entry.working += entry.working ? `\n\n${entry.reply}` : entry.reply;
         entry.reply = '';
       }
-      if (!here(data)) return;
+      if (!here(data)) { if (wizardSees(data)) render(); return; }
       if (entry.nodes) paintTool(entry);
       else render();
       return;
@@ -496,7 +508,7 @@ export function onEvent(name, data) {
         // Nothing was written and nothing said.
         liveMapFor(data.project_slug, data.chat_id).delete(data.agent_id);
       }
-      if (here(data)) render();
+      if (here(data) || wizardSees(data)) render();
       return;
     }
 
@@ -513,7 +525,8 @@ export function onEvent(name, data) {
           summary: data.plan.summary, pieces: data.plan.pieces.map((p) => ({ title: p.title, status: p.status })),
         } : null;
         // Its room's card says how far it has got (chat.js, renderRooms).
-        if (S.mode === 'chat' && !inRoom()) render();
+        // …and so does the Wizard, and the Overview's card for it.
+        if ((S.mode === 'chat' && !inRoom()) || S.mode === 'wizard') render();
       }
       if (!here(data)) return;
       const msg = S.project?.messages.find((m) => m.id === data.message_id);
@@ -638,6 +651,8 @@ export function onEvent(name, data) {
         }
       });
       if (S.achievements && data.paths.includes(ACHIEVEMENTS_FILE)) tree.then(achievementsChanged);
+      // Its one line about itself, at the top of its Overview.
+      if (data.paths.includes(WORDS_FILE)) loadAbout();
       // A tuning file changed under the tweaks: read again, tweaks laid over it.
       tweaksChanged(data.paths);
       dropStageImages(data.paths);
@@ -680,8 +695,10 @@ export function onEvent(name, data) {
       // otherwise leave an entry behind.
       S.historyStale = true;
       if (S.mode === 'versions') urlAs('replace', () => loadHistory(S.historyPath));
-      // The Overview's card shows the last few of every one.
-      if (S.mode === 'overview') urlAs('replace', () => loadHistory(null));
+      // The card at the end of Edit shows the last few of every one.
+      if (S.mode === 'edit') urlAs('replace', () => loadHistory(null));
+      // And the Overview's levels are read from history.
+      overviewNeeds();
       // The open file has one more version than it had a moment ago —
       // including when this is the commit our own saves just became.
       if (S.open && data.paths.includes(S.open.path)) countVersions();

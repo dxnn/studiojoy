@@ -276,6 +276,21 @@ export function withLet(text) {
   return out;
 }
 
+// What a game says it is, in one line: the `tagline` of its words file, which
+// is under its title on its first screen — read by the server for an open
+// game's Overview and here again when the file changes under it. ⚠️ Nothing
+// is made up: a file this cannot read, or one with no tagline, is null.
+export const WORDS_FILE = 'config/words.js';
+const TAGLINE_CHARS = 240;
+export function taglineOf(text) {
+  const parsed = parseConfigFile(text);
+  const words = parsed.ok ? parsed.decls.find((d) => d.name === 'WORDS')?.node : null;
+  const line = words?.kind === 'object' ? words.props.find((p) => p.key === 'tagline')?.node : null;
+  const said = line?.kind === 'string' ? line.value.replace(/\s+/g, ' ').trim() : '';
+  if (!said) return null;
+  return said.length > TAGLINE_CHARS ? `${said.slice(0, TAGLINE_CHARS - 1).trimEnd()}…` : said;
+}
+
 // The source text for a value the form has changed. Strings go through
 // JSON.stringify so quotes and backslashes inside them can't break the file.
 export function literalFor(kind, raw) {

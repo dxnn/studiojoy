@@ -29,7 +29,9 @@
 
 /* A line in a card: who or what on the left, a number or a word on the
    right. It says something and does nothing, so it does not light up. */
-.overview-row { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; }
+.overview-row, .overview-number { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; }
+.overview-number { min-height: 26px; }
+.overview-number .overview-row-name { font-weight: 400; color: var(--muted-hi); }
 .overview-row .avatar-head { width: 28px; height: 28px; }
 .overview-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overview-row-sub { flex: 0 0 auto; font-size: 13px; color: var(--muted-hi); }
@@ -67,7 +69,15 @@
   color: var(--text);
   text-align: left;
 }
+/* The words are underlined and the icon is not: it is a link, and a white
+   word with nothing under it did not read as one (Dann, 2027-01-01). */
+.overview-counts button.link span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in oklab, currentColor 55%, transparent); }
 .overview-counts button.link svg { flex-shrink: 0; color: oklch(0.76 0.13 290); }
+/* The way to the words the sentence is made of, after it. */
+.overview-pencil { margin-left: 8px; vertical-align: middle; color: var(--muted-hi); }
+.overview-pencil:hover:not(:disabled) { color: var(--accent-hi); }
+/* Who made a level: a small face and an alias. */
+.overview-row .level-maker .avatar-head { width: 22px; height: 22px; }
 .overview-counts button.link:hover:not(:disabled) { color: var(--accent-hi); }
 
 /* Every step of the arc, once its button is pressed: a number until it is
@@ -82,8 +92,9 @@
 .arc-step-head .arc-next { flex: 1; min-width: 0; font-weight: 500; }
 .arc-step.next .arc-next { font-weight: 700; }
 
-/* The choices made once in a while, last: quiet, and Archive alone at the
-   far end, where a thumb does not land on it by mistake. */
+/* The choices made once in a while, last: quiet, and the red one — Archive,
+   or Unpublish — alone at the far end, where a thumb does not land on it by
+   mistake. */
 .overview-foot { margin-top: 6px; padding-top: 16px; gap: 10px; border-top: 1px solid var(--border); }
 
 @media (max-width: 860px) {

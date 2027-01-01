@@ -16,7 +16,7 @@ import { hasErrors, listErrors } from '../runtime.js';
 import { hasTree } from '../routes/helpers.js';
 import { sizingRules } from './sizing.js';
 import { MAX_ASSISTANT_TURNS, MAX_TOOL_CALLS } from './loop.js';
-import { arcFor } from '../../public/arc.js';
+import { arcFor, stepAt } from '../../public/arc.js';
 
 // Context budgets (spec.md §8). DeepSeek's window is 1,048,576 tokens, so
 // these caps are about cost and latency rather than capability — roughly
@@ -81,7 +81,7 @@ const shapeOf = (name) => LIBRARY_INDEX.libraries?.[name]?.shape ?? [];
 // description says it is, with nothing from the studio layered on top.
 function studioPreamble({
   project, maxAssistantTurns, maxToolCalls, libraryNotes = [], sizing = false,
-  scoresInCode = false,
+  scoresInCode = false, paths = [],
 }) {
   // Every helper that reads this can edit: a game's rooms are all the
   // builder's (spec.md §3), and a chat project's helper gets no preamble.
@@ -239,9 +239,11 @@ function studioPreamble({
   // when a request belongs to a later one. One line, changing only when a
   // stamp is pressed — the person's judgement, which a helper reads and never
   // moves.
+  // The step is the one the Wizard shows (arc.js, stepAt): past any the tree
+  // says is done, or a game with a SPEC.md was told it still wanted one.
   {
     const arc = arcFor(project.type);
-    const stage = Math.min(project.stage ?? 0, arc.length);
+    const stage = stepAt(arc, project.stage, { files: paths, project });
     const next = arc[stage];
     lines.push('', next
       ? `This game holds ${stage} of ${arc.length} stamps on its arc and is working towards "${next.name}": `
@@ -454,6 +456,8 @@ async function buildFileBlock(db, chat, dir) {
     // read, and which the cap never showed.
     hashes,
     omitted: new Set(omitted),
+    // Every name in the tree, for the step of its arc the game is on.
+    paths: files.map((f) => f.path),
   };
 }
 
@@ -662,6 +666,7 @@ export async function buildContext({
     // The game's own files fetching the board by hand, which is when a game
     // holding screens.js still needs the routes spelled out.
     scoresInCode: fileBlock.block.includes('/_scores'),
+    paths: fileBlock.paths,
     sizing,
   });
   const briefPart = brief ? `Project brief (${BRIEF_FILE}):\n${briefText(brief)}` : null;

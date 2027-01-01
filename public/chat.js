@@ -17,7 +17,6 @@ import {
 } from './chats.js';
 import { tabsFor, tabOpens } from './game-types.js';
 import { avatarHead, avatarOf } from './avatar.js';
-import { renderArcCard } from './arc-card.js';
 import { needsDressing, questDot } from './quests.js';
 import { lastSaid } from './sidebar.js';
 import { agoWhen } from './places.js';
@@ -1146,8 +1145,6 @@ export function renderChat() {
     gameBar(p),
     renderTabs(p),
     body ? subBar(p) : renderChatTabs(p),
-    // The arc, at the top of the builder's room only (arc-card.js).
-    body ? null : renderArcCard(p),
     body ?? scroller,
     // Send sits beside the box rather than under it: the strip it used to have
     // to itself was a whole row of studio for one button, and the box is wide

@@ -386,8 +386,10 @@ async function post(slug, chatId, localId, text) {
 
 // `:wave:` becomes 👋 here, before the bubble goes on screen, so what shows
 // while it sends is what was sent.
-export function sendMessage(text) {
-  return post(S.slug, S.chat?.id, `local-${pendingCounter += 1}`, withEmoji(text));
+// `chatId` is a room that is not the one on screen — the Wizard's send to
+// the builder's (wizard.js): the same send, and the room is never opened.
+export function sendMessage(text, chatId = S.chat?.id) {
+  return post(S.slug, chatId, `local-${pendingCounter += 1}`, withEmoji(text));
 }
 
 // A failed bubble is clicked to try again, in place: same localId, so it

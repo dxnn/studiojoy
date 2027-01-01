@@ -132,6 +132,60 @@ test('New game, New chat and New gallery are one dialog, told which by `what`', 
 // Nine dialogs are one shape (`ask`): what it will mean, Cancel, and the
 // button that does it — crimson where something goes, the studio's own where
 // nothing is lost. Pressed, the question goes first and the doing after.
+// ⚠️ Every red thing asks first (Dann, 2027-01-01). One with a question of
+// its own ends on an ellipsis and opens it; any other red item of a ··· is
+// asked about in the one dialog every such item shares (main.js, `sure`), so
+// a new red item cannot forget to.
+test('⚠️ a red item of a ··· asks first, in one dialog, and does nothing until it is answered', async () => {
+  const { more, sure } = await import('../public/main.js');
+  S.project = { slug: 'tank', kind: 'game', can_edit: true };
+  let gone = 0;
+  let renamed = 0;
+  let asked = 0;
+  S.menu = 'thing';
+  const menu = more('thing', [
+    { text: 'Rename', onPick: () => { renamed += 1; } },
+    { text: 'Delete', danger: true, title: 'Take it out of the story', onPick: () => { gone += 1; } },
+    { text: 'Delete…', danger: true, onPick: () => { asked += 1; } },
+    { text: 'Hide', danger: true, title: 'Hide\nstays here\nnothing is lost', onPick: () => {} },
+  ]);
+  const item = (words) => all(menu).find((n) => n.tag === 'button' && textOf(n) === words);
+  // A plain item does what it does, and one with a question of its own
+  // opens it, as before.
+  press(item('Rename'));
+  press(item('Delete…'));
+  assert.deepEqual([renamed, asked, S.dialog], [1, 1, null]);
+
+  press(item('Delete'));
+  assert.equal(gone, 0, 'not until it is answered');
+  assert.equal(S.dialog.kind, 'sure');
+  let tree = dialogFor(S.dialog);
+  assert.equal(textOf(all(tree).find((n) => n.tag === 'h2' || n.tag === 'h3')), 'Delete?');
+  assert.deepEqual(all(tree).filter((n) => n.tag === 'p').map(textOf), ['Take it out of the story'], 'what it will mean');
+  assert.deepEqual(all(tree).filter((n) => n.tag === 'button').map((b) => [b.className, textOf(b)]),
+    [['quiet', 'Cancel'], ['danger', 'Delete']]);
+  // Cancel: nothing happened.
+  press(button(tree, 'Cancel'));
+  assert.deepEqual([S.dialog, gone], [null, 0]);
+  // Yes: it closes, and then it is done.
+  press(item('Delete'));
+  await press(button(dialogFor(S.dialog), 'Delete'));
+  assert.deepEqual([S.dialog, gone], [null, 1]);
+
+  // A hover's three lines are not a sentence: the dialog says the name alone.
+  press(item('Hide'));
+  tree = dialogFor(S.dialog);
+  assert.equal(all(tree).filter((n) => n.tag === 'p').length, 0);
+  S.dialog = null;
+
+  // The same question for a red button that is in no menu.
+  sure('Take the crate out', () => { gone += 1; }, 'It goes from this level.');
+  assert.deepEqual([S.dialog.kind, S.dialog.text, S.dialog.words], ['sure', 'Take the crate out', 'It goes from this level.']);
+  await press(button(dialogFor(S.dialog), 'Take the crate out'));
+  assert.equal(gone, 2);
+  S.menu = null;
+});
+
 test('a confirm is its sentences, Cancel and one button; pressed, it closes and then does it', async () => {
   const asked = game();
   const shape = (d) => {

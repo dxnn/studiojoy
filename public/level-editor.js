@@ -78,6 +78,16 @@ export const MAX_NAME = 30;
 export const MAX_ONLY = 99;
 const COLOUR = /^#[0-9a-fA-F]{6}$/;
 const SQUARE_KEYS = ['colour,name,solid', 'colour,name,only,solid'];
+// What the file may declare, in this order: the levels, the kinds of square,
+// then who each level is for and what each is called — either, both or
+// neither.
+const SHAPES = [
+  'LEVELS', 'LEVELS,SQUARES', 'LEVELS,SQUARES,TAGS', 'LEVELS,SQUARES,NAMES', 'LEVELS,SQUARES,TAGS,NAMES',
+];
+// A level's name as it is kept: a line of plain words, trimmed, and no
+// longer than a kind of square's.
+export const levelName = (text) => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
+  .slice(0, MAX_NAME);
 // A tag is a few words, and a level has a few of them: the studio's one set
 // of rules for a tag (tags.js), which an achievement's follow too.
 export { MAX_TAG, MAX_TAGS, tagOf };
@@ -117,10 +127,11 @@ export function levelModel(text) {
     ok: false, reason: 'the file has grown past what the level editor understands',
   };
   const names = parsed.decls.map((d) => d.name).join(',');
-  if (!['LEVELS', 'LEVELS,SQUARES', 'LEVELS,SQUARES,TAGS'].includes(names)) return grown;
+  if (!SHAPES.includes(names)) return grown;
+  const decl = (name) => parsed.decls.find((d) => d.name === name) ?? null;
 
   const squares = {};
-  const named = parsed.decls[1]?.node;
+  const named = decl('SQUARES')?.node;
   if (named) {
     if (named.kind !== 'object') return grown;
     for (const { key, node } of named.props) {
@@ -150,12 +161,23 @@ export function levelModel(text) {
     if (!(' ' in kinds) && lines.some((line) => line.length !== width)) {
       return { ok: false, reason: 'a level has a row shorter than the others' };
     }
-    levels.push({ rows: lines.map((line) => [...line.padEnd(width, ' ')]), tags: [] });
+    levels.push({ rows: lines.map((line) => [...line.padEnd(width, ' ')]), tags: [], name: '' });
+  }
+
+  // What each level is called, a word or two a level: '' is one with no
+  // name, fewer than there are levels is the later ones having none.
+  const called = decl('NAMES')?.node;
+  if (called) {
+    if (called.kind !== 'array' || called.items.length > levels.length) return grown;
+    for (const [i, node] of called.items.entries()) {
+      if (node.kind !== 'string') return grown;
+      levels[i].name = levelName(node.value);
+    }
   }
 
   // The tags, a list a level: fewer lists than levels is the later ones
   // having none, and never more.
-  const tagged = parsed.decls[2]?.node;
+  const tagged = decl('TAGS')?.node;
   if (tagged) {
     if (tagged.kind !== 'array' || tagged.items.length > levels.length) return grown;
     for (const [i, node] of tagged.items.entries()) {
@@ -166,18 +188,20 @@ export function levelModel(text) {
     }
   }
 
-  const over = (decl, from) => (decl ? noteOver(text, from, decl.start) : null);
-  const after = (node) => (node ? text.indexOf('\n', node.end) : -1);
-  const afterLevels = after(list);
-  const afterSquares = after(named);
+  // A declaration's own `//` lines: whatever is between the one before it
+  // and it.
+  const over = (i) => {
+    if (!parsed.decls[i]) return null;
+    const from = i === 0 ? 0 : text.indexOf('\n', parsed.decls[i - 1].node.end);
+    return from < 0 ? null : noteOver(text, from, parsed.decls[i].start);
+  };
+  const at = (name) => parsed.decls.findIndex((d) => d.name === name);
   return {
     ok: true,
     levels,
     squares,
     notes: {
-      levels: over(parsed.decls[0], 0),
-      squares: afterLevels < 0 ? null : over(parsed.decls[1], afterLevels),
-      tags: afterSquares < 0 ? null : over(parsed.decls[2], afterSquares),
+      levels: over(0), squares: over(at('SQUARES')), tags: over(at('TAGS')), names: over(at('NAMES')),
     },
   };
 }
@@ -221,6 +245,11 @@ const TAGS_NOTE = [
   '// makes up — "2 players", "race" — and reads its own way. [] is none.',
 ];
 
+const NAMES_NOTE = [
+  '// What each level is called, in the levels\' own order: for the studio\'s',
+  '// list, and for the game to show if it likes. "" is a level with no name.',
+];
+
 // A letter is its own key; anything else is written as a string.
 const keyOf = (ch) => (/^[A-Za-z]$/.test(ch) ? ch : JSON.stringify(ch));
 const entryOf = (s) => `{ name: ${JSON.stringify(s.name)}, colour: ${JSON.stringify(s.colour)}, solid: ${s.solid}${
@@ -252,6 +281,16 @@ export function levelText({ levels, squares, notes }) {
       ...(notes?.tags ?? TAGS_NOTE),
       'const TAGS = [',
       ...levels.map((lv) => `  ${JSON.stringify(lv.tags ?? [])},`),
+      '];',
+      '',
+    ] : []),
+    // And the names, the same way: only a file with a named level has them.
+    // Tidied on the way out: a name is kept as it is typed, and a save can
+    // come mid-word.
+    ...(levels.some((lv) => levelName(lv.name)) ? [
+      ...(notes?.names ?? NAMES_NOTE),
+      'const NAMES = [',
+      ...levels.map((lv) => `  ${JSON.stringify(levelName(lv.name))},`),
       '];',
       '',
     ] : []),
@@ -356,12 +395,13 @@ const FRESH = ['########', '#.....G#', '#......#', '#......#', '#S.....#', '####
 export function addLevel(model, after) {
   const kinds = legend(model.squares);
   const rows = FRESH.map((line) => [...line].map((ch) => (ch in kinds ? ch : '.')));
-  model.levels.splice(after + 1, 0, { rows, tags: [...(model.levels[after]?.tags ?? [])] });
+  model.levels.splice(after + 1, 0, { rows, tags: [...(model.levels[after]?.tags ?? [])], name: '' });
   return after + 1;
 }
+// A copy has no name: two levels called the same are one too many.
 export function duplicateLevel(model, at) {
   const { rows, tags = [] } = model.levels[at];
-  model.levels.splice(at + 1, 0, { rows: rows.map((row) => [...row]), tags: [...tags] });
+  model.levels.splice(at + 1, 0, { rows: rows.map((row) => [...row]), tags: [...tags], name: '' });
   return at + 1;
 }
 export function moveLevel(model, at, by) {
@@ -421,6 +461,26 @@ export function addSquare(model) {
   const n = Object.keys(model.squares).length;
   model.squares[ch] = { name: 'New square', colour: NEW_COLOURS[n % NEW_COLOURS.length], solid: false };
   return ch;
+}
+
+// The character a made-up kind is painted as, changed (Dann, 2027-01-01):
+// every square of it in every level goes with it, and it keeps its place
+// among the kinds. Why it cannot be, in words for the field, or null when it
+// was. ⚠️ Never from or to one of the six: naming one of them is what says a
+// file's squares are its own (`lentAll`), so moving a kind onto `#` would
+// turn a Roll a ball into something else, and its walls into this.
+export function symbolProblem(model, ch, to) {
+  if ([...to].length !== 1 || to < '!' || to > '~') return 'One letter, number or sign';
+  if (to === ch) return null;
+  if (CHARS.includes(ch)) return 'This one is the studio’s, and keeps its sign';
+  if (CHARS.includes(to) || to in model.squares) return `${to} is taken`;
+  return null;
+}
+export function setSymbol(model, ch, to) {
+  if (!(ch in model.squares) || to === ch || symbolProblem(model, ch, to)) return false;
+  model.squares = Object.fromEntries(Object.entries(model.squares).map(([k, v]) => [k === ch ? to : k, v]));
+  for (const level of model.levels) level.rows = level.rows.map((row) => row.map((c) => (c === ch ? to : c)));
+  return true;
 }
 
 // Only a kind no level uses: taking one out from under its squares would

@@ -248,8 +248,15 @@ const OVERVIEW_MODE = {
 const SCORES_MODE = {
   id: 'scores', tab: 'overview', label: 'Scores', icon: 'cup', what: 'Who is winning, and who has played',
 };
+// The arc of a game as a guide, a step at a time (wizard.js).
+const WIZARD_MODE = {
+  id: 'wizard', tab: 'overview', label: 'Wizard', icon: 'wand',
+  what: 'What to do next to make this game better, one step at a time',
+};
+// A page of Edit since 2027-01-01 — the last of its cards — and of the
+// Overview before that.
 const VERSIONS_MODE = {
-  id: 'versions', tab: 'overview', label: 'Versions', icon: 'versions',
+  id: 'versions', tab: 'edit', label: 'Versions', icon: 'versions',
   what: 'Every past version of this game, and a way back to one',
 };
 const CHAT_MODE = {
@@ -303,10 +310,10 @@ const GALLERY_SHARE_MODE = {
 export const modesFor = (project) => (!project || project.kind === 'chat'
   ? [CHAT_MODE]
   : project.kind === 'gallery' ? [GALLERY_MODE, GALLERY_CHAT_MODE, GALLERY_SHARE_MODE] : [
-    OVERVIEW_MODE, SCORES_MODE, VERSIONS_MODE, CHAT_MODE, EDIT_MODE,
+    OVERVIEW_MODE, WIZARD_MODE, SCORES_MODE, CHAT_MODE, EDIT_MODE,
     ...editorsFor(project.type).map((e) => ({ icon: 'edit', ...e, tab: 'edit' })),
     PICS_MODE, HEAR_MODE, project.type === 'design' ? null : CONTROLS_MODE,
-    ACHIEVEMENTS_MODE, CODE_MODE, project.type === 'design' ? null : PLAY_MODE,
+    ACHIEVEMENTS_MODE, CODE_MODE, VERSIONS_MODE, project.type === 'design' ? null : PLAY_MODE,
   ].filter(Boolean));
 
 // The row of tabs: the modes that are a tab themselves. One room has none.

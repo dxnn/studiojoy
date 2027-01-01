@@ -26,10 +26,20 @@ const is = (path) => (p) => p === path;
 // typed in here would be a second truth to keep, and wrong the moment a stamp
 // moves or a type takes a different arc. Nothing else reads a name either:
 // the tests hold ids, so these words are free to change.
-const stamp = (id, name, principle, makers, checks, asks) => ({
-  id, name, principle, makers, checks, asks,
+//
+// `auto` is a stamp whose checks are the whole of it: the studio can see it
+// is done from the tree alone, so a game is moved past it without anybody
+// pressing (stepAt, below; Dann, 2027-01-01 — *smart enough to skip steps
+// you've obviously done, like making a SPEC.md file*). ⚠️ Only those: most
+// stamps are a judgement — whether it feels good, whether it is fair — and a
+// file being there says nothing about either.
+const stamp = (id, name, principle, makers, checks, asks, { auto = false } = {}) => ({
+  id, name, principle, makers, checks, asks, auto,
 });
-const ask = (label, text) => ({ label, text });
+// An ask is what the builder is sent. With a `question` it wants the
+// person's own words first — the Wizard asks it, in its own voice, and what
+// is typed goes on the end of `text` (wizard.js).
+const ask = (label, text, question = null) => ({ label, text, question });
 
 // The stamps every arc shares.
 const LOOKS = stamp(
@@ -46,13 +56,19 @@ const LOOKS = stamp(
     ask('A title screen', 'Give it a title screen with the name and one line about the game.'),
     ask('Its own colours', 'Pick four colours for config/look.js that suit what the game is about.'),
   ],
+  { auto: true },
 );
 const PLAYED = stamp(
   'played', 'Someone else played it',
   'Watch a friend play and say nothing. Write down where they got stuck.',
   'The only test that counts is somebody who is not you, and the rule is to shut up and watch.',
   [],
-  [ask('A how-to-play line', 'Put a one-line how-to-play on the title screen so a friend knows what to press.')],
+  [
+    ask('A how-to-play line', 'Put a one-line how-to-play on the title screen so a friend knows what to press.'),
+    // What watching is for: the one thing they saw goes straight to the builder.
+    ask('Fix where they got stuck', 'Somebody new played it and got stuck. Make this clearer for a first-time player: ',
+      'Where did your friend get stuck?'),
+  ],
 );
 const OUT = stamp(
   'out', 'It’s out',
@@ -71,7 +87,9 @@ const WHAT = stamp(
   'Try to describe it in one sentence: you are an X, and you do Y!',
   'Change the SPEC.md file after it is made, so it matches what you want.',
   [{ text: 'Goal: a SPEC.md file that describes the game', test: (f) => has(f.files, is('SPEC.md')) }],
-  [ask('Write the spec', 'Write SPEC.md from this one sentence about the game: ')],
+  [ask('Write the spec', 'Write SPEC.md from this one sentence about the game: ',
+    'Hey, tell me a little about the game you want to make.')],
+  { auto: true },
 );
 
 export const ARCS = {
@@ -86,6 +104,8 @@ export const ARCS = {
       ],
       [
         ask('Make it move', 'Make just the basic game loop, none of the extra features. Just a little toy to test out the movements.'),
+        ask('Change how it feels', 'Keep it a little toy, and change how the one thing you do in it feels: ',
+          'What should feel different when you play? Faster, floatier, heavier?'),
       ],
     ),
     stamp(
@@ -134,7 +154,8 @@ export const ARCS = {
         { text: 'a face in assets/sprites/', test: (f) => has(f.files, under('assets/sprites')) },
         { text: 'a place in assets/images/', test: (f) => has(f.files, under('assets/images')) },
       ],
-      [ask('The first scene', 'Write the first scene from one sentence about what happens: ')],
+      [ask('The first scene', 'Write the first scene from one sentence about what happens: ',
+        'Who is the story about, and what happens first?')],
     ),
     stamp(
       'ends', 'It ends',
@@ -199,7 +220,8 @@ export const ARCS = {
         { text: 'a place in assets/images/', test: (f) => has(f.files, under('assets/images')) },
         { text: 'the scenes in config/scenes.js', test: (f) => has(f.files, is('config/scenes.js')) },
       ],
-      [ask('The first scene', 'Describe the first scene in one sentence, and what there is to click on in it: ')],
+      [ask('The first scene', 'Make the first scene from this, with the things in it to click on: ',
+        'Where does it start, and what is there to click on?')],
     ),
     stamp(
       'locked', 'Something is locked',
@@ -351,3 +373,14 @@ export const arcFor = (type) => ARCS[type] ?? [WHAT, ...ARCS.arcade];
 export const checks = (stampOf, facts) => stampOf.checks.map((c) => ({
   text: c.text, ok: Boolean(c.test(facts)),
 }));
+
+// The step a game is on: the stamps it holds (`stage`, a person's presses),
+// moved past every `auto` stamp the tree says is done. One function for the
+// Wizard, the Overview, the builder's preamble and the route that earns a
+// stamp, so all four say the same step. ⚠️ Nothing is written by looking:
+// the column moves when somebody earns the step this lands on.
+export function stepAt(arc, stage, facts) {
+  let at = Math.max(0, Math.min(stage ?? 0, arc.length));
+  while (at < arc.length && arc[at].auto && checks(arc[at], facts).every((c) => c.ok)) at += 1;
+  return at;
+}

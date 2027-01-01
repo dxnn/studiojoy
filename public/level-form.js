@@ -22,11 +22,15 @@ import {
   levelModel, levelText, levelChecks, levelShape, paint, addRow, removeRow,
   addColumn, removeColumn, reachable, rollable, addLevel, duplicateLevel,
   moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, CHARS, legend, lentAll,
-  tagsOf, toggleTag, groupOf, placeInGroup,
+  tagsOf, toggleTag, groupOf, placeInGroup, levelName, symbolProblem, setSymbol,
   MAX_SIDE, MIN_SIDE, MAX_NAME, MAX_ONLY, MAX_TAG, MAX_TAGS, LEVEL_FILE,
 } from './level-editor.js';
 import { h, inspector, fieldRow } from './dom.js';
-import { S, render, frozen, more } from './main.js';
+import {
+  S, api, say, render, frozen, more,
+} from './main.js';
+import { avatarHead, avatarOf } from './avatar.js';
+import { toPerson } from './person.js';
 import { chooseFile } from './files.js';
 import { planCanvas } from './plan-canvas.js';
 import {
@@ -81,10 +85,14 @@ const plan = planEditor({
   verb: 'paint',
   parse: levelModel,
   write: levelText,
-  keep: ['tool', 'open', 'at', 'tagging'],
-  fresh: (read, { tool = '#', open, at, tagging }) => {
+  keep: ['tool', 'open', 'at', 'tagging', 'naming'],
+  fresh: (read, {
+    tool = '#', open, at, tagging, naming,
+  }) => {
     const model = { levels: read.levels, squares: read.squares, notes: read.notes };
     const kinds = legend(model.squares);
+    // Who made each, once this read is the editor's (a beat from now).
+    setTimeout(() => whoMade(read.levels.slice()), 0);
     return {
       model,
       tool: tool in kinds ? tool : '#' in kinds ? '#' : '.',
@@ -95,6 +103,8 @@ const plan = planEditor({
       // save, as the level on the canvas is: a tag added and saved left the
       // panel shut on the next one.
       tagging: tagging != null && tagging < model.levels.length ? tagging : null,
+      // And the one whose name is open, the same way.
+      naming: naming != null && naming < model.levels.length ? naming : null,
       at: clampAt(at, model),
     };
   },
@@ -104,6 +114,38 @@ export const parkLevel = () => plan.park();
 export const levelChanged = () => plan.changed();
 export const saveLevel = (opts) => plan.save(opts);
 const markUnsaved = () => plan.unsaved();
+
+/* Who made a level ----------------------------------------------------------- */
+
+// Each level's maker, by the level itself: a level moved up the list takes
+// its maker with it. Filled in from the studio's list (`GET …/levels`,
+// server/levels.js), which is in the file's own order — asked after every
+// read of the file, when the file and the model are the same, never waited
+// for, and ⚠️ laid over the levels as they were when it was asked, so an
+// answer that comes back to a list somebody has since changed lands on the
+// right ones or on none. A level made here since is yours (`mine`).
+const makers = new WeakMap();
+const mine = new WeakSet();
+
+async function whoMade(levels) {
+  const slug = S.slug;
+  if (!slug) return;
+  const res = await api('GET', `/api/projects/${slug}/levels`);
+  if (!res.ok || S.slug !== slug || res.body.levels?.length !== levels.length) return;
+  levels.forEach((lv, i) => makers.set(lv, res.body.levels[i]));
+  if (S.mode === 'level') render();
+}
+
+// Their face — a head, and hair — and their alias, as the way to their page;
+// a helper's name, plain.
+function makerOf(lv) {
+  const made = makers.get(lv) ?? (mine.has(lv) && S.me ? { by_id: S.me.id, alias: S.me.alias } : null);
+  if (!made) return null;
+  const avatar = made.by_id ? avatarOf(S, made.by_id) : null;
+  return h('span', { class: 'level-maker' }, toPerson(made.by_id,
+    avatar?.head || avatar?.hair ? avatarHead(avatar) : null,
+    h('span', { text: made.alias ?? made.by })));
+}
 
 export const levelView = () => levelParam(S.level);
 
@@ -255,6 +297,25 @@ export function renderLevelEditor() {
       h('p', { class: 'hint muted', text: 'Who or what this level is for. The game says what a tag means.' }));
   };
 
+  // A level's name, open under its row: kept as it is typed, so a background
+  // render keeps it too, and tidied when the field is left. Enter is done.
+  const nameField = (lv) => {
+    const field = h('input', {
+      type: 'text', class: 'cfg-text', id: 'level-name', maxlength: String(MAX_NAME),
+      placeholder: 'A name for this level', 'aria-label': 'A name for this level',
+      oninput: (e) => { lv.name = e.currentTarget.value; markUnsaved(); },
+      onchange: () => { lv.name = levelName(lv.name); render(); },
+      onkeydown: (e) => {
+        if (e.key !== 'Enter') return;
+        lv.name = levelName(lv.name);
+        st.naming = null;
+        render();
+      },
+    });
+    field.value = lv.name ?? '';
+    return inspector('Name', lv.name || 'None', field);
+  };
+
   // The levels, in the order they are played (plan-editor.js): what a row
   // says of one here is how big it is. Levels with tags are in groups — a
   // heading over each run of the same tags, counted from its own first — so
@@ -268,18 +329,36 @@ export function renderLevelEditor() {
     },
     group: groupOf,
     place: (lv, i) => placeInGroup(model, i),
+    by: makerOf,
     extra: (lv, i) => [{
+      text: st.naming === i ? 'Done naming' : 'Name',
+      title: 'What this level is called',
+      onPick: () => {
+        st.naming = st.naming === i ? null : i;
+        go(i);
+        const field = document.getElementById('level-name');
+        field?.focus();
+        field?.select?.();
+      },
+    }, {
       text: st.tagging === i ? 'Hide tags' : 'Tags',
       title: 'Who or what this level is for',
       onPick: () => { st.tagging = st.tagging === i ? null : i; go(i); },
     }],
-    under: (lv, i) => (st.tagging === i && !ro ? tagFields(lv) : null),
+    under: (lv, i) => (ro ? null : [st.naming === i ? nameField(lv) : null, st.tagging === i ? tagFields(lv) : null]),
     go,
     changed,
-    // A level made, moved or gone moves the rows under the open tags.
+    // A level made, moved or gone moves the rows under the open name or tags.
     ops: Object.fromEntries(Object.entries({
       add: addLevel, duplicate: duplicateLevel, move: moveLevel, remove: deleteLevel,
-    }).map(([name, fn]) => [name, (...args) => { st.tagging = null; return fn(...args); }])),
+    }).map(([name, fn]) => [name, (...args) => {
+      st.tagging = null;
+      st.naming = null;
+      const at = fn(...args);
+      // One made here is yours until the studio's list says so itself.
+      if (at !== null && (name === 'add' || name === 'duplicate')) mine.add(model.levels[at]);
+      return at;
+    }])),
     addTitle: lent ? 'A new level after this one, walled, with a start and a goal' : 'A new level after this one',
   });
 
@@ -408,10 +487,38 @@ function squareFields(st) {
       onchange: () => render(),
     });
     colour.value = sq.colour;
-    const solid = h('input', {
-      type: 'checkbox', id: 'level-square-solid', checked: sq.solid, disabled: ro,
-      onchange: (e) => { sq.solid = e.currentTarget.checked; markUnsaved(); render(); },
+    // What happens when somebody meets it: the two things a kind can be,
+    // each in its own words, rather than a box marked Solid whose meaning
+    // had to be read off the line beside it (Dann, 2027-01-01).
+    const solid = h('select', {
+      id: 'level-square-solid', class: 'cfg-text', disabled: ro,
+      onchange: (e) => { sq.solid = e.currentTarget.value === 'solid'; markUnsaved(); render(); },
+    },
+    h('option', { value: 'over', text: does({ solid: false }, squares) }),
+    h('option', { value: 'solid', text: does({ solid: true }, squares) }));
+    solid.value = sq.solid ? 'solid' : 'over';
+    // The character it is painted as, in the file and on the plan: any one
+    // letter, number or sign nothing else has. Changed as soon as it is one
+    // that can be; anything else waits, with why, and leaving puts back
+    // what the kind has.
+    const sign = h('input', {
+      type: 'text', class: 'cfg-text cfg-num', id: 'level-square-sign', maxlength: '1',
+      disabled: ro || CHARS.includes(ch), 'aria-label': 'The sign it is painted as',
+      oninput: (e) => {
+        const to = e.currentTarget.value;
+        if (to === '' || to === ch) return;
+        const why = symbolProblem(model, ch, to);
+        if (why) { say(why, true); return; }
+        setSymbol(model, ch, to);
+        if (st.tool === ch) st.tool = to;
+        st.open = to;
+        markUnsaved();
+        render();
+        document.getElementById('level-square-sign')?.focus();
+      },
+      onchange: () => render(),
     });
+    sign.value = ch;
     // `only` (Dann, 2026-12-28): how many of it a level has, or none — a
     // start, a pair of doors. Empty is as many as you like. A whole number is
     // kept as it is typed; anything else waits, and leaving puts back what
@@ -433,7 +540,8 @@ function squareFields(st) {
     return inspector('Kind of square', sq.name,
       fieldRow('Name', name),
       fieldRow('Colour', colour),
-      fieldRow('Solid', h('label', { class: 'row' }, solid, h('span', { class: 'hint muted', text: does(sq, squares) }))),
+      CHARS.includes(ch) ? null : fieldRow('Sign', sign),
+      fieldRow('Interaction', solid),
       fieldRow('How many', h('label', { class: 'row' }, only, h('span', {
         class: 'hint muted', text: sq.only ? 'in a level, or none' : 'as many as you like',
       }))),

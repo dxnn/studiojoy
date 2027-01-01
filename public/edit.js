@@ -1,18 +1,19 @@
 // Edit (spec/ §6): everything a game is made of, a card each — its type's
 // editor first, then pictures, sounds, controls, achievements and the files
-// themselves. A card shows a little of what is behind it over one line about
-// it, and pressed anywhere it is that page, with the way back over it
-// (chat.js, subBar). The cards are the pages game-types.js puts in this tab,
-// so a game with no level editor has no Level card.
+// themselves, three of its files by name, and last its versions. A card
+// shows a little of what is behind it over one line about it, and pressed
+// anywhere it is that page, with the way back over it (chat.js, subBar). The
+// cards are the pages game-types.js puts in this tab, so a game with no
+// level editor has no Level card. ⚠️ And nothing here offers one: *Add
+// levels* was a dashed card on every game with no editor of its own until
+// 2027-01-01, which made no sense on a game of asteroids; it is one of the
+// things to do in the search (overview.js, addLevels).
 
 import { h, icon, tile } from './dom.js';
-import {
-  S, api, say, problem, openMode,
-} from './main.js';
-import { pagesIn, editorsFor } from './game-types.js';
-import { refreshFiles } from './files.js';
-import { loadLevel } from './level-form.js';
-import { askBuilder, openChat } from './chats.js';
+import { S, openMode } from './main.js';
+import { pagesIn } from './game-types.js';
+import { chooseFile } from './files.js';
+import { WORDS_FILE } from './config-file.js';
 import { plural } from './history.js';
 import { pictureInto } from './story-form.js';
 import { MUSIC_DIR } from './upload.js';
@@ -85,46 +86,60 @@ function card(p, m) {
       m.id === 'pics' && needsDressing(p) ? questDot('Not dressed yet: a hero and an icon') : null));
 }
 
-// A game on squares: the grid library, which brings the level editor with it
-// (game-types.js) and a first level to paint, and then the ask, waiting in
-// the builder's box. The Level card is here the moment the files land; the
-// game uses the squares once the builder has been asked to.
-const LEVELS_ASK = 'Make this a game played on a grid of squares, with the Grid library: '
-  + 'its levels in config/level.js, each kind of square drawn in its own colour, '
-  + 'so I can paint them in the level editor.';
+// A file of the game's that has no page of its own, as a card (Dann,
+// 2027-01-01): the numbers it plays by beside Controls, which is a file's
+// card too; and at the end its words — where the line at the top of its
+// Overview is — and what it is meant to be. Named by the file, which is what
+// the builder calls it. Only a file the game has.
+const FILE_CARDS = [
+  { path: 'config/play.js', icon: 'tweaks', line: 'The numbers it plays by', after: 'controls' },
+  { path: 'SPEC.md', icon: 'files', line: 'What the game is meant to be' },
+  { path: WORDS_FILE, icon: 'words', line: 'Every word a player reads' },
+];
 
-async function addLevels() {
-  const slug = S.slug;
-  const res = await api('POST', `/api/projects/${slug}/libraries`, { name: 'grid' });
-  if (!res.ok) { say(problem(res, 'Could not add levels.'), true); return; }
-  if (S.slug !== slug) return;
-  await refreshFiles();
-  if (S.slug !== slug) return;
-  // Read here as well as when the stream says so: it may be down.
-  await loadLevel();
-  if (S.slug !== slug) return;
-  S.narrowPane = 'chat';
-  await openChat(S.chats.find((c) => c.builder)?.id);
-  askBuilder(LEVELS_ASK);
-}
-
-// The card that is not there yet, dashed: for a game with no editor of its
-// own, and whoever may change it.
-const levelsCard = () => h('button', {
-  class: 'panel edit-card dashed',
-  title: 'A grid of squares to paint in a level editor — the builder is asked to use it',
-  onclick: addLevels,
+// ⚠️ Returned: it opens a place — the file, under Files, and closing it
+// there comes back here (files.js, openFile).
+const fileCard = (f) => h('button', {
+  class: 'panel edit-card', 'data-file': f.path,
+  title: `Change ${f.path}\ngoes to the file; closing it comes back\nsafe`,
+  onclick: () => chooseFile(f.path, { back: 'edit' }),
 },
-h('span', { class: 'edit-preview bare' }, icon('plus', 44)),
+h('span', { class: 'edit-preview bare' }, icon(f.icon, 44)),
 h('span', { class: 'edit-foot' },
-  tile('level', { tint: 'edit' }),
+  tile(f.icon, { tint: 'edit' }),
   h('span', { class: 'lately-words' },
-    h('span', { class: 'lately-name', text: 'Add levels' }),
-    h('span', { class: 'lately-sub', text: 'Squares to paint' }))));
+    h('span', { class: 'lately-name', text: f.path.split('/').at(-1) }),
+    h('span', { class: 'lately-sub', text: f.line }))));
+
+// Versions, the last card: there from the start, with the newest few once
+// the log has come back (main.js, versionsForEdit) — never waited for. ⚠️
+// Not while the list is one file's (Versions' filter): that is not the
+// game's history. How many is gold, as a version is.
+function versionsCard(m) {
+  const own = S.historyPath ? [] : S.history.slice(0, 3);
+  return h('button', { class: 'panel edit-card', title: m.what, onclick: () => openMode(m.id) },
+    h('span', { class: `edit-preview${own.length ? '' : ' bare'}` }, own.length
+      ? h('span', { class: 'names' }, own.map((c) => h('span', { text: c.subject })))
+      : icon(m.icon, 44)),
+    h('span', { class: 'edit-foot' },
+      tile(m.icon, { tint: 'edit' }),
+      h('span', { class: 'lately-words' },
+        h('span', { class: 'lately-name', text: m.label }),
+        h('span', { class: 'lately-sub', text: 'See all versions' })),
+      own.length && S.historyTotal ? h('span', { class: 'num', text: String(S.historyTotal) }) : null));
+}
 
 export function renderEdit() {
   const p = S.project;
-  const squares = p.type !== 'design' && p.can_edit && !p.archived && editorsFor(p.type).length === 0;
+  const has = (path) => S.files.some((f) => f.path === path && !f.unreachable);
+  const files = FILE_CARDS.filter((f) => has(f.path));
+  const pages = pagesIn(p, 'edit');
   return h('div', { class: 'edit scroll', 'data-scroll': 'edit' },
-    h('div', { class: 'edit-cards' }, pagesIn(p, 'edit').map((m) => card(p, m)), squares ? levelsCard() : null));
+    h('div', { class: 'edit-cards' },
+      pages.filter((m) => m.id !== 'versions').flatMap((m) => [
+        card(p, m), ...files.filter((f) => f.after === m.id).map(fileCard),
+      ]),
+      // A file whose page the game does not have goes with the rest.
+      files.filter((f) => !pages.some((m) => m.id === f.after)).map(fileCard),
+      pages.filter((m) => m.id === 'versions').map(versionsCard)));
 }

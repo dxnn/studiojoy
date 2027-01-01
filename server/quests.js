@@ -74,7 +74,9 @@ export const QUESTS = [
     id: 'gold', about: 'yours', steps: [1], chips: [50], experience: [100], name: () => 'Make a gold trophy',
   },
   { id: 'helped', about: 'helping', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Help with somebody else’s game' : `Help with ${n} games`) },
+  { id: 'leveled', about: 'helping', steps: [1, 3, 5, 10], name: (n) => (n === 1 ? 'Make a level in somebody else’s game' : `Make a level in ${n} other people’s games`) },
   { id: 'gallery', about: 'helping', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Put a thing in a gallery' : `Put ${n} things in galleries`) },
+  { id: 'alias', about: 'you', steps: [1], name: () => 'Pick your alias' },
   { id: 'gear', about: 'you', steps: [1, 5, 10, 20], name: (n) => (n === 1 ? 'Draw a piece of gear' : `Draw ${n} pieces of gear`) },
   { id: 'figure', about: 'you', steps: [1], name: () => 'Wear a head, a body and legs' },
   { id: 'together', about: 'you', steps: [5, 30, 120, 300], name: (n) => `Play together for ${n} minutes, in gear` },
@@ -170,6 +172,15 @@ export async function tallyFor(db, gamesDir, userId) {
           OR EXISTS (SELECT 1 FROM messages m JOIN chats c ON c.id = m.chat_id
                       WHERE m.project_id = p.id AND m.user_id = ? AND c.bots = 1))`,
       userId, userId, userId),
+    // Games somebody else started that you have made a level in, since the
+    // studio began to note it (`noteLevel`, 2027-01-01): nothing from before.
+    leveled: one(db,
+      `SELECT COUNT(*) AS n FROM doings d JOIN projects p ON p.id = d.project_id
+        WHERE d.user_id = ? AND d.what = 'level' AND p.created_by != ?`, userId, userId),
+    // An alias of their own, in place of the `Alias <id>` every account
+    // starts with (server/alias.js).
+    alias: one(db,
+      'SELECT COUNT(*) AS n FROM users WHERE id = ? AND lower(alias) != \'alias \' || id', userId),
     gallery: one(db, 'SELECT COUNT(*) AS n FROM gallery_items WHERE added_by = ?', userId),
     gear: one(db, 'SELECT COUNT(*) AS n FROM gear WHERE made_by = ?', userId),
     figure: wear?.wear_head && wear?.wear_body && wear?.wear_legs ? 1 : 0,
@@ -264,9 +275,16 @@ export async function questsFor(db, gamesDir, userId, now = new Date()) {
   };
 }
 
+const note = (db, userId, what, projectId, now) => db
+  .prepare('INSERT OR IGNORE INTO doings (user_id, what, project_id, created_at) VALUES (?, ?, ?, ?)')
+  .run(userId, what, projectId, now.toISOString());
+
 // A tool was used, for the quests that count it: once a person a game.
 export function noteDoing(db, userId, what, projectId, now = new Date()) {
-  if (!DOINGS.includes(what)) return;
-  db.prepare('INSERT OR IGNORE INTO doings (user_id, what, project_id, created_at) VALUES (?, ?, ?, ?)')
-    .run(userId, what, projectId, now.toISOString());
+  if (DOINGS.includes(what)) note(db, userId, what, projectId, now);
 }
+
+// Somebody made a level in a game — the studio's own word, from a save that
+// left the file with more levels than it had (routes/files.js), and never a
+// client's: `level` is not among DOINGS.
+export const noteLevel = (db, userId, projectId, now = new Date()) => note(db, userId, 'level', projectId, now);

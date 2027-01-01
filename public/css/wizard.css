@@ -1,0 +1,108 @@
+/* The Wizard (wizard.js): the steps of a game, one at a time, on one page --- */
+
+/* Somebody small in a hat at the top, saying what the step is for; under
+   them what to do about it on the left and the game itself on the right, or
+   under it where there is no room for both. In the studio's own voice: cyan
+   for a step that is done and never gold, because a step is not a number. */
+.wizard { padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 16px; }
+.wizard > button.link { align-self: flex-start; }
+
+.wizard-top { display: flex; align-items: flex-start; gap: 16px; }
+
+/* The Wizard themself. The hat and the wand are the studio's cyan, the
+   beard its palest; the spark on the hat and the one on the wand twinkle,
+   for anybody who has not asked the page to hold still. */
+.wizard-figure { flex: 0 0 auto; width: 88px; height: 103px; overflow: visible; }
+.wizard-hat, .wizard-brim { fill: var(--accent); }
+.wizard-brim { fill: color-mix(in oklab, var(--accent) 70%, black); }
+.wizard-face { fill: oklch(0.86 0.06 70); }
+.wizard-beard { fill: oklch(0.96 0.01 250); }
+.wizard-eye { fill: oklch(0.2 0.04 290); }
+.wizard-smile { fill: none; stroke: oklch(0.45 0.08 30); stroke-width: 2; stroke-linecap: round; }
+.wizard-wand { fill: none; stroke: oklch(0.62 0.08 60); stroke-width: 4; stroke-linecap: round; }
+.wizard-spark { fill: var(--accent-hi); transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .wizard-spark { animation: wizard-twinkle 2.4s ease-in-out infinite; }
+  .wizard-spark + .wizard-face ~ .wizard-spark { animation-delay: 1.2s; }
+  .wizard-figure { animation: wizard-bob 4s ease-in-out infinite; }
+}
+@keyframes wizard-twinkle {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.55); opacity: 0.55; }
+}
+@keyframes wizard-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* What they say: a bubble with its tail toward them. */
+.wizard-bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--panel) 86%, transparent);
+}
+.wizard-bubble::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 34px;
+  width: 14px;
+  height: 14px;
+  border-left: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: inherit;
+  transform: rotate(45deg);
+}
+.wizard-bubble > button { align-self: flex-start; }
+.wizard-step { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-hi); }
+.wizard-says { font-size: 19px; font-weight: 600; line-height: 1.4; }
+.wizard-tip { font-size: 15px; line-height: 1.45; }
+
+/* The person's own words, and the button that sends them. */
+.wizard .say { display: flex; gap: 8px; }
+.wizard .say input { flex: 1; min-width: 0; height: 44px; border-radius: 11px; }
+.wizard .say button.send { flex: 0 0 auto; min-height: 44px; }
+
+/* What to do, and the game. */
+.wizard-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.panel.wizard-do, .panel.wizard-player { display: flex; flex-direction: column; gap: 12px; }
+.wizard-do > .row { gap: 8px; }
+.wizard-done { align-self: flex-start; }
+.wizard-player > button.link { align-self: flex-start; }
+.wizard-player .preview-wrap { display: flex; flex-direction: column; align-items: center; }
+.wizard-player .preview-frame.slot { width: 100%; }
+
+/* What the studio can see of the step: ticked in cyan once it can. */
+.arc-checks {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  font-size: 15px; color: var(--muted);
+}
+.arc-checks li.ok { color: var(--text); }
+.arc-tick { font-family: var(--mono); margin-right: 5px; color: var(--muted); }
+.arc-checks li.ok .arc-tick { color: var(--accent); }
+.arc-next { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The builder, on this page: what it is doing, its plan, the last it said. */
+.wizard-builder { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 11px; background: oklch(0.18 0.05 290 / 0.7); }
+.wizard-builder > button.link { align-self: flex-start; font-size: 14px; }
+.wizard-plan ol { margin: 6px 0 0; padding-left: 1.4em; font-size: 15px; line-height: 1.5; }
+.wizard-said { display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 1.45; }
+.wizard-said .room-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+@media (max-width: 860px) {
+  .wizard-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .wizard { padding: 14px 12px 20px; }
+  .wizard-figure { width: 60px; height: 70px; }
+  .wizard-bubble::before { top: 22px; }
+  .wizard-says { font-size: 17px; }
+}

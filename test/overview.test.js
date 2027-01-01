@@ -1,10 +1,11 @@
 // The Overview (public/overview.js, spec/ §6): a game's first tab — the game
-// itself across the top, with its link and whether the public can find it;
-// then a card a thing: the step of its arc it is on, which opens every step
-// in place; its scores; its versions; when it is next played together and
-// who is in; who may change it; what it is made of. Its rarer choices are at
-// the foot, from the list every surface asks, so what somebody may not press
-// is left out. And at the top of Building, the arc as one line that opens it.
+// itself across the top, with its link and the way onto the games page; then
+// a card a thing, in the order they matter: a playtime that is coming, the
+// Wizard while it has a step left, what a published game has to earn and has
+// given, what it is made of, its newest levels and who made them, its
+// scores, who may change it. Its rarer choices are at the foot, from the
+// list every surface asks, so what somebody may not press is left out — and
+// whatever is red is the last of them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,13 +21,23 @@ const TEMPLATES = readFileSync(new URL('../public/game-templates/index.json', im
 const NOT_FOUND = {
   ok: false, status: 404, headers: new Headers(), json: async () => ({}), text: async () => '', blob: async () => new Blob(),
 };
-globalThis.fetch = async (url) => (String(url).endsWith('/game-templates/index.json')
-  ? new Response(TEMPLATES, { headers: { 'content-type': 'application/json' } }) : NOT_FOUND);
+// …and, for a game that has them, what the Overview asks for on the way in:
+// its achievements' numbers and who made its levels.
+const answers = new Map();
+const asJson = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (url) => {
+  if (String(url).endsWith('/game-templates/index.json')) return new Response(TEMPLATES, { headers: { 'content-type': 'application/json' } });
+  // A file of the game's, opened from a card: its text, and a tag to save by.
+  if (/\/files\/(config\/(words|play)\.js|SPEC\.md)$/.test(String(url))) return new Response('// a file\n', { headers: { etag: '"1"' } });
+  return answers.has(String(url)) ? asJson(answers.get(String(url))) : NOT_FOUND;
+};
 
 const { S, renderModeBody } = await import('../public/main.js');
-const { renderArcCard, arcShown, showArc } = await import('../public/arc-card.js');
 const { arcFor } = await import('../public/arc.js');
 const { renderEdit } = await import('../public/edit.js');
+const { overviewNeeds } = await import('../public/overview.js');
+const { searchActions } = await import('../public/search.js');
+const tick = () => new Promise((done) => { setTimeout(done, 5); });
 
 const BUILDING = {
   id: 2, name: 'Building', builder: true, bots: true, mentions: 0, unread: false,
@@ -81,43 +92,70 @@ const facts = (tree) => textOf(withClass(tree, 'overview-facts')[0]);
 // A type's name is read from the templates' index, once: the first page does
 // not say it, and asks. Done here so every page below does — the short
 // page's count most of all.
-test('the type is on the page by its own name: its template\'s, or a blank page', async () => {
+test('the type is on the page by its own name: its template\'s, and a blank page says none', async () => {
   assert.doesNotMatch(facts(game({ type: 'rollball' })), /Roll a ball/, 'not before its name is known');
   await new Promise((done) => { setTimeout(done, 20); });
 
-  // The template's own title, less its article. A game no template made is
-  // a blank page's, and a type the index has lost is its key.
+  // The template's own title, less its article; a type the index has lost
+  // is its key.
   for (const [type, title] of [
-    ['rollball', 'Roll a ball'], ['racing', 'Racing game'], ['arcade', 'Arcade game'],
-    [null, 'Blank page'], ['long-gone', 'Long-gone'],
+    ['rollball', 'Roll a ball'], ['racing', 'Racing game'], ['arcade', 'Arcade game'], ['long-gone', 'Long-gone'],
   ]) {
     assert.equal(facts(game({ type })), `${title} · Changed today`);
   }
-  // Still in Game Design: it has not said what it is yet.
+  // A game no template made is a blank page's, which is no type worth
+  // saying; nor is one still in Game Design, which has not said yet.
+  assert.equal(facts(game({ type: null })), 'Changed today');
   assert.equal(facts(game({ type: 'design' })), 'Changed today');
-  // One played together says so.
+  // One played together says so, in the word the button that made it so has.
   game();
   S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' });
-  assert.equal(facts(renderModeBody()), 'Blank page · Played together · Changed today');
+  assert.equal(facts(renderModeBody()), 'Multiplayer · Changed today');
   // …and when it was started, before when it last changed.
   const week = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
-  assert.equal(facts(game({ created_at: week })), 'Blank page · Started 3 days ago · Changed today');
+  assert.equal(facts(game({ created_at: week })), 'Started 3 days ago · Changed today');
 });
 
-// The game's own words, from its SPEC.md as the server read it: the first
-// thing on the page when there are some, and nothing made up when not.
-test('what the game says it is heads the page, in its own words', () => {
+// The game's own words — the tagline of its config/words.js, as the server
+// read it: the first thing on the page when there are some, and nothing made
+// up when not. After it, for whoever may change the game, the way to the
+// file the words are in.
+test('what the game says it is heads the page, in its own words, with the way to change them', async () => {
   assert.equal(withClass(game(), 'overview-sentence').length, 0);
   const tree = game({ about: 'A tank drives round a maze. It shoots.' });
   const about = withClass(tree, 'overview-about')[0];
   assert.equal(textOf(about.children[0]), 'A tank drives round a maze. It shoots.');
   assert.ok(hasClass(about.children[0], 'overview-sentence'));
+  assert.equal(withClass(tree, 'overview-pencil').length, 0, 'no words file, no pencil');
+
+  const pencil = () => {
+    S.files.push({ path: 'config/words.js', mime: 'text/javascript' });
+    return withClass(renderModeBody(), 'overview-pencil');
+  };
+  game({ about: 'A tank.' });
+  const [edit] = pencil();
+  assert.equal(edit.attrs['aria-label'], 'Change these words');
+  assert.equal(edit.attrs.title.split('\n').length, 3, 'what it does, where it goes, what it costs');
+  game({ about: 'A tank.', can_edit: false, mine: false, originator: false, open_edit: false });
+  assert.equal(pencil().length, 0, 'somebody else’s game: no pencil');
+  game({ about: 'A tank.', archived: true });
+  assert.equal(pencil().length, 0);
+
+  // ⚠️ It opens a place — the file, under Files — and closing it comes back.
+  game({ about: 'A tank.' });
+  const going = press(pencil()[0]);
+  assert.equal(typeof going?.then, 'function');
+  await going;
+  assert.equal(S.mode, 'code');
+  assert.equal(S.open?.path, 'config/words.js');
+  assert.equal(S.open.back, 'overview');
+  S.open = null;
 });
 
 // What a person reads on the page that is the studio's and not theirs: every
-// word outside a row — a name, a score, what a version changed — and outside
-// what the game and its step say for themselves.
-const THEIRS = ['overview-row', 'overview-sentence', 'overview-principle', 'arc-checks'];
+// word outside a row — a name, a score, a level — and outside what the game
+// says for itself.
+const THEIRS = ['overview-row', 'overview-sentence'];
 const words = (tree) => {
   const own = (n) => (THEIRS.some((c) => hasClass(n, c)) ? '' : n.children.length
     ? n.children.map(own).join(' ') : n.textContent ?? '');
@@ -138,10 +176,20 @@ test('the big choices are on the page, each a button that asks in its dialog', (
   assert.deepEqual(foot.children.map((n) => textOf(n) || 'spacer'), ['Rename', 'Fork', 'spacer', 'Archive']);
   assert.ok(hasClass(button(foot, 'Archive'), 'danger'));
 
+  // ⚠️ Published: the way off the games page is red, and where the red
+  // thing always is — the far end of the foot, in Archive's place, never at
+  // the top beside the link. It asks first, in the dialog Publish has.
   const out = game({ published: true });
   assert.deepEqual(withClass(out, 'pill').map(textOf), ['Published']);
-  assert.ok(buttons(out).includes('Unpublish'));
   assert.ok(!buttons(out).includes('Archive'), 'a published game is not archived');
+  assert.ok(!buttons(withClass(out, 'overview-top')[0]).includes('Unpublish'));
+  const last = withClass(out, 'overview-foot')[0];
+  assert.deepEqual(last.children.map((n) => textOf(n) || 'spacer'), ['Rename', 'Fork', 'spacer', 'Unpublish']);
+  assert.ok(hasClass(button(last, 'Unpublish'), 'danger'));
+  press(button(last, 'Unpublish'));
+  assert.deepEqual(S.dialog, { kind: 'publish' });
+  // Nothing red anywhere but there.
+  assert.deepEqual(all(out).filter((n) => hasClass(n, 'danger')).map(textOf), ['Unpublish']);
 });
 
 // ⚠️ The page is short on purpose: everything a press away, and no more on
@@ -149,25 +197,46 @@ test('the big choices are on the page, each a button that asks in its dialog', (
 // ships. The operator let this page past the studio's 50 (2026-12-28: *don't
 // sweat the 50 word limit for this, it looks fine*), so the bound is the
 // cards as they were drawn, at their busiest, counted (CLAUDE.md, Budgets) —
-// the studio's own words: what the game says it is and what its step asks
-// for are theirs.
-const SHORT = 65;
-test('⚠️ the Overview stays short until a step is opened', () => {
-  showArc(false);
+// the studio's own words: what the game says it is is the game's.
+// ⚠️ 65 until 2027-01-01, when the operator asked for two more cards — what
+// a published game has to earn and has given, six numbers with a word or two
+// each, and its newest levels — and Versions went to Edit: 80 is the page
+// with every card it can have on it at once, counted (79, a story with
+// choices, published, played together, with levels). A new line still takes
+// a word from somewhere else.
+const SHORT = 80;
+test('⚠️ the Overview stays short, with every card it has on it', async () => {
   S.files = [];
   const plain = words(game());
   assert.ok(plain.length <= SHORT, `${plain.length} words: ${plain.join(' ')}`);
-  // With everything going on at once — and the type with the longest name.
+  // With everything going on at once — published, so its numbers are there,
+  // with levels somebody made — and the type with the longest name.
+  answers.set('/api/projects/tank/achievements', {
+    achievements: [{
+      id: 'a', players: 2, joy: 50, chips: 50, trophy: 'bronze', holders: [],
+    }],
+    joy_paid: 100,
+  });
+  answers.set('/api/projects/tank/levels', {
+    levels: [{
+      n: 1, name: '', by: 'Dann', by_id: 1, alias: 'Captain', at: new Date().toISOString(),
+    }],
+  });
   for (const type of [null, 'visual-novel']) {
-    game({ type, playtimes: [] });
-    S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' });
+    game({ type, playtimes: [], published: true });
+    S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' }, { path: 'studio/grid.js' }, { path: 'config/level.js' });
     S.scores = [{ name: 'Fox', score: 1240 }];
-    S.history = [{ sha: 'a', subject: 'The tank turns', author: 'Dann', at: new Date().toISOString() }];
-    S.historyTotal = 1;
-    const busy = words(renderModeBody());
-    assert.match(busy.join(' '), /^(Blank page|Story with choices) Played together/, 'the type is counted');
+    overviewNeeds();
+    await tick();
+    const tree = renderModeBody();
+    for (const name of ['Wizard', 'Achievements', 'What’s inside', 'Levels', 'Playtimes', 'Scores', 'Editors']) {
+      assert.ok(cardNamed(tree, name), `${name} is on the page being counted`);
+    }
+    const busy = words(tree);
+    assert.match(busy.join(' '), /^(Story with choices )?Multiplayer/, 'the type is counted');
     assert.ok(busy.length <= SHORT, `${busy.length} words: ${busy.join(' ')}`);
   }
+  answers.clear();
 });
 
 test('a choice somebody may not make is left out, never greyed', () => {
@@ -192,94 +261,170 @@ test('a choice somebody may not make is left out, never greyed', () => {
   assert.ok(!buttons(game({ type: 'design' })).includes('Copy the link'));
 });
 
-test('the arc is one card until its button is pressed; then every step: the earned ticked, the next opened, the rest named', () => {
-  const arc = arcFor(null);
-  showArc(false);
-  const shut = cardNamed(game({ stage: 1 }), 'Next step');
-  assert.equal(withClass(shut, 'arc-step').length, 0, 'closed, so the page is short');
-  assert.equal(textOf(withClass(shut, 'num')[0]), `1 of ${arc.length}`, 'how many it holds');
-  assert.equal(withClass(shut, 'segments')[0].children.filter((n) => hasClass(n, 'on')).length, 1, 'a segment a step');
-  assert.equal(textOf(withClass(shut, 'overview-strong')[0]), arc[1].name, 'the one it is on');
-  const opener = button(shut, 'Every step');
-  assert.equal(opener.attrs['aria-expanded'], 'false');
-  press(opener);
-  const tree = cardNamed(renderModeBody(), 'Next step');
-  const again = button(tree, 'Hide the steps');
-  assert.equal(again.attrs['aria-expanded'], 'true', 'the same button shuts it again');
-  const steps = withClass(tree, 'arc-step');
-  assert.equal(steps.length, arc.length);
-  assert.deepEqual(steps.map((s) => withClass(s, 'arc-next')[0].attrs['data-stamp']), arc.map((s) => s.id));
-  assert.ok(hasClass(steps[0], 'earned'));
-  assert.equal(withClass(steps[0], 'arc-tick')[0].textContent, '✓');
-  assert.ok(hasClass(steps[1], 'next'));
-  assert.equal(withClass(steps[1], 'arc-tick')[0].textContent, '2', 'its place in the arc until it is earned');
-  assert.equal(withClass(tree, 'arc-body').length, 1, 'only the one the game is on is open');
-  assert.match(textOf(steps[1]), new RegExp(arc[1].principle.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.ok(buttons(steps[1]).includes('This one’s done ✓'));
-  // The last stamp earned is the one that can be taken back.
-  assert.equal(withClass(steps[0], 'more').length, 1);
-  assert.equal(withClass(steps[1], 'more').length, 0);
-  assert.deepEqual(conventionBreaks(tree), []);
+// The cards, by the name on each, in the order the page has them.
+const order = (tree) => withClass(tree, 'overview-card')
+  .map((n) => textOf(all(n).find((k) => k.tag === 'h3')).replace(/ \((open|closed)\)$/, ''));
 
-  // Another game starts closed, and a finished one says so.
-  press(again);
-  assert.equal(withClass(renderModeBody(), 'arc-step').length, 0);
-  const done = cardNamed(game({ stage: arc.length }), 'Next step');
-  assert.equal(textOf(withClass(done, 'overview-strong')[0]), 'Every step done');
-  showArc();
-  S.slug = 'other';
-  assert.equal(withClass(renderModeBody(), 'arc-step').length, 0, 'open for the game it was opened in, and no other');
-  showArc(false);
+test('the cards are in the order they matter: a playtime coming first, the Wizard until it is done, then last', () => {
+  const arc = arcFor(null);
+  // Nothing picked, a step to do: the Wizard leads.
+  assert.deepEqual(order(game({ stage: 1 })), ['Wizard', 'What’s inside', 'Playtimes', 'Scores', 'Editors']);
+  // A playtime somebody picked goes ahead of everything.
+  game({ stage: 1, playtimes: [{ id: 3, at: new Date(Date.now() + 3600 * 1000).toISOString(), made_by: 2, maker: 'Robin', going: [] }] });
+  S.files.push({ path: 'studio/multiplayer.js', mime: 'text/javascript' });
+  assert.deepEqual(order(renderModeBody()), ['Playtimes', 'Wizard', 'What’s inside', 'Scores', 'Editors']);
+  // Every step done: the Wizard is the last thing on the page.
+  assert.deepEqual(order(game({ stage: arc.length })), ['What’s inside', 'Playtimes', 'Scores', 'Editors', 'Wizard']);
+  // No Versions card: that is the last card of Edit now.
+  game();
+  S.history = [{ sha: 'a', subject: 'The tank turns', author: 'Dann', at: new Date().toISOString() }];
+  S.historyTotal = 1;
+  assert.equal(cardNamed(renderModeBody(), 'Versions'), undefined);
 });
 
-test('scores and versions: the last few, and the way to all of them', async () => {
-  // Neither card until there is something to put on it — but a board with
-  // nobody on it yet still says it is there.
+test('the Wizard’s card: how many steps it holds, the one it is on, and the way to its page', async () => {
+  const arc = arcFor(null);
+  const card = cardNamed(game({ stage: 1 }), 'Wizard');
+  assert.equal(textOf(withClass(card, 'num')[0]), `1 of ${arc.length}`, 'how many it holds');
+  assert.equal(withClass(card, 'segments')[0].children.filter((n) => hasClass(n, 'on')).length, 1, 'a segment a step');
+  assert.equal(textOf(withClass(card, 'overview-strong')[0]), arc[1].name, 'the one it is on');
+  assert.deepEqual(conventionBreaks(card), []);
+  // ⚠️ A step the tree says is done is not the one it is on: a game with a
+  // SPEC.md is past "what is this game", whatever its column says.
+  game({ stage: 0 });
+  S.files.push({ path: 'SPEC.md', mime: 'text/markdown' });
+  assert.equal(textOf(withClass(cardNamed(renderModeBody(), 'Wizard'), 'overview-strong')[0]), arc[1].name);
+
+  const done = cardNamed(game({ stage: arc.length }), 'Wizard');
+  assert.equal(textOf(withClass(done, 'overview-strong')[0]), 'Every step done');
+  assert.ok(button(done, 'See every step'));
+
+  // ⚠️ The way there is a link, and returns its promise (spec/ §17).
+  const link = button(cardNamed(game({ stage: 1 }), 'Wizard'), 'Do this step');
+  assert.ok(hasClass(link, 'link'));
+  const going = press(link);
+  assert.equal(typeof going?.then, 'function');
+  await going;
+  assert.equal(S.mode, 'wizard');
+});
+
+test('scores: the top few, each the way to whose they are, and the way to all of them', async () => {
+  // A board with nobody on it yet still says it is there.
   const bare = game();
-  assert.equal(cardNamed(bare, 'Versions'), undefined);
   assert.match(textOf(cardNamed(bare, 'Scores')), /None yet/);
   assert.equal(cardNamed(game({ scores_on: false }), 'Scores'), undefined, 'a board that is off has no card');
 
   game();
-  S.scores = [1240, 980, 610, 12].map((score, i) => ({ name: `Fox ${i}`, real: `Kid ${i}`, score }));
-  const day = (ago) => new Date(Date.now() - ago * 24 * 3600 * 1000).toISOString();
-  S.history = ['The tank turns', 'A shell', 'A score', 'A title']
-    .map((subject, i) => ({
-      sha: `a${i}`, subject, author: 'Dann', at: day(i),
-    }));
-  S.historyTotal = 15;
+  S.scores = [1240, 980, 610, 12].map((score, i) => ({
+    name: `Fox ${i}`, real: `Kid ${i}`, score, by: i === 0 ? 2 : null,
+  }));
   const tree = renderModeBody();
   const scores = cardNamed(tree, 'Scores');
   assert.deepEqual(withClass(scores, 'overview-row').map(textOf), ['Fox 01,240', 'Fox 1980', 'Fox 2610'], 'the top three, by alias');
   assert.equal(textOf(withClass(scores, 'overview-card-head')[0]), 'Scores4 players', 'how many people are on it');
+  // Whose it is leads to their page; a score with nobody behind it leads nowhere.
+  assert.deepEqual(all(scores).filter((n) => n.tag === 'a').map((n) => [n.attrs.href, textOf(n)]), [['/people/2', 'Fox 0']]);
   // ⚠️ Gold is a number and nothing else: here, a score and a count.
-  assert.ok(goldIn(tree).length >= 5);
+  assert.ok(goldIn(tree).length >= 4);
   assert.deepEqual(goldIn(tree).filter((n) => !/\d/.test(textOf(n))), []);
-  const versions = cardNamed(tree, 'Versions');
-  assert.equal(textOf(withClass(versions, 'overview-card-head')[0]), 'Versions15', 'every one there is, not the three shown');
-  assert.deepEqual(withClass(versions, 'overview-row').map(textOf), ['The tank turnstoday', 'A shellyesterday', 'A score2 days ago']);
-  assert.match(withClass(versions, 'overview-row')[0].attrs.title, /Dann/, 'who changed it is under the pointer');
   assert.deepEqual(conventionBreaks(tree), []);
-  // One player twice on the board is one player; one file's versions are
-  // not the game's.
+  // One player twice on the board is one player.
   S.scores = [{ name: 'Fox', score: 9 }, { name: 'Fox', score: 4 }];
-  S.historyPath = 'index.html';
-  const narrow = renderModeBody();
-  assert.equal(textOf(withClass(cardNamed(narrow, 'Scores'), 'overview-card-head')[0]), 'Scores1 player');
-  assert.equal(cardNamed(narrow, 'Versions'), undefined);
-  S.historyPath = null;
-  S.scores = [1240, 980, 610, 12].map((score, i) => ({ name: `Fox ${i}`, real: `Kid ${i}`, score }));
+  assert.equal(textOf(withClass(cardNamed(renderModeBody(), 'Scores'), 'overview-card-head')[0]), 'Scores1 player');
 
-  // ⚠️ Each way on is a link, and returns its promise (spec/ §17).
-  for (const [card, text, mode] of [[scores, 'See everybody', 'scores'], [versions, 'Go back to one', 'versions']]) {
-    game();
-    const link = button(card, text);
-    assert.ok(hasClass(link, 'link'), 'looking at something is a link');
-    const going = press(link);
-    assert.equal(typeof going?.then, 'function');
-    await going;
-    assert.equal(S.mode, mode);
-  }
+  // ⚠️ The way on is a link, and returns its promise (spec/ §17).
+  game();
+  const link = button(scores, 'See everybody');
+  assert.ok(hasClass(link, 'link'), 'looking at something is a link');
+  const going = press(link);
+  assert.equal(typeof going?.then, 'function');
+  await going;
+  assert.equal(S.mode, 'scores');
+});
+
+// What a published game has to earn and has given — asked for on the way in,
+// never waited for, and never by a render.
+test('a published game says what there is to earn in it and what it has given, zeros and all', async () => {
+  const boat = (extra) => { game({ slug: 'boat', ...extra }); S.slug = 'boat'; };
+  answers.set('/api/projects/boat/achievements', {
+    achievements: [
+      {
+        id: 'a', players: 3, joy: 50, chips: 120, trophy: 'silver', holders: [],
+      },
+      {
+        id: 'b', players: 1, joy: 20, chips: 20, trophy: null, holders: [],
+      },
+    ],
+    joy_paid: 170,
+  });
+  // Unpublished: no joy is paid yet, so no card, and nothing is asked.
+  boat();
+  overviewNeeds();
+  await tick();
+  assert.equal(cardNamed(renderModeBody(), 'Achievements'), undefined);
+
+  boat({ published: true });
+  S.scores = [{ name: 'Fox', score: 1240 }, { name: 'Owl', score: 3 }];
+  assert.equal(cardNamed(renderModeBody(), 'Achievements'), undefined, 'not before its numbers are read');
+  overviewNeeds();
+  await tick();
+  const card = cardNamed(renderModeBody(), 'Achievements');
+  assert.equal(textOf(withClass(card, 'overview-card-head')[0]), 'Achievements2');
+  assert.deepEqual(withClass(card, 'overview-number').map(textOf),
+    ['Joy to earn70', 'Trophies1', 'Joy given170', 'Trophies won3', 'High score1,240']);
+  assert.deepEqual(goldIn(card).filter((n) => !/\d/.test(textOf(n))), [], 'gold is the numbers');
+
+  // None of anything is said as none; a board that is off has no high score.
+  answers.set('/api/projects/bare/achievements', { achievements: [], joy_paid: 0 });
+  game({ published: true, slug: 'bare', scores_on: false });
+  S.slug = 'bare';
+  overviewNeeds();
+  await tick();
+  const none = cardNamed(renderModeBody(), 'Achievements');
+  assert.deepEqual(withClass(none, 'overview-number').map(textOf), ['Joy to earn0', 'Trophies0', 'Joy given0', 'Trophies won0']);
+  answers.clear();
+});
+
+test('levels: the newest, what each is called and who made it, the way to their page and to the levels', async () => {
+  const day = (ago) => new Date(Date.now() - ago * 24 * 3600 * 1000).toISOString();
+  answers.set('/api/projects/tank/levels', {
+    levels: [
+      {
+        n: 1, name: 'The yard', by: 'Dann', by_id: 1, alias: 'Captain', at: day(9),
+      },
+      {
+        n: 2, name: '', by: 'Robin', by_id: 2, alias: 'Sparrow', at: day(0),
+      },
+      {
+        n: 3, name: 'Ice', by: 'Builder', by_id: null, alias: null, at: day(2),
+      },
+      {
+        n: 4, name: '', by: 'Dann', by_id: 1, alias: 'Captain', at: day(5),
+      },
+    ],
+  });
+  const held = () => { S.files.push({ path: 'studio/grid.js' }, { path: 'config/level.js' }); return renderModeBody(); };
+  game();
+  overviewNeeds();
+  await tick();
+  assert.equal(cardNamed(renderModeBody(), 'Levels'), undefined, 'a game with no levels has no card, and asks nothing');
+
+  game();
+  held();
+  overviewNeeds();
+  await tick();
+  const card = cardNamed(held(), 'Levels');
+  assert.equal(textOf(withClass(card, 'overview-card-head')[0]), 'Levels4', 'how many there are');
+  assert.deepEqual(withClass(card, 'overview-row').map(textOf),
+    ['Level 2Sparrowtoday', 'IceBuilder2 days ago', 'Level 4Captain5 days ago'], 'the three made last, newest first');
+  // A person is the way to their page — yourself, to your wardrobe — and a
+  // helper is a name.
+  assert.deepEqual(all(card).filter((n) => n.tag === 'a').map((n) => n.attrs.href), ['/people/2', '/wardrobe']);
+  const going = press(button(card, 'Make one'));
+  assert.equal(typeof going?.then, 'function', '⚠️ it opens a place');
+  await going;
+  assert.equal(S.mode, 'level');
+  answers.clear();
 });
 
 test('editors: who may change it and who started it; what is inside: a page of Edit a line', async () => {
@@ -289,9 +434,13 @@ test('editors: who may change it and who started it; what is inside: a page of E
   press(button(editors, 'Add somebody'));
   assert.equal(S.dialog.kind, 'authors', 'the dialog the open switch is in');
 
+  // Their name, and their head once they wear one, is the way to their page.
+  assert.deepEqual(all(editors).filter((n) => n.tag === 'a').map((n) => [n.attrs.href, textOf(n)]),
+    [['/wardrobe', 'Dann'], ['/people/2', 'Robin']]);
+
   const inside = cardNamed(game({ type: 'rollball' }), 'What’s inside');
   const lines = withClass(inside, 'overview-counts')[0].children;
-  assert.deepEqual(lines.map(textOf), ['Level', '2 pictures', '1 sound', 'Controls', '0 to earn', '4 files']);
+  assert.deepEqual(lines.map(textOf), ['Level', '2 pictures', '1 sound', 'Controls', '0 to earn', '4 files', 'Versions']);
   for (const line of lines) assert.ok(hasClass(line, 'link') && pressable(line));
   const going = press(lines[1]);
   assert.equal(typeof going?.then, 'function', '⚠️ it opens a place');
@@ -414,31 +563,74 @@ test('I’m in is said to the studio, and the card is drawn from its answer', as
   assert.match(textOf(row()), /Robin is in/);
 });
 
-// The level editor comes with the grid library (game-types.js): offered as
-// a dashed card of Edit — the card that is not there yet — to a game with
-// no editor of its own, by whoever may change it.
-test('levels: the way to make it a game on squares is a card of Edit, once, and never over another editor', () => {
-  const offer = (extra) => {
+// The level editor comes with the grid library (game-types.js). ⚠️ The way to
+// add it is one of the things to do in the search, and on no page: it was a
+// dashed card of Edit on every game with no editor of its own, which made no
+// sense on a game of asteroids (Dann, 2027-01-01).
+test('levels: the way to make it a game on squares is in the search, once, and never over another editor', () => {
+  const offered = (extra) => {
     game(extra);
     S.files = [];
-    return withClass(renderEdit(), 'dashed');
+    return searchActions().some((a) => a.title === 'Add levels');
   };
-  const [add] = offer();
-  assert.equal(textOf(withClass(add, 'lately-name')[0]), 'Add levels');
-  assert.match(add.attrs.title, /level editor/);
-  assert.ok(pressable(add));
-  assert.equal(offer({ type: 'arcade' }).length, 1, 'a type with no editor is offered it too');
-  assert.ok(!buttons(game()).includes('Add levels'), 'and it is not on the Overview any more');
+  assert.ok(offered());
+  assert.ok(offered({ type: 'arcade' }), 'a type with no editor is offered it too');
+  assert.equal(withClass(renderEdit(), 'dashed').length, 0, 'and it is no card of Edit any more');
+  assert.ok(!buttons(renderEdit()).some((b) => /Add levels/.test(b)));
+  assert.ok(!buttons(game()).includes('Add levels'), 'nor on the Overview');
 
-  for (const type of ['rollball', 'racing', 'quiz', 'design']) assert.equal(offer({ type }).length, 0, `${type} has its own`);
-  assert.equal(offer({ can_edit: false, mine: false, originator: false, open_edit: false }).length, 0, 'nothing to offer somebody who cannot add it');
-  assert.equal(offer({ archived: true }).length, 0);
+  for (const type of ['rollball', 'racing', 'quiz', 'design']) assert.ok(!offered({ type }), `${type} has its own`);
+  assert.ok(!offered({ can_edit: false, mine: false, originator: false, open_edit: false }), 'nothing to offer somebody who cannot add it');
+  assert.ok(!offered({ archived: true }));
 
   // Holding the library: the editor is there, so the offer is gone.
   game();
   S.files = [{ path: 'studio/grid.js', mime: 'text/javascript' }];
-  assert.equal(withClass(renderEdit(), 'dashed').length, 0);
+  assert.ok(!searchActions().some((a) => a.title === 'Add levels'));
   S.files = [];
+});
+
+// Edit's cards (public/edit.js): after its pages, three of the game's files
+// by name — the numbers it plays by beside Controls — and last its versions,
+// there from the start.
+test('Edit: a card for play.js, SPEC.md and words.js when the game has them, and Versions last, at once', async () => {
+  const names = (tree) => withClass(tree, 'edit-card').map((c) => textOf(withClass(c, 'lately-name')[0]));
+  game();
+  assert.deepEqual(names(renderEdit()), ['Pictures', 'Sounds', 'Controls', 'Achievements', 'Files', 'Versions'],
+    'a game with none of the three has no card for one');
+  S.files.push({ path: 'config/play.js' }, { path: 'SPEC.md' }, { path: 'config/words.js' });
+  const tree = renderEdit();
+  assert.deepEqual(names(tree),
+    ['Pictures', 'Sounds', 'Controls', 'play.js', 'Achievements', 'Files', 'SPEC.md', 'words.js', 'Versions']);
+  assert.deepEqual(conventionBreaks(tree), []);
+
+  // Versions: there before the log is, saying where it goes; then the newest
+  // few and how many, in gold.
+  const versions = () => withClass(renderEdit(), 'edit-card').at(-1);
+  assert.equal(textOf(withClass(versions(), 'lately-sub')[0]), 'See all versions');
+  assert.equal(goldIn(versions()).length, 0);
+  S.history = ['The tank turns', 'A shell', 'A score', 'A title'].map((subject, i) => ({
+    sha: `a${i}`, subject, author: 'Dann', at: new Date().toISOString(),
+  }));
+  S.historyTotal = 15;
+  assert.deepEqual(withClass(versions(), 'names')[0].children.map(textOf), ['The tank turns', 'A shell', 'A score']);
+  assert.deepEqual(goldIn(versions()).map(textOf), ['15'], 'every one there is, not the three shown');
+  // ⚠️ One file's versions are not the game's.
+  S.historyPath = 'index.html';
+  assert.equal(withClass(versions(), 'names').length, 0);
+  S.historyPath = null;
+
+  // ⚠️ A file's card opens the file, under Files, and closing it comes back.
+  const card = withClass(renderEdit(), 'edit-card').find((c) => c.attrs['data-file'] === 'config/play.js');
+  assert.equal(card.attrs.title.split('\n').length, 3);
+  const going = press(card);
+  assert.equal(typeof going?.then, 'function');
+  await going;
+  assert.equal(S.open?.path, 'config/play.js');
+  assert.equal(S.open.back, 'edit');
+  S.open = null;
+  S.history = [];
+  S.historyTotal = 0;
 });
 
 // Enter and then a click, or two taps on a slow phone: two playtimes, and two
@@ -472,19 +664,3 @@ test('⚠️ Set it pressed twice is one playtime, shown from the answer itself'
   assert.equal(S.dialog, null);
 });
 
-test('at the top of Building the arc is one line, and it opens the Overview with the steps open', async () => {
-  showArc(false);
-  game({ stage: 2 });
-  S.mode = 'chat';
-  const card = renderArcCard(S.project);
-  const [head] = withClass(card, 'arc-head');
-  assert.ok(pressable(head));
-  await press(head);
-  assert.ok(arcShown(), 'what it promised is what is on screen');
-  showArc(false);
-  assert.equal(withClass(card, 'arc-body').length, 0, 'no card to unfold any more');
-  assert.equal(withClass(card, 'arc-dot').filter((d) => hasClass(d, 'earned')).length, 2);
-  assert.match(withClass(card, 'arc-next')[0].textContent, /^Step 3: /);
-  S.chat = HUMANS;
-  assert.equal(renderArcCard(S.project), null, 'only in the builder\'s room');
-});

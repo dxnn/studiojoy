@@ -73,6 +73,21 @@ const EDITOR_OF = {
   levels: { rollball: 'level', knockdown: 'world' },
   scenes: { 'visual-novel': 'story', adventure: 'adventure' },
 };
+// The page a game's levels are made on, or null for a game with none: its
+// type's, or the level editor the grid library brings (`grid`, the list's
+// word for a game that holds it).
+const levelMode = (p) => EDITOR_OF.levels[p.type] ?? (p.grid ? 'level' : null);
+
+// Where a level can be made in somebody else's game: the published games
+// you did not start that have levels — the ones you may change, when there
+// are any, and the rest to look at when there are none.
+export function gamesToLevel() {
+  const theirs = S.projects.filter((p) => p.kind === 'game' && p.published && !p.archived && !p.originator
+    && levelMode(p));
+  const can = theirs.filter((p) => p.mine || p.open_edit);
+  return can.length ? can : theirs;
+}
+
 function wayTo(q, ways = {}) {
   const yours = S.projects.filter((p) => p.kind === 'game' && p.originator && !p.archived && p.type !== 'design');
   const open = (game, mode, where) => game && {
@@ -100,6 +115,17 @@ function wayTo(q, ways = {}) {
       return open(out, 'achievements', 'on Achievements, where chips go on')
         ?? open(yours[0], 'overview', 'on its Overview: chips go on a published game') ?? fresh();
     case 'helped': return place('games', 'The games: the ones you can help with');
+    case 'leveled': {
+      // One of them, a different one each press.
+      const from = gamesToLevel();
+      return from.length ? {
+        title: 'Somebody else’s game, where its levels are made\na different one each time',
+        go: () => {
+          const game = from[Math.floor(Math.random() * from.length)];
+          return openProject(game.slug, { view: { mode: levelMode(game) } });
+        },
+      } : place('games', 'The games: none of anybody else’s has levels yet');
+    }
     case 'gallery': return place('galleries', 'The galleries');
     case 'together': return catalog('The games page, where what is being played now is');
     case 'earned': case 'joy': return catalog('The games page, where everybody’s games are');
@@ -120,12 +146,16 @@ export function questSection(st, ways = {}) {
   const done = q.quests.filter((x) => x.done);
   const shown = st.allQuests ? open : open.slice(0, NEAREST);
   const more = open.length - NEAREST + done.length;
+  // A quest that is done keeps its Go: where it was done is still a good
+  // place to go (Dann, 2027-01-01). What says it is done is a green tick.
   const row = (x) => {
-    const way = x.done ? null : wayTo(x, ways);
+    const way = wayTo(x, ways);
     return h('div', { class: `quest${x.done ? ' done' : ''}` },
+      x.done ? h('span', {
+        class: 'quest-check', text: '✓', title: 'Done', role: 'img', 'aria-label': 'Done',
+      }) : null,
       h('span', { class: 'quest-name', text: x.name }),
-      x.done
-        ? h('span', { class: 'hint muted', text: 'Done' })
+      x.done ? null
         : h('span', { class: 'hint muted mono', text: `${Math.min(x.have, x.need)} / ${x.need}` }),
       x.done ? null : h('span', { class: 'quest-pays hint', text: `${x.chips} chips` }),
       // A link where it is another page of the web, a button where it is a
@@ -150,7 +180,7 @@ export function questSection(st, ways = {}) {
     ...(st.allQuests ? done.map(row) : []),
     more > 0 ? h('button', {
       class: 'quiet tiny',
-      text: st.allQuests ? 'Only the nearest' : `All ${q.quests.length} quests`,
+      text: st.allQuests ? 'Show fewer' : `All ${q.quests.length} quests`,
       onclick: () => { st.allQuests = !st.allQuests; render(); },
     }) : null);
 }

@@ -8,7 +8,7 @@ import {
   addColumn, removeColumn, reachable, find, isLevelPath, addLevel, duplicateLevel,
   moveLevel, deleteLevel, addSquare, deleteSquare, usesOf, legend, lentAll,
   tagsOf, toggleTag, groupOf, placeInGroup, MAX_TAGS,
-  MAX_SIDE, MIN_SIDE,
+  MAX_SIDE, MIN_SIDE, levelName, symbolProblem, setSymbol,
 } from '../public/level-editor.js';
 
 const grid = (lines) => ({ rows: lines.map((l) => [...l]) });
@@ -326,4 +326,88 @@ test('levels with the same tags are a group, each counted from its own first', (
   assert.deepEqual(m.levels[3].tags, ['2 players'], 'a copy of the list, not the same one');
   assert.equal(moveLevel(m, 2, -1), 1);
   assert.deepEqual(m.levels[1].tags, ['2 players']);
+});
+
+// What a level is called (Dann, 2027-01-01): a fourth list beside the other
+// three, a name a level, written only when some level has one — so a game
+// from before is the file it always was, and a game that never reads it
+// loses nothing.
+test('a level\'s name is a fourth list, written only when there is one', () => {
+  const m = model([['#S.G#'], ['#S.G#'], ['#S.G#']]);
+  const plain = levelText(m);
+  assert.doesNotMatch(plain, /NAMES/);
+  assert.deepEqual(m.levels.map((lv) => lv.name), ['', '', '']);
+
+  m.levels[1].name = levelName('  The   yard\n ');
+  assert.equal(m.levels[1].name, 'The yard', 'a line of plain words, trimmed');
+  const src = levelText(m);
+  assert.match(src, /\nconst NAMES = \[\n {2}"",\n {2}"The yard",\n {2}"",\n\];\n$/);
+  const back = levelModel(src);
+  assert.equal(back.ok, true, back.reason);
+  assert.deepEqual(back.levels.map((lv) => lv.name), ['', 'The yard', '']);
+  assert.equal(levelText(back), src, 'and reads and writes back byte for byte');
+
+  // With tags too, it comes after them; a name goes where its level goes,
+  // and a copy or a new level starts with none.
+  toggleTag(back.levels[1], 'race');
+  assert.match(levelText(back), /const TAGS = \[[^]*\];\n\n\/\/ What each level is called[^]*\nconst NAMES = \[/);
+  assert.equal(levelModel(levelText(back)).ok, true);
+  assert.equal(moveLevel(back, 1, 1), 2);
+  assert.deepEqual(back.levels.map((lv) => lv.name), ['', '', 'The yard']);
+  assert.equal(duplicateLevel(back, 2), 3);
+  assert.equal(back.levels[3].name, '');
+  assert.equal(addLevel(back, 3), 4);
+  assert.equal(back.levels[4].name, '');
+
+  // The last name taken off: the list goes with it.
+  back.levels[2].name = '';
+  assert.doesNotMatch(levelText(back), /NAMES/);
+});
+
+test('a name is kept short and plain, and a list that does not fit its levels declines', () => {
+  assert.equal(levelName('x'.repeat(80)).length, 30);
+  assert.equal(levelName(null), '');
+  assert.equal(levelName('a\tb\u0007c'), 'a b c');
+  const base = text([['#S.G#'], ['#S.G#']]);
+  // ⚠️ Lenient about what a hand wrote — a space left on the end costs
+  // nobody their editor — and strict about the shape.
+  const roomy = levelModel(`${base}\nconst NAMES = [\n  " One ",\n];\n`);
+  assert.equal(roomy.ok, true, roomy.reason);
+  assert.deepEqual(roomy.levels.map((lv) => lv.name), ['One', ''], 'fewer names than levels: the later ones have none');
+  for (const list of ['["One", "Two", "Three"]', '["One", 2]', '"One"', '[["One"], []]']) {
+    assert.equal(levelModel(`${base}\nconst NAMES = ${list};\n`).ok, false, list);
+  }
+});
+
+// The sign a kind is painted as (Dann, 2027-01-01): any one character the
+// file has no other use for. Changing it moves every square painted with it.
+test('a kind\'s sign is any one character nothing else has, and never one of the studio\'s six', () => {
+  const m = model([['#####', '#SbG#', '#b.b#', '#####']], { b: BOMB });
+  assert.equal(symbolProblem(m, 'b', '!'), null);
+  assert.equal(symbolProblem(m, 'b', 'b'), null, 'itself is no change');
+  assert.match(symbolProblem(m, 'b', '#'), /taken/);
+  assert.match(symbolProblem(m, 'b', ''), /One letter/);
+  assert.match(symbolProblem(m, 'b', 'ab'), /One letter/);
+  assert.match(symbolProblem(m, 'b', ' '), /One letter/, 'a space is a hole');
+  assert.match(symbolProblem(m, 'b', 'é'), /One letter/, 'plain characters only');
+  addSquare(m);
+  const other = Object.keys(m.squares).find((ch) => ch !== 'b');
+  assert.match(symbolProblem(m, 'b', other), /taken/);
+  // ⚠️ One of the six keeps its sign: naming one is what says the squares
+  // are the game's own.
+  const own = model([['###']], { '#': CRATE });
+  assert.equal(own.ok, true, own.reason);
+  assert.match(symbolProblem(own, '#', 'w'), /keeps its sign/);
+  assert.equal(setSymbol(own, '#', 'w'), false);
+
+  assert.equal(setSymbol(m, 'b', '!'), true);
+  assert.equal(usesOf(m, '!'), 3);
+  assert.equal(usesOf(m, 'b'), 0);
+  assert.deepEqual(Object.keys(m.squares), ['!', other], 'in the place it had');
+  assert.deepEqual(m.squares['!'], BOMB);
+  const back = levelModel(levelText(m));
+  assert.equal(back.ok, true, back.reason);
+  assert.equal(back.levels[0].rows[1][2], '!');
+  assert.equal(setSymbol(m, '!', other), false, 'taken: nothing moves');
+  assert.equal(usesOf(m, '!'), 3);
 });

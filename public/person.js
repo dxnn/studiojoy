@@ -10,6 +10,7 @@ import {
   S, render, api, say, problem, openProject, urlAs, prefs,
 } from './main.js';
 import { avatarFigure, gearSrc } from './avatar.js';
+import { openWardrobe } from './wardrobe.js';
 import { pageLook } from './look.js';
 import { trophyCase } from './quests.js';
 import { searchButton } from './search.js';
@@ -25,6 +26,22 @@ export async function openPerson(id) {
   render();
   await loadPerson();
 }
+
+// Somebody, as the way to their page (Dann, 2027-01-01): their head, their
+// alias or their name, wherever the studio shows one — a link, since it
+// looks at something. Yourself is your wardrobe. With nobody to go to — a
+// helper, an account that has left — what was handed in, as it was.
+// ⚠️ Returned, and the click goes no further: the row it is in may open
+// something of its own. Never on the games origin, which has no such page.
+export const toPerson = (id, ...kids) => (id ? h('a', {
+  class: 'person-link', href: id === S.me?.id ? '/wardrobe' : `/people/${id}`,
+  title: 'See their page',
+  onclick: (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    return id === S.me?.id ? openWardrobe() : openPerson(id);
+  },
+}, ...kids) : kids);
 
 export async function loadPerson() {
   const { id } = S.person;

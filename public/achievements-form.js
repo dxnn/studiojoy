@@ -162,20 +162,41 @@ function paintHolders(node, list) {
     : [h('li', { class: 'muted', text: list ? 'nobody yet' : '' })]));
 }
 
+// A game's numbers for its Overview (overview.js, Stats): what there is to
+// earn in it, and what has been — null until they have been read once.
+export function gameNumbers(slug) {
+  const have = counts.get(slug);
+  if (!have?.read) return null;
+  const ids = [...have.players.keys()];
+  const trophies = ids.filter((id) => have.trophy.get(id));
+  return {
+    achievements: ids.length,
+    joy: ids.reduce((sum, id) => sum + (have.joy.get(id) ?? 0), 0),
+    trophies: trophies.length,
+    paid: have.paid ?? 0,
+    won: trophies.reduce((sum, id) => sum + (have.players.get(id) ?? 0), 0),
+  };
+}
+
+// True when fresh numbers landed: something that shows them may want a
+// render, which painting the page's own nodes in place does not need.
 export async function loadCounts(slug) {
   const have = counts.get(slug);
-  if (have && Date.now() - have.at < COUNTS_FRESH_MS) return;
+  if (have && Date.now() - have.at < COUNTS_FRESH_MS) return false;
   counts.set(slug, {
     players: have?.players ?? new Map(), holders: have?.holders ?? new Map(), joy: have?.joy ?? new Map(),
     chips: have?.chips ?? new Map(), trophy: have?.trophy ?? new Map(),
     stash: have?.stash ?? null, canPut: have?.canPut ?? false, said: have?.said ?? [], at: Date.now(),
+    read: have?.read ?? false, paid: have?.paid ?? 0,
   });
   const res = await api('GET', `/api/projects/${slug}/achievements`);
-  if (!res.ok || !Array.isArray(res.body?.achievements)) return;
+  if (!res.ok || !Array.isArray(res.body?.achievements)) return false;
   const could = have?.canPut;
   const said = Array.isArray(res.body.moments) ? res.body.moments.filter((m) => typeof m === 'string') : [];
   counts.set(slug, {
     said,
+    read: true,
+    paid: Number(res.body.joy_paid) || 0,
     players: new Map(res.body.achievements.map((a) => [a.id, a.players])),
     holders: new Map(res.body.achievements.map((a) => [a.id, a.holders ?? []])),
     joy: new Map(res.body.achievements.map((a) => [a.id, a.joy ?? 0])),
@@ -194,6 +215,7 @@ export async function loadCounts(slug) {
   // they are not the ones it had.
   const changed = could !== (res.body.can_put === true) || said.join() !== (have?.said ?? []).join();
   if (changed && S.slug === slug) render();
+  return true;
 }
 
 // Chips from the stash onto one achievement, for good (server/joy.js).

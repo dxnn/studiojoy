@@ -115,12 +115,18 @@ test('each player holds their own, and the studio counts them', async (t) => {
   assert.equal(counts.body.achievements[0].name, 'First run');
   // Who, for the open row under Share: the alias every board shows and the
   // account's name for the studio's own switch, in the order they earned it.
-  const alias = (email) => app.db.prepare('SELECT alias FROM users WHERE email = ?').get(email).alias;
+  // And which account, so a name in the studio is the way to their page.
+  const who = (email, real) => {
+    const row = app.db.prepare('SELECT id, alias FROM users WHERE email = ?').get(email);
+    return { name: row.alias, real, id: row.id };
+  };
   assert.deepEqual(counts.body.achievements.map((a) => a.holders), [
-    [{ name: alias('pat@example.com'), real: 'Pat' }, { name: alias('sam@example.com'), real: 'Sam' }],
+    [who('pat@example.com', 'Pat'), who('sam@example.com', 'Sam')],
     [],
-    [{ name: alias('pat@example.com'), real: 'Pat' }],
+    [who('pat@example.com', 'Pat')],
   ]);
+  // What the game has paid out, for the Overview: nothing, unpublished.
+  assert.equal(counts.body.joy_paid, 0);
   // ⚠️ The games origin's own list says nobody's name: got, and nothing more.
   assert.ok(pat.body.achievements.every((a) => !('holders' in a)));
 

@@ -31,12 +31,13 @@ import {
 } from '../authors.js';
 import { unseenInProject, unseenInChat } from '../mentions.js';
 import { projectHasUnread, chatHasUnread } from '../reads.js';
-import { arcFor } from '../../public/arc.js';
+import { arcFor, stepAt } from '../../public/arc.js';
 import { settleJoy } from '../joy.js';
 import { planGlance } from '../plans.js';
 import { upcomingPlaytimes } from '../playtimes.js';
 import { chosenTweaks } from './tweaks.js';
 import { wears } from '../dressing.js';
+import { WORDS_FILE, taglineOf } from '../../public/config-file.js';
 
 const MAX_PROJECT_NAME = 200;
 const RECENT_MESSAGES = 100;
@@ -75,22 +76,18 @@ function recentSaid(db, chatId) {
     .map((m) => ({ ...m, body: m.body.slice(0, 160) }));
 }
 
-// What a game says it is, from its own SPEC.md: the first paragraph of plain
-// words under its heading, cut at two sentences. ⚠️ Nothing is made up: no
-// file, or a file that opens on a list, is no sentence at all.
-const ABOUT_CHARS = 240;
-export function aboutFrom(text) {
-  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
-  const prose = blocks.find((b) => !/^(#|[-*+] |\d+\. |\||```|>)/.test(b) && !b.endsWith(':'));
-  if (!prose) return null;
-  const plain = prose.replace(/\s+/g, ' ').replace(/\*\*|__|`/g, '');
-  const two = plain.match(/^(?:.*?[.!?](?=\s|$)){1,2}/)?.[0] ?? plain;
-  return two.length > ABOUT_CHARS ? `${two.slice(0, ABOUT_CHARS - 1).trimEnd()}…` : two;
-}
-
+// What a game says it is: the `tagline` of its own config/words.js — the
+// line under its title on its first screen, so the one sentence about it
+// that its players read too, and a field under Edit rather than a paragraph
+// of SPEC.md nobody knew was being read (Dann, 2027-01-01). ⚠️ Nothing is
+// made up: no file, a file that is not read as config, or no tagline in it,
+// is no sentence at all. Read by the one function the studio's page reads it
+// with when the file changes under an open game (config-file.js, taglineOf).
+const WORDS_BYTES = 64 * 1024;
 function aboutGame(dir) {
   try {
-    return aboutFrom(fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8').slice(0, 4096));
+    const file = path.join(dir, WORDS_FILE);
+    return fs.statSync(file).size > WORDS_BYTES ? null : taglineOf(fs.readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
@@ -156,6 +153,10 @@ function projectPublic(ctx, row, user = null) {
     // card and its row wear its hero and its icon before it is ever opened,
     // and a game you started is marked while it lacks either.
     dressing: wears(db, projectDirFor(ctx, row), row),
+    // Whether it holds the grid library, which brings the level editor
+    // (public/game-types.js): on every game in the list, so a quest can
+    // send somebody to one that has levels before it is opened.
+    grid: row.kind === 'game' && fs.existsSync(path.join(projectDirFor(ctx, row), 'studio', 'grid.js')),
     // Who may change it, and whether you are one of them. `authors` is on
     // every project in the list, not only the open one: the sidebar sorts
     // games into yours, open and everyone else's, and needs to know which is
@@ -513,9 +514,12 @@ export function projectRoutes(r) {
     const project = requireProject(ctx);
     // `name` is the alias the board shows; `real` is the account's name, for
     // the studio's own toggle — this origin, and never the other (alias.js).
+    // `by` is whose page the row leads to: nobody's, for an account that has
+    // left or a score from before there were accounts.
     const scores = ctx.db
       .prepare(
-        `SELECT s.id, s.name, u.display_name AS real, s.score, s.created_at
+        `SELECT s.id, s.name, u.display_name AS real, s.score, s.created_at,
+                CASE WHEN u.deleted = 0 THEN u.id END AS by
            FROM scores s LEFT JOIN users u ON u.id = s.user_id
           WHERE s.project_id = ? ORDER BY s.score DESC, s.id`,
       )
@@ -683,7 +687,12 @@ export function projectRoutes(r) {
     if (!Number.isInteger(stage) || stage < 0 || stage > arc.length) {
       throw new HttpError(400, `stage must be a whole number from 0 to ${arc.length}`);
     }
-    if (Math.abs(stage - (project.stage ?? 0)) !== 1) {
+    // Forward is the step the game is on — past any the tree says is done
+    // (arc.js, stepAt) — and nothing further; back is one.
+    const held = project.stage ?? 0;
+    const { files } = await listTree(projectDirFor(ctx, project));
+    const on = stepAt(arc, held, { files, project });
+    if (stage !== held - 1 && !(on < arc.length && stage === on + 1)) {
       throw new HttpError(409, 'a stamp is earned or taken back one at a time');
     }
     ctx.db.prepare('UPDATE projects SET stage = ? WHERE id = ?').run(stage, project.id);

@@ -92,21 +92,30 @@ function share(extra = {}) {
 
 test('the link says one thing, published or not; Publish is green and Unpublish red', () => {
   held = [];
-  // On the Overview, at the top, beside the game's picture.
+  // On the Overview: the link at the top, beside the game's picture, with
+  // the green way on; the red way off at the foot, where red things are.
+  let page;
   const card = (extra) => {
     share(extra);
     S.mode = 'overview';
-    return withClass(renderModeBody(), 'overview-top')[0];
+    page = renderModeBody();
+    return withClass(page, 'overview-top')[0];
   };
   for (const published of [false, true]) {
     const tree = card({ published });
     const [copy, press1] = all(tree).filter((n) => n.tag === 'button');
     assert.equal(textOf(copy), 'Copy the link');
     assert.match(copy.attrs.title, /^Anyone with this link can play this game\n/);
-    assert.equal(textOf(press1), published ? 'Unpublish' : 'Publish');
-    assert.equal(hasClass(press1, 'ok') && hasClass(press1, 'filled'), !published, 'green to publish');
-    assert.equal(hasClass(press1, 'danger'), published, 'red to take it off');
     assert.equal(withClass(tree, 'pill').map(textOf).join(), published ? 'Published' : '', 'the state, said');
+    const off = all(withClass(page, 'overview-foot')[0]).find((n) => n.tag === 'button' && textOf(n) === 'Unpublish');
+    if (published) {
+      assert.equal(press1, undefined, 'nothing red beside the link');
+      assert.ok(hasClass(off, 'danger'), 'red to take it off');
+    } else {
+      assert.equal(textOf(press1), 'Publish');
+      assert.ok(hasClass(press1, 'ok') && hasClass(press1, 'filled'), 'green to publish');
+      assert.equal(off, undefined);
+    }
   }
   // Somebody else's game: the link, and no button to wonder about.
   assert.deepEqual(all(card({ mine: false, originator: false })).filter((n) => n.tag === 'button').map(textOf), ['Copy the link']);

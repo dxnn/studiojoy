@@ -61,21 +61,31 @@ test('each chat says the last three things said in it, oldest first, for its car
   assert.deepEqual(after.find((c) => c.id !== humans.id).recent, [], 'one chat\'s are not another\'s');
 });
 
-test('a game says what it is from its own SPEC.md, and nothing when it has none', async (t) => {
+// The line under its title on its first screen (Dann, 2027-01-01): its
+// SPEC.md's first paragraph until then, which nobody knew was being read.
+test('a game says what it is by the tagline of its own words, and nothing when it has none', async (t) => {
   const app = await setup();
   t.after(() => app.close());
   await signIn(app);
   await app.client.json('POST', '/api/projects', { body: { name: 'Tank', slug: 'tank', type: null } });
-  const spec = (text) => app.client.json('PUT', '/api/projects/tank/files/SPEC.md', { rawBody: text });
+  const put = (file, text) => app.client.json('PUT', `/api/projects/tank/files/${file}`, { rawBody: text });
+  const words = (text) => put('config/words.js', text);
   const about = async () => (await app.client.json('GET', '/api/projects/tank')).body.about;
 
-  await spec('# Tank\n\nA **tank** drives round a `maze`. It shoots.\nIt never stops. A fourth thing.\n\nMore.\n');
-  assert.equal(await about(), 'A tank drives round a maze. It shoots.', 'the first paragraph, two sentences of it');
-  await spec('# Tank\n\n## What you do\n\nDrive the tank\nto the flag.\n');
-  assert.equal(await about(), 'Drive the tank to the flag.', 'under whatever headings, on one line');
-  await spec('# Tank\n\nRules, as shipped:\n\n- one\n- two\n');
-  assert.equal(await about(), null, 'a list is not a sentence, and nothing is made up');
-  await spec(`# Tank\n\n${'word '.repeat(100)}\n`);
+  assert.equal(await about(), null, 'no file is no sentence');
+  await put('SPEC.md', '# Tank\n\nA tank drives round a maze.\n');
+  assert.equal(await about(), null, '⚠️ not its SPEC.md any more');
+  await words('// words\nconst WORDS = {\n  title: "Tank",\n  // under it\n  tagline: "Drive the tank\\n  to the flag.",\n};\n');
+  assert.equal(await about(), 'Drive the tank to the flag.', 'the tagline, on one line');
+  await words('const WORDS = { title: "Tank" };\n');
+  assert.equal(await about(), null, 'no tagline, and nothing is made up');
+  await words('const WORDS = { tagline: "   " };\n');
+  assert.equal(await about(), null);
+  await words('const WORDS = { tagline: 7 };\n');
+  assert.equal(await about(), null, 'a sentence is words');
+  await words('const WORDS = { tagline: pick() };\n');
+  assert.equal(await about(), null, 'a file that is not read as config says nothing');
+  await words(`const WORDS = { tagline: "${'word '.repeat(100)}" };\n`);
   assert.equal((await about()).length, 240, 'and a long one is cut');
 });
 

@@ -18,6 +18,7 @@ import { isControlsPath, CONTROLS_FILE } from './controls-editor.js';
 import { revealPath } from './files-tab.js';
 import { dropArtIndex } from './story-guide.js';
 import { loadQuests } from './quests.js';
+import { WORDS_FILE, taglineOf } from './config-file.js';
 
 /* Files ---------------------------------------------------------------------- */
 
@@ -46,7 +47,9 @@ export async function refreshFiles() {
 // one, or a title with no picture under it at all.
 export let opening = null;
 
-export async function openFile(path) {
+// `back` is the page it was opened from when that is not the list — a card
+// of Edit, the pencil on the Overview — which is where closing it goes.
+export async function openFile(path, { back = null } = {}) {
   const token = {};
   opening = token;
   const stale = () => opening !== token;
@@ -79,8 +82,8 @@ export async function openFile(path) {
     // Opened as the text behind an editor, from that editor — Share's
     // achievements, a type's Write or Track: where closing it goes back to
     // (closeBack). Opened from the list, closing it is the way to the list.
-    back: (S.mode === 'achievements' && isAchievementsPath(path))
-      || editorsFor(S.project?.type).some((e) => e.id === S.mode && e.isPath?.(path)) ? S.mode : null,
+    back: back ?? ((S.mode === 'achievements' && isAchievementsPath(path))
+      || editorsFor(S.project?.type).some((e) => e.id === S.mode && e.isPath?.(path)) ? S.mode : null),
   };
   S.draw = null;
   S.drawRefused = null;
@@ -177,7 +180,22 @@ export const afterClose = (then) => (typeof then === 'string' ? openFile(then) :
 // header of one file's versions. Through closeOpenFile so unsaved work in the
 // file being left gets the same question the ✕ asks, wherever the click came
 // from.
-export const chooseFile = (path) => (S.open ? closeOpenFile(path) : openFile(path));
+export const chooseFile = (path, from) => (S.open
+  ? closeOpenFile(from ? () => openFile(path, from) : path) : openFile(path, from));
+
+// What the open game says it is (config-file.js, taglineOf), read again when
+// its words file changes: the sentence at the top of its Overview came with
+// the game, and would say yesterday's line until the game was opened again.
+export async function loadAbout() {
+  const slug = S.slug;
+  const res = await send(`/api/projects/${slug}/files/${encodePath(WORDS_FILE)}`);
+  const text = res.ok ? await res.text() : null;
+  if (S.slug !== slug || !S.project) return;
+  const about = text === null ? null : taglineOf(text);
+  if (about === (S.project.about ?? null)) return;
+  S.project.about = about;
+  render();
+}
 
 // The third answer to that question: keep the work rather than throw it away.
 // Whichever pane is open holds the unsaved thing — the text or the picture —

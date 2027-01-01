@@ -43,11 +43,13 @@ const DRAW_WORDS = {
 
 // Leaving whatever game was open, the usual way, and arriving here.
 // ⚠️ Returned all the way up: it opens a place (spec/ §17).
-export async function openWardrobe() {
+// `quests` is for somebody who asked to see their quests: every one of them
+// open, and on screen (Dann, 2027-01-01).
+export async function openWardrobe({ quests = false } = {}) {
   // Leaving the game and arriving here are one step, so one Back undoes it.
   await urlAs('hold', () => openProject(null, { paint: false }));
   S.wardrobe = {
-    drawing: null, data: null, alias: null, looks: false,
+    drawing: null, data: null, alias: null, looks: false, allQuests: quests,
   };
   S.narrowPane = 'chat';
   // Your page wears your colours, as somebody else's wears theirs.
@@ -55,6 +57,7 @@ export async function openWardrobe() {
   // The page at once, empty, and never the place's cards on the way to it.
   render();
   await loadWardrobe();
+  if (quests) document.querySelector('.wardrobe-body .quests')?.scrollIntoView?.({ block: 'start' });
 }
 
 export async function loadWardrobe() {
@@ -407,6 +410,16 @@ export function renderWardrobe() {
     questSection(st, {
       gear: left > 0 ? { title: 'Draw a head, here', go: () => startDrawing('head') } : { title: 'Your gear, further down', go: toGear },
       figure: { title: 'Your gear, further down', go: toGear },
+      alias: {
+        title: 'Your alias, at the top of this page',
+        go: () => {
+          st.alias ??= S.me.alias ?? '';
+          render();
+          const field = document.getElementById('alias-field');
+          field?.scrollIntoView?.({ block: 'center' });
+          field?.focus();
+        },
+      },
     }),
     h('section', { class: 'wardrobe-you' },
       avatarFigure(data.wearing, { size: 'big' }),
