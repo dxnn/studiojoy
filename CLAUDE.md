@@ -165,10 +165,16 @@ walk into, each paid for once already.
   `player` cookie or the room's own **invite**, the page's own `Origin` (a
   WebSocket is held to no same-origin rule, and the cookie rides it), and a
   game that holds `studio/multiplayer.js`. ⚠️ The invite lets in a
-  **guest**, who is less than an account in every way (spec/ §7): no
-  voice, no room of their own making, nothing earned, out a minute after
+  **guest**, who is less than an account in everything but talking (spec/
+  §7): no room of their own making, nothing earned, out a minute after
   the last account — anything new a seat can do has to say what a guest's
-  does. ⚠️ An upgrade's socket arrives with nobody
+  does. ⚠️ A guest has voice (the operator's choice, 2026-12-31), so
+  whoever hands on a link lets its holder and the room's talkers learn each
+  other's addresses. ⚠️ Who is **away** — a host's place for the asking at
+  two minutes, a seat let go at ten — goes by what the library says its
+  player did (`here`), never by what a game sends, which goes on with
+  nobody at the screen; and whose the room is travels as a leave of nobody,
+  the one message every version of the library reads the host from. ⚠️ An upgrade's socket arrives with nobody
   listening for its errors and half open, and its handlers are event
   handlers: anything new there listens first, destroys what it ends, and
   catches what it throws, or one reset connection ends the studio. ⚠️ A
@@ -759,16 +765,31 @@ specified:
   or signs in and comes back to the room. The studio's sidebar has the
   link, as Join and as a copy button. ⚠️ Library version 4, so a game has
   it only after `npm run sweep`. Driven in the MCP browser with an account
-  hosting, a guest at 390 and a sign-in from the lobby; ⚠️ never by a real
-  second person, never on a phone or in Safari, where the guest's ticket
-  rests on `sessionStorage`. **Playtimes**
+  hosting, a guest at 390 and a sign-in from the lobby; the operator has
+  since tried one for real (2026-12-31) and reported nothing broken — ⚠️ on
+  what was not said, and Safari is where the guest's ticket rests on
+  `sessionStorage`. **Away** (spec/ §7, built 2026-12-31, for a tab left
+  open that held a room and its host's place for hours): a host who has
+  done nothing for two minutes keeps the place only until anybody presses
+  **★ Be the host**, and a seat that has done nothing for ten is let go —
+  *You were away a while*, and Play to come back — which is what ends a
+  room, and its link. ⚠️ Library version 5, so by `npm run sweep`; an older
+  library's page is measured by whatever it sends, and let go it says
+  *Finding the others…* until reloaded. Watched in real time in three
+  Chromium contexts on a throwaway studio — the button at 127 s on an
+  account's page and a guest's at 390, taken by the guest; again over a
+  running round; the idle host let go at 602 s and back with one press; the
+  guest let go and back as themselves — ⚠️ never by people, never on a
+  phone or in Safari, and the button's 44px and the report that trails a
+  burst of presses were added after and have met only a test. **Playtimes**
   (§3, §6): anybody names a time on a game's Overview, and every bell that
   is on hears ten minutes ahead and at the start — seen arrive over SSE,
   never through a real push service. A piece of gear's **level** (§3) goes
   up with the minutes its owner plays together wearing it; a number, not
   joy. **Voice** is WebRTC and ⚠️ **on** unless the operator says
   `VOICE_ICE_SERVERS=off`: with no server named it reaches across one
-  network only, and talkers learn each other's addresses. The library names
+  network only, and talkers learn each other's addresses — a guest among
+  them (2026-12-31), which nobody has heard. The library names
   everybody who is talking, whatever the game draws. ⚠️ Only its signalling
   has been watched from here — the browser here connects no WebRTC — but the
   operator has used the microphone in desktop Safari (2026-12-28), which is
@@ -892,6 +913,13 @@ Open questions:
   slide between neighbouring drawn buttons — so what is left is the part it
   cannot: whether a finger can hit a pixel, and whether the story editor's
   two tall stacked things are usable. Both are TODO lines.
+- **Does a game need more than one room?** Its address leads to `open-1`;
+  a second is made only when that is full (Tag seats eight) or a playtime
+  is on, which has its own — so somebody who opens the game during a
+  playtime is not with the people who came by its Join. The operator
+  doubts the second is needed.
+- **Guests left with no account in the room** are put out after a minute.
+  With the ten-minute rule they could be left to play on until they stop.
 - **Should voice name a server by default?** Unset, it works on one network
   and tells nobody outside anything; two homes need a STUN server in
   `VOICE_ICE_SERVERS`, and whichever is named learns every talker's address.

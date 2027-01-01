@@ -67,12 +67,14 @@ deliberately deferred.
 - ! play a multiplayer game on two real phones and behind the real proxy:
   the WebSocket upgrade, a screen that locks and comes back, a full room —
   and one of them a guest by the room's link, whose ticket back rests on
-  `sessionStorage`. Desktop Chromiums on one laptop are all it has met
-  (spec/ §7)
+  `sessionStorage`; then leave the host's alone two minutes and take the
+  place, and ten and see it let go. Desktop Chromiums on one laptop are
+  all it has met (spec/ §7)
 - ⚠️ hear voice between two real browsers — it is on by default and nobody
   has: its introductions were watched going both ways, and nothing more —
   the headless browser here connects no WebRTC at all, a hand-wired loopback
-  on one page included (spec/ §4, §7)
+  on one page included — and a guest talks too now, which nobody has heard
+  (spec/ §4, §7)
 - keep a room across a restart, or warn the players of one: every
   deploy ends every game being played (spec/ §7)
 - ask *played together?* in Game Design, so a game can be born holding the

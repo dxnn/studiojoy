@@ -161,7 +161,9 @@ test('the studio keeps the room: who is here, what each said, what all share', a
 
   // The host leaves: the next one in is the host, and the room goes on.
   a.ws.close();
-  assert.deepEqual(await b.next(is('leave')), { t: 'leave', id: id(1), host: id(2) });
+  assert.deepEqual(await b.next(is('leave')), {
+    t: 'leave', id: id(1), host: id(2), away: false,
+  });
   b.send({ t: 'say', e: 'still here' });
   assert.equal((await c.next((m) => m.e === 'still here')).from, id(2));
 });
@@ -409,9 +411,8 @@ test('⚠️ a guest comes in by the room\'s own link and a name, and by nothing
   assert.deepEqual(mine.players[1], told, 'a name, one colour, and that they are a guest');
   assert.equal('guest' in mine.players[0], false);
   assert.deepEqual((await host.next(is('join'))).p, told);
-  // ⚠️ What a guest is not told: the key, and any way to talk.
+  // ⚠️ What a guest is not told: the key.
   assert.equal('invite' in mine, false);
-  assert.equal(mine.voice, null);
   assert.match(mine.ticket, /^[\w-]{22}$/);
 
   // A guest plays as anybody does.
@@ -467,7 +468,7 @@ test('a guest comes back as who they were, and a room has a seat for them or has
   await refused(games, linkOf(welcome, null, '&ticket=nobody'), 'guest');
 });
 
-test('⚠️ a guest never talks, is never rung, and earns nothing', async (t) => {
+test('⚠️ a guest talks as an account does, where the studio has voice, and earns nothing', async (t) => {
   const { app, games } = await studio(t);
   const [pat, ann] = await Promise.all([1, 2].map((n) => player(app, games, n)));
   const id = (n) => app.db.prepare('SELECT id FROM users WHERE email = ?').get(`p${n}@example.com`).id;
@@ -484,23 +485,21 @@ test('⚠️ a guest never talks, is never rung, and earns nothing', async (t) =
   const other = connect(loud, cookies(ann));
   await other.next(is('welcome'));
   const sam = connect(loud, null, linkOf(welcome, 'Sam'));
-  assert.equal((await sam.next(is('welcome'))).voice, null, 'the studio has voice, and a guest has none');
+  // ⚠️ The operator's choice (2026-12-31): a guest is somebody invited, and
+  // talks. So a guest is told what every account is — and, where servers are
+  // named, learns the addresses of whoever they talk with, as those learn theirs.
+  assert.deepEqual((await sam.next(is('welcome'))).voice, [], 'the studio has voice, and so has a guest');
 
-  // Said to be talking: not passed on, though the rest of what was said is.
+  // Said to be talking, and everybody is told: nobody listens without being seen to.
   sam.send({ t: 'me', s: { _voice: true, x: 1 } });
-  assert.deepEqual(await host.next(is('me')), { t: 'me', id: -1, s: { x: 1 } });
-  // ⚠️ Two browsers are introduced only when both are accounts: an
-  // introduction is each one's address.
+  assert.deepEqual(await host.next(is('me')), { t: 'me', id: -1, s: { _voice: true, x: 1 } });
+  // Two browsers are introduced by the one said to them, whoever they are.
   sam.send({ t: 'say', e: '~voice', d: { sdp: 'mine' }, to: id(1) });
+  assert.deepEqual(await host.next(is('say')), { t: 'say', e: '~voice', d: { sdp: 'mine' }, from: -1 });
   host.send({ t: 'say', e: '~voice', d: { sdp: 'yours' }, to: -1 });
-  host.send({ t: 'say', e: '~voice', d: { sdp: 'everybody' } });
-  host.send({ t: 'say', e: '~voice', d: { sdp: 'ann' }, to: id(2) });
-  sam.send({ t: 'say', e: 'hello' });
   host.send({ t: 'say', e: 'hello' });
-  assert.equal((await host.next(is('say'))).e, 'hello', 'nothing of a guest\'s voice reached the host');
-  assert.equal((await sam.next(is('say'))).e, 'hello', 'and nothing of anybody\'s reached the guest');
-  assert.deepEqual(await other.next((m) => m.e === '~voice'), { t: 'say', e: '~voice', d: { sdp: 'ann' }, from: id(1) },
-    'an account is rung as ever — by the one said to them, and not the one said to the room');
+  assert.deepEqual(await sam.next(is('say')), { t: 'say', e: '~voice', d: { sdp: 'yours' }, from: id(1) });
+  assert.equal((await other.next(is('say'))).e, 'hello', 'and nobody else is');
 
   // A minute played: the account's gear has it — a guest is company — and
   // nothing is asked of the guest, who is no row anywhere.
@@ -530,7 +529,9 @@ test('⚠️ a guest is in a room with somebody from the studio: left alone a mi
   // The host's phone blinks: the guest runs the room meanwhile, and another
   // may still come.
   host.ws.close();
-  assert.deepEqual(await sam.next(is('leave')), { t: 'leave', id: first.host, host: -1 });
+  assert.deepEqual(await sam.next(is('leave')), {
+    t: 'leave', id: first.host, host: -1, away: false,
+  });
   clock += 30 * 1000;
   timed.rooms.tick();
   await beat();
@@ -554,6 +555,168 @@ test('⚠️ a guest is in a room with somebody from the studio: left alone a mi
   const again = connect(timed, cookies(pat), '?room=open-1');
   assert.equal((await again.next(is('welcome'))).invite, welcome.invite);
   assert.equal((await connect(timed, null, linkOf(welcome, 'Cy')).next(is('welcome'))).players.length, 2);
+});
+
+// Away (server/rooms.js): the room goes by when each seat last did something.
+// A clock the test moves, a room on it, and somebody's cookie carried to it.
+async function onAClock(t, app) {
+  const at = { clock: Date.now() };
+  const timed = await startGames(app, { rooms: { now: () => at.clock } });
+  t.after(() => timed.close());
+  return {
+    timed,
+    later: (ms) => { at.clock += ms; },
+    cookies: (client) => { const c = timed.newClient(); c.use(client.peek()); return c; },
+    // Long enough for a ping to be answered, so the next tick drops nobody.
+    beat: () => new Promise((resolve) => { setTimeout(resolve, 30); }),
+  };
+}
+const MINUTES = 60 * 1000;
+// Whose the room is, said without anybody having left.
+const hostSaid = (m) => m.t === 'leave' && m.id === null;
+
+test('⚠️ a host who has done nothing for two minutes keeps the place only until somebody asks for it', async (t) => {
+  const { app, games } = await studio(t);
+  const [pat, ann] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  const id = (n) => app.db.prepare('SELECT id FROM users WHERE email = ?').get(`p${n}@example.com`).id;
+  const {
+    timed, later, cookies, beat,
+  } = await onAClock(t, app);
+
+  const a = connect(timed, cookies(pat));
+  const welcome = await a.next(is('welcome'));
+  assert.equal(welcome.away, false);
+  const b = connect(timed, cookies(ann));
+  await b.next(is('welcome'));
+  await a.next(is('join'));
+
+  // A host who is here: the place is not for the asking.
+  b.send({ t: 'host' });
+  b.send({ t: 'say', e: 'asked' });
+  await a.next((m) => m.e === 'asked');
+  assert.equal(a.got.filter(hostSaid).length, 0);
+
+  // Two minutes of nothing: everybody is told — when it changes, not every tick.
+  later(2 * MINUTES);
+  timed.rooms.tick();
+  const away = {
+    t: 'leave', id: null, host: id(1), away: true,
+  };
+  assert.deepEqual(await a.next(hostSaid), away, '⚠️ a leave of nobody: every version of the library reads the host from one');
+  assert.deepEqual(await b.next(hostSaid), away);
+  await beat();
+  timed.rooms.tick();
+  await beat();
+  assert.equal(b.got.filter(hostSaid).length, 0);
+
+  // An older library says nothing of what its player does: whatever it sends counts.
+  a.send({ t: 'me', s: { x: 1 } });
+  assert.deepEqual(await b.next(hostSaid), { ...away, away: false }, 'back, and everybody is told');
+
+  // ⚠️ One that says so is taken at its word, and nothing else of its counts:
+  // a host's page runs the clock with nobody at it.
+  a.send({ t: 'here' });
+  a.send({ t: 'say', e: 'said so' });
+  await b.next((m) => m.e === 'said so');
+  later(2 * MINUTES);
+  a.send({ t: 'set', s: { clock: 9 } });
+  await b.next(is('set'));
+  timed.rooms.tick();
+  assert.deepEqual(await b.next(hostSaid), away);
+
+  // Somebody asks: the place is theirs, and everybody is told whose the room is.
+  b.send({ t: 'host' });
+  const taken = {
+    t: 'leave', id: null, host: id(2), away: false,
+  };
+  assert.deepEqual(await a.next((m) => hostSaid(m) && m.host === id(2)), taken);
+  assert.deepEqual(await b.next(hostSaid), taken);
+  // Whoever comes in is told — and is in the order they came, which taking
+  // the place does not change.
+  const sam = connect(timed, null, linkOf(welcome, 'Sam'));
+  const third = await sam.next(is('welcome'));
+  assert.deepEqual([third.host, third.away, third.players.map((p) => p.id)], [id(2), false, [id(1), id(2), -1]]);
+  assert.deepEqual(timed.rooms.list()[0].players, ['Ace2', 'Ace1', 'Sam'], 'the host first, for whoever lists the room');
+  // Not for whoever sat on it to take straight back: the new host is here.
+  a.send({ t: 'host' });
+  a.send({ t: 'say', e: 'asked again' });
+  await b.next((m) => m.e === 'asked again');
+  assert.equal(b.got.filter(hostSaid).length, 0);
+
+  // A guest's to ask for as anybody's.
+  await beat();
+  later(2 * MINUTES);
+  timed.rooms.tick();
+  await sam.next((m) => hostSaid(m) && m.away);
+  sam.send({ t: 'host' });
+  assert.deepEqual(await a.next((m) => hostSaid(m) && m.host === -1), { ...taken, host: -1 });
+
+  // The host leaves: the place passes to the first who is not away
+  // themselves — and to whoever is left, said to be away, when everybody is.
+  b.send({ t: 'me', s: { x: 2 } });
+  await a.next((m) => m.t === 'me' && m.id === id(2));
+  sam.ws.close();
+  assert.deepEqual(await a.next((m) => m.t === 'leave' && m.id === -1), {
+    t: 'leave', id: -1, host: id(2), away: false,
+  }, 'not back to whoever has been here longest, who is away');
+  b.ws.close();
+  assert.deepEqual(await a.next((m) => m.t === 'leave' && m.id === id(2)), {
+    t: 'leave', id: id(2), host: id(1), away: true,
+  });
+});
+
+test('⚠️ a seat that has done nothing for ten minutes is let go, and a room and its link end with the last of them', async (t) => {
+  const { app, games } = await studio(t);
+  const [pat, ann] = await Promise.all([1, 2].map((n) => player(app, games, n)));
+  const id = (n) => app.db.prepare('SELECT id FROM users WHERE email = ?').get(`p${n}@example.com`).id;
+  const {
+    timed, later, cookies, beat,
+  } = await onAClock(t, app);
+
+  const a = connect(timed, cookies(pat));
+  const welcome = await a.next(is('welcome'));
+  const b = connect(timed, cookies(ann));
+  await b.next(is('welcome'));
+  const sam = connect(timed, null, linkOf(welcome, 'Sam'));
+  await sam.next(is('welcome'));
+
+  // Nine minutes on, two of them do something; a minute more, and the third has done nothing for ten.
+  later(9 * MINUTES);
+  b.send({ t: 'me', s: { x: 1 } });
+  sam.send({ t: 'here' });
+  sam.send({ t: 'say', e: 'still here' });
+  await a.next(is('me'));
+  await a.next((m) => m.e === 'still here');
+  timed.rooms.tick();
+  await beat();
+  assert.equal(timed.rooms.list()[0].players.length, 3, 'nobody yet');
+  later(MINUTES + 1000);
+  timed.rooms.tick();
+  assert.deepEqual(await a.next(is('no')), { t: 'no', why: 'away' });
+  assert.equal(await a.closed, WHY.away);
+  assert.deepEqual(await b.next((m) => m.t === 'leave' && m.id === id(1)), {
+    t: 'leave', id: id(1), host: id(2), away: false,
+  }, 'and the room goes on without them');
+
+  // Theirs again for the asking: the same room, at the back of it.
+  const back = connect(timed, cookies(pat), '?room=open-1');
+  const again = await back.next(is('welcome'));
+  assert.deepEqual([again.born, again.host, again.players.map((p) => p.id)], [welcome.born, id(2), [id(2), -1, id(1)]]);
+
+  // Everybody goes quiet — a guest with them, who is let go as anybody is.
+  // Ten minutes on the room is empty; a minute more and it is gone, and its
+  // link with it: that is when a game is over.
+  await beat();
+  later(10 * MINUTES);
+  timed.rooms.tick();
+  assert.deepEqual(await Promise.all([b.closed, sam.closed, back.closed]), [WHY.away, WHY.away, WHY.away]);
+  assert.deepEqual(timed.rooms.list(), []);
+  later(MINUTES + 1000);
+  timed.rooms.tick();
+  await refused(timed, linkOf(welcome, 'Cy'), 'ended');
+  const made = await connect(timed, cookies(pat)).next(is('welcome'));
+  assert.notEqual(made.born, welcome.born);
+  assert.notEqual(made.invite, welcome.invite, 'a new game, and a new link');
 });
 
 test('the studio is told who is playing now, with each room\'s link, and when that changes', async (t) => {

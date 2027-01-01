@@ -164,7 +164,8 @@ RFC's own examples. Three doors, all on the handshake, each tested:
   chat, a gallery, and every game without it.
 
 The studio **keeps** the room and runs none of a game's code: who is in it,
-in the order they came, the first of them its **host**; what each player
+in the order they came, the first of them its **host** (until they leave or
+the place is taken from them, below); what each player
 last said of themselves; what the room shares; and the order two changes at
 once landed in, which is the order everybody is told. A player's own state
 is theirs alone to change — the id on every message is the seat's, never the
@@ -199,7 +200,40 @@ room this is (`born`, the process's start and a count, shared by no other
 room): asked for again by name, a room made since answers with nothing in
 it, and the library has to know that to set it up again (§4). ⚠️ All of it is memory: a restart ends every room, which is every
 deploy. An unnamed room is the first `open-<n>` with a seat; a named one is
-whatever its link says, a playtime's `play-<id>`.
+whatever its link says, a playtime's `play-<id>`. So a game has one room,
+`open-1`, which is where its address leads, until that is full or a playtime
+is on.
+
+⚠️ **Away** (since 2026-12-31; a tab left open held a room, and its host's
+place, for hours). The room keeps when each seat last **did something**
+(`seat.last`), and two things follow from how long ago that was:
+
+- **Two minutes, and the host's place is for the asking** (`HOST_AWAY_MS`).
+  Everybody is told the host is away, and told again when they are back;
+  meanwhile any other seat that sends `{ t: 'host' }` is the host. Taking it
+  changes nobody's place in the order. When a host leaves, the place passes
+  to the first seat that is not away itself, and to the first seat when all
+  are. A guest may ask as anybody may: one left alone is the host already.
+- **Ten minutes, and the seat is let go** (`AWAY_MS`): told `away`, closed
+  (4408), and theirs again for the asking. This is what empties a room
+  nobody is at — and so ends it, and its link, a minute later.
+
+⚠️ What counts as doing something is the player's, not the game's. From its
+version 5 the library says `{ t: 'here' }` on a key, a press, a pointer
+moved or a gamepad, at most every 20 s, and once on coming in; a seat that
+has ever said it is measured by that alone (`seat.tells`), because a game's
+own messages go on with nobody at the screen — the host's most of all,
+whose page runs the clock. A seat that never says it is an older library,
+and anything it sends counts, or its player would be let go mid-game. ⚠️ So
+a host on an older library whose game keeps sending is never away, as
+before; and a seat on one that is let go is told a reason its library does
+not know, which it shows as *Finding the others…* until the page is
+reloaded. Saying `here` falsely keeps a seat its own place and gets it
+nothing else. ⚠️ Whose the room is and whether they are away travel as
+`{ t: 'leave', id: null, host, away }` — a leave of nobody — because that is
+where every version of the library reads the host from: a page from before
+hosts changed hands would otherwise go on running its clock beside the new
+host's. A real leave and the welcome carry `away` too.
 
 ⚠️ **A guest** (since 2026-12-31) is somebody with no account, let into one
 room by its link — `<games>/<slug>/?room=<name>&invite=<key>`. The key is
@@ -208,7 +242,8 @@ a room at a time, none before somebody signed in has made the room, and no
 standing link to a game. It is told to the accounts in the room (their
 welcome's `invite`, which the lobby's *Copy the link* hands on) and to the
 studio (`GET /api/playing`, §6) — never to a guest, and never to the
-catalog or `/_playing`. Everything a guest is, is less than an account:
+catalog or `/_playing`. A guest is less than an account in everything but
+talking:
 
 - **A name and a colour.** The name is typed, held to an alias's length and
   characters (`server/alias.js`), and one already worn in the room or by any
@@ -221,12 +256,15 @@ catalog or `/_playing`. Everything a guest is, is less than an account:
 - **Never the one who makes a room**: the room has to be there, with its
   key. So 4404 `ended` is the answer to a key that is wrong, a room that is
   gone, and a game that never had one, alike — compared in constant time.
-- **No voice.** Voice shows talkers each other's addresses: a guest's
-  welcome carries no ICE servers, their `_voice` is taken out of their
-  state, and a `~voice` event from one, to one, or to nobody is dropped.
+- ⚠️ **Voice, as an account has** (the operator's choice, 2026-12-31: a
+  guest is somebody invited; for its first day a guest had none). Where
+  voice is on, a guest's welcome carries the same servers, and they are
+  rung and ring like anybody — so a guest and whoever they talk with learn
+  each other's network addresses. Whoever hands on a link is choosing that.
 - **No gear minutes**, and not counted as somebody watching: when no
   account has had a seat for a minute (`unwatched`), every guest is told
-  `ended` and put out, and the key lets nobody new in meanwhile.
+  `ended` and put out, and the key lets nobody new in meanwhile. A guest is
+  away, and let go, as anybody is, and comes back by their ticket.
 - **A ticket** brings a guest back as themselves — a reload, a dropped
   connection — kept by the page in `sessionStorage`; without it the same
   name is somebody new. At most 64 guests are ever made for one room
@@ -273,8 +311,9 @@ throw** — they are event handlers, where a throw is the whole studio's.
 it says `off` (since 2026-12-21, the operator's call; it was off unless
 set). Talking is WebRTC, browser to browser: the room passes two players'
 introductions along and never hears a word, but each of the two learns the
-other's network address — which is why it is a switch at all, and why
-everybody in a room is somebody an admin let in. Unset, no server is named,
+other's network address — which is why it is a switch at all. ⚠️ Everybody
+in a room is somebody an admin let in or, since 2026-12-31, a **guest**
+somebody here handed the room's link to (above), and a guest talks. Unset, no server is named,
 so nobody outside the studio is told anything and two players find each
 other only on one network; a list in the variable names the servers that
 help across two, and each of those learns its talkers' addresses too. So a

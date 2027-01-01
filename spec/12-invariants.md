@@ -105,10 +105,14 @@ Tests enforce each of these.
   is the seat's; nothing a room holds is a row, and nothing in the door, a
   message or the tick can throw past it (§7).
 - A guest (§7) never makes a room, never wears a name somebody in the room
-  or any account's alias has, never sends or is sent a voice event, earns
-  no minute, is never told the invite, and is put out a minute after the
-  last account leaves. The invite is in an account's welcome and
-  `GET /api/playing`, and on no page or route of the games origin.
+  or any account's alias has, earns no minute, is never told the invite,
+  and is put out a minute after the last account leaves. The invite is in
+  an account's welcome and `GET /api/playing`, and on no page or route of
+  the games origin. A guest talks as an account does (§7).
+- A room's host (§7) is one seat in it; the place is taken only from a host
+  who has done nothing for two minutes, and a seat that has done nothing
+  for ten is let go. What a seat did is what its library says its player
+  did, once it has ever said so, and anything it sent until then.
 - A piece of gear's level moves only by the rooms' own minute — an account's
   seat that did something, in a room with somebody else — and never by a
   route (§3).

@@ -35,10 +35,16 @@ function page({
       this.url = url;
       this.readyState = 0;
       this.sent = [];
+      this.heres = 0;
       sockets.push(this);
     }
 
-    send(text) { this.sent.push(JSON.parse(text)); }
+    // "Still here" is counted, and kept out of the way of everything else.
+    send(text) {
+      const m = JSON.parse(text);
+      if (m.t === 'here') this.heres += 1;
+      else this.sent.push(m);
+    }
 
     // The room's side of it.
     open() { this.readyState = 1; this.onopen?.(); }
@@ -89,8 +95,11 @@ function page({
   };
   const body = node('body');
   const tracks = [];
+  const listeners = [];
+  const pads = [];
   const ctx = vm.createContext({
     console: { warn: (text) => warned.push(text) },
+    addEventListener: (name, fn) => { listeners.push({ name, fn }); },
     location: {
       pathname, search, protocol: 'http:', host: 'games.test', origin: 'http://games.test', href: `http://games.test${pathname}${search}`,
     },
@@ -109,6 +118,7 @@ function page({
     },
     navigator: {
       ...(session ? { audioSession: session } : {}),
+      getGamepads: () => pads,
       mediaDevices: {
         async getUserMedia() {
           if (session && !['auto', 'play-and-record'].includes(session.type)) {
@@ -134,6 +144,11 @@ function page({
     // The library's own heartbeat: what has changed goes out.
     flush: () => intervals.find((i) => i.ms === 50).fn(),
     pass: (ms) => { clock += ms; },
+    // The player does something: a key by default. And the gamepads plugged
+    // in, with the look the library takes at them now and then.
+    input: (name = 'keydown') => { for (const l of listeners) if (l.name === name) l.fn({}); },
+    pads,
+    lookAtPads: () => intervals.find((i) => i.ms === 2000).fn(),
     // The newest socket's messages since the last look.
     sent() { return sockets.at(-1).sent.splice(0); },
   };
@@ -697,6 +712,111 @@ test('⚠️ a guest: the room\'s link, a name asked for once, and a ticket that
   const bare = page({ search: '?room=open-1&invite=a%20b' });
   bare.M.join({ max: 4 });
   assert.equal(bare.sockets[0].url, 'ws://games.test/_rooms/tag?max=4&room=open-1');
+});
+
+// Still here, and the host's place (server/rooms.js): the room goes by what a
+// player does, and the library is what says so.
+test('⚠️ still here: what the player does is said to the room, a few times a minute, and never what the game does', () => {
+  const p = joined();
+  assert.equal(p.sockets[0].heres, 1, 'coming in is doing something, and says this page will say when its player does');
+  // The game goes on by itself: none of that is the player.
+  p.M.update({ x: 1 });
+  p.M.set({ clock: 9 });
+  p.flush();
+  p.pass(60000);
+  p.flush();
+  assert.equal(p.sockets[0].heres, 1);
+  // A key, a press, the pointer: said at once, and not again for twenty seconds…
+  p.input('keydown');
+  p.input('pointermove');
+  p.input('touchstart');
+  p.pass(19000);
+  p.input('pointerdown');
+  p.input('wheel');
+  assert.equal(p.sockets[0].heres, 2);
+  // …then said when they are up, once: the room never takes a player to
+  // have stopped sooner than they did.
+  assert.deepEqual(p.timeouts.map((x) => x.ms), [20000]);
+  p.pass(1000);
+  p.timeouts[0].fn();
+  assert.equal(p.sockets[0].heres, 3);
+  // A gamepad says nothing of its own: it is looked at.
+  p.pass(20000);
+  p.pads.push(null, { buttons: [{ pressed: false }], axes: [0.1, 0] });
+  p.lookAtPads();
+  assert.equal(p.sockets[0].heres, 3, 'a stick at rest is nobody');
+  p.pads.push({ buttons: [{ pressed: false }], axes: [0, -0.9] });
+  p.lookAtPads();
+  assert.equal(p.sockets[0].heres, 4);
+  // Out of the room there is nobody to say it to.
+  p.pass(20000);
+  p.sockets[0].drop();
+  p.input();
+  assert.equal(p.sockets[0].heres, 4);
+});
+
+test('⚠️ a host who is away: anybody else may take the place, from a button there whatever the game shows', () => {
+  const p = joined({ max: 4 });
+  const heard = [];
+  p.M.on('host', (h) => heard.push(h.id));
+  p.M.on('leave', (x) => heard.push(`left ${x.id}`));
+  const buttons = (on = p) => on.made.filter((el) => el.tag === 'button' && el.textContent === '★ Be the host');
+  assert.equal(buttons().length, 0, 'no button while the host is here');
+
+  // The room says the host is away — as a leave of nobody, which is where
+  // every version of the library reads the host from.
+  p.sockets[0].say({ t: 'leave', id: null, host: 1, away: true });
+  assert.deepEqual(heard, [], 'nobody left, and the host is who it was');
+  assert.equal(p.M.players.length, 2);
+  const [button] = buttons();
+  assert.equal(button.style.display, 'block');
+  assert.equal(button.title.split('\n').length, 3, 'what it does, where it takes you, what it costs');
+
+  // Back before anybody asked: the button goes.
+  p.sockets[0].say({ t: 'leave', id: null, host: 1, away: false });
+  assert.equal(button.style.display, 'none');
+
+  // Away again, and pressed: asked of the room, which is what decides.
+  p.sockets[0].say({ t: 'leave', id: null, host: 1, away: true });
+  p.sent();
+  button.onclick();
+  assert.deepEqual(p.sent(), [{ t: 'host' }]);
+  assert.equal(p.M.host, false, 'not until the room says so');
+  p.sockets[0].say({ t: 'leave', id: null, host: 2, away: false });
+  assert.equal(p.M.host, true);
+  assert.deepEqual(heard, [2]);
+  assert.equal(button.style.display, 'none');
+  assert.equal(buttons().length, 1, 'one button, however often it is wanted');
+
+  // A welcome says it too, to whoever comes into a room whose host has gone
+  // — and the host themselves are offered nothing.
+  const late = joined({ max: 4 }, { away: true });
+  assert.equal(buttons(late)[0].style.display, 'block');
+  assert.equal(buttons(joined({ max: 4 }, { away: true, host: 2 })).length, 0);
+  // It goes with the room: out of one there is no place to take.
+  late.sockets[0].drop();
+  assert.equal(buttons(late)[0].style.display, 'none');
+});
+
+test('let go for doing nothing: said, and a press asks for the seat again', () => {
+  const p = joined({ max: 4 });
+  p.M.lobby();
+  const veil = p.body.children.at(-1);
+  const words = () => within(veil).map((el) => el.textContent).filter(Boolean);
+  const refused = [];
+  p.M.on('refused', (why) => refused.push(why));
+  p.sockets[0].say({ t: 'no', why: 'away' });
+  p.sockets[0].drop();
+  assert.deepEqual([p.M.status, refused], ['away', ['away']]);
+  assert.deepEqual(words(), ['Tag', 'You were away a while.', 'Play']);
+  assert.equal(p.sockets.length, 1, 'not looked for again until asked');
+
+  within(veil).find((el) => el.textContent === 'Play').onclick();
+  assert.equal(p.sockets[1].url, 'ws://games.test/_rooms/tag?max=4&room=open-1', 'the room they were in');
+  assert.equal(words()[1], 'Finding the others…');
+  p.sockets[1].open();
+  p.sockets[1].say(welcome());
+  assert.equal(p.M.status, 'in');
 });
 
 test('an account hands on the room\'s key, and a guest is drawn in their one colour', () => {

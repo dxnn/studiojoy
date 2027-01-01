@@ -512,8 +512,9 @@ link is not. To a game a guest is a player like any other, with `p.guest`
 true, an id below zero and `p.avatar.colour`, which `drawAvatar` and
 `avatar` fill the bare shape with; the lobby writes *guest* under the name.
 `invite()` gives an account the link with the room's key and a guest the
-plain one — ⚠️ so *Copy the link* is not on a guest's lobby at all — and a
-guest gets no 🎤. `"ended"` is a link whose room is gone, or whose last
+plain one — ⚠️ so *Copy the link* is not on a guest's lobby at all. A
+guest has the 🎤 where anybody has (§7; the room's to say, so with no new
+library). `"ended"` is a link whose room is gone, or whose last
 account left a minute ago: *That game is over. Ask for a new link.*
 ⚠️ Under the compatibility law this is N+1 running N: a game written
 before draws a guest as it draws anybody wearing nothing, and one that
@@ -521,6 +522,29 @@ keys on a player's id being an account's finds a negative one, which Tag,
 Sky Hop, Sky Bridge and the duck game do not. An older library behind a
 newer studio shows a guest *Sign in on the games page* and copies the link
 without its key, until `npm run sweep` raises it.
+
+**Still here, and the host's place** (version 5, 2026-12-31; §7 has the
+room's half). The library listens on the window — `keydown`, `pointerdown`,
+`pointermove`, `touchstart`, `wheel`, and a look at the gamepads every two
+seconds — and says `here` to the room at most every 20 s, and once on
+coming in; what comes inside the twenty seconds is said when they are up,
+so the room never takes a player to have stopped sooner than they did
+(without it a host was offered up 109 s after their last press, in the
+browser check). ⚠️ Nothing the game does counts: `update`, `set` and `send` go
+on with nobody at the screen. Two things come of it, neither a game's to
+write. When the room says the host is away, everybody else gets **★ Be the
+host**, a button fixed at the top left over whatever is showing — the
+lobby or a round, since a round whose host has gone is one nobody else can
+end — and a press asks the room for the place; `"host"` is emitted when the
+room says whose it is, as when a host leaves. And somebody let go after
+ten minutes has `status` `"away"`, is not looked for again, and the lobby
+says *You were away a while.* over **Play**, which asks for the seat again
+in the room they were in. ⚠️ Under the compatibility law: a game already
+handles the host changing, since it changes when one leaves; what is new is
+that a page can stop being the host while it is still in the room, so
+anything a game started `if (Multiplayer.host)` and never asks again goes on
+in two pages — Tag, Sky Hop, Sky Bridge and the duck game ask every frame
+(read, 2026-12-31; not played).
 
 **Voice** is `join({voice: true})`: a 🎤 that is there unless the studio's
 operator switched voice off (`VOICE_ICE_SERVERS`, §7, §13), a WebRTC

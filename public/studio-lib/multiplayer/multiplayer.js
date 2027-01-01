@@ -24,8 +24,8 @@
 //   Multiplayer.set({ round: 2, coin3: null });  // change it: named keys are merged in,
 //                                      // null takes one away. Two at once: the studio decides
 //   Multiplayer.host                   // true for exactly one player, passed on when they
-//                                      // leave. What only one should do — spawn things, run
-//                                      // the clock — goes in if (Multiplayer.host)
+//                                      // leave or sit idle. What only one should do — spawn
+//                                      // things, run the clock — goes in if (Multiplayer.host)
 //
 //   Multiplayer.send("boom", { x, y });  // something that just happened, to everybody else
 //   Multiplayer.send("gift", data, p.id);  // …or to one player
@@ -39,7 +39,7 @@
 //   Multiplayer.drawAvatar(ctx, p, x, y, 64);  // a player's avatar, 64 tall, standing on x, y
 //   Multiplayer.avatar(p, 64)          // the same as a node, for a game that is a page
 //   Multiplayer.invite()               // the link that brings somebody to this room
-//   Multiplayer.status   // "joining", "in", "alone" — or why not: "sign-in", "guest", "ended", "full", "busy", "elsewhere"
+//   Multiplayer.status   // "joining", "in", "alone" — or why not: "sign-in", "guest", "ended", "away", "full", "busy", "elsewhere"
 //
 // Plain data only — numbers, words, true and false, lists and groups of
 // those: a player's own under 4 KB, the room's under 64 KB, any one value or
@@ -50,8 +50,8 @@
 // late gets the state and never the sends. A key starting with _ is the
 // library's own.
 // p.level: how much that player has played together in their gear.
-// The studio's preview is a room of one that works the same: open the game
-// in its own tab to play with somebody.
+// The studio's preview is a room of one: open the game in its own tab to
+// play with somebody.
 
 const Multiplayer = (function () {
   "use strict";
@@ -136,6 +136,9 @@ const Multiplayer = (function () {
   let seats = MAX;
   let myId = null;
   let hostId = null;
+  // The room says the host has done nothing for two minutes: anybody else
+  // may take the place (the host's place, below).
+  let hostAway = false;
   let players = [];
   const state = {};
   const mine = {};
@@ -394,8 +397,13 @@ const Multiplayer = (function () {
       status = "in";
       myId = m.you;
       hostId = m.host;
+      hostAway = Boolean(m.away);
       room = m.room;
       seats = m.max;
+      // Coming in is doing something, and says this page will say when its
+      // player does: from here the room goes by that alone (still here, below).
+      saidHere = performance.now();
+      raw({ t: "here" }, true);
       // The room's key, for an account to hand on; a guest's own ticket,
       // which is who they are if the room has to be found again.
       key = typeof m.invite === "string" && LINK_KEY.test(m.invite) ? m.invite : null;
@@ -432,6 +440,7 @@ const Multiplayer = (function () {
       if (wanted.voice && ice && !micButton) voiceButton();
       ring();
       paintMic();
+      paintHost();
       if (!first) {
         // Found again after a blink: what went by while I was out, said as
         // it would have been had I been here to hear it.
@@ -455,12 +464,17 @@ const Multiplayer = (function () {
       paintMic();
       emit("join", p);
     } else if (m.t === "leave") {
+      // ⚠️ Of nobody (`id: null`) when it is only the host that changed, or
+      // whether they are away: every version of this library reads the host
+      // from here, so one from before hosts changed hands still hears it.
       const p = find(m.id);
       const was = hostId;
       players = players.filter((x) => x !== p);
       hostId = m.host;
+      hostAway = Boolean(m.away);
       ring();
       paintMic();
+      paintHost();
       if (p) emit("leave", p);
       if (hostId !== was) emit("host", find(hostId));
     } else if (m.t === "me") {
@@ -508,6 +522,7 @@ const Multiplayer = (function () {
         guest.playing = false;
         keepGuest();
       }
+      paintHost();
       emit("refused", m.why);
     } else if (m.t === "oops") {
       // Something of mine was not taken, so nothing is coming back for it.
@@ -549,6 +564,7 @@ const Multiplayer = (function () {
       lost(opened);
       // And its button, which does nothing out here.
       paintMic();
+      paintHost();
     };
   }
 
@@ -589,6 +605,14 @@ const Multiplayer = (function () {
     keepGuest();
     connect();
     // The press is answered at once: the lobby says it is looking.
+    if (repaint) repaint();
+  }
+
+  // Let go for doing nothing, and back: the seat is asked for again, in the
+  // room it was in while that is still there.
+  function comeBack() {
+    if (status !== "away") return;
+    connect();
     if (repaint) repaint();
   }
 
@@ -652,6 +676,62 @@ const Multiplayer = (function () {
   }
 
   setInterval(flush, SEND_MS);
+
+  // ---- still here ----
+
+  // The room lets go of a seat whose player has done nothing for ten
+  // minutes, and lets anybody take the place of a host who has done nothing
+  // for two (server/rooms.js). So what this player does — a key, a press,
+  // the pointer moved, a gamepad — is said to it, three times a minute at
+  // most. ⚠️ Never what the game does: its messages go on with nobody at the
+  // screen, the host's most of all, whose page runs the clock.
+  const HERE_MS = 20000;
+  const PADS_MS = 2000;
+  let saidHere = -Infinity;
+  let hereOwed = null;
+  function here() {
+    const now = performance.now();
+    if (status !== "in") return;
+    // Inside the twenty seconds it is said when they are up, once: the room
+    // never takes a player to have stopped sooner than they did.
+    if (now - saidHere < HERE_MS) {
+      hereOwed = hereOwed || setTimeout(() => {
+        hereOwed = null;
+        here();
+      }, HERE_MS - (now - saidHere));
+    } else if (raw({ t: "here" }, true)) {
+      saidHere = now;
+    }
+  }
+  for (const name of ["keydown", "pointerdown", "pointermove", "touchstart", "wheel"]) {
+    addEventListener(name, here, { capture: true, passive: true });
+  }
+  // A gamepad says nothing of its own: looked at now and then.
+  setInterval(() => {
+    for (const pad of navigator.getGamepads ? navigator.getGamepads() : []) {
+      if (pad && (pad.buttons.some((b) => b.pressed) || pad.axes.some((a) => Math.abs(a) > 0.5))) here();
+    }
+  }, PADS_MS);
+
+  // ---- the host's place ----
+
+  // A host who is away keeps the place only until somebody asks for it —
+  // from this button, which is there whatever the game is showing: a round
+  // whose host has gone is one nobody else can end.
+  let hostButton = null;
+  function paintHost() {
+    const on = status === "in" && hostAway && hostId !== myId;
+    if (on && !hostButton) {
+      hostButton = el("button", "position:fixed;top:8px;left:8px;z-index:60;min-height:44px;padding:.5em .9em;"
+        + "border-radius:.6em;border:1px solid #4be1ec;background:rgba(10,8,24,.85);color:#4be1ec;"
+        + "font:700 14px/1.4 system-ui,sans-serif;cursor:pointer;", "★ Be the host");
+      hostButton.title = "Be the host\nstays here\n★ has done nothing for two minutes";
+      hostButton.setAttribute("aria-label", "Be the host");
+      hostButton.onclick = () => raw({ t: "host" }, true);
+      document.body.appendChild(hostButton);
+    }
+    if (hostButton) hostButton.style.display = on ? "block" : "none";
+  }
 
   // ---- avatars ----
 
@@ -921,6 +1001,7 @@ const Multiplayer = (function () {
     "sign-in": "Sign in on the games page to play together.",
     guest: "Play as a guest, or sign in.",
     ended: "That game is over. Ask for a new link.",
+    away: "You were away a while.",
     full: "This room is full.",
     busy: "Too many are playing just now — try again in a bit.",
     elsewhere: "You are playing this in another tab.",
@@ -999,6 +1080,12 @@ const Multiplayer = (function () {
           card.appendChild(name);
           card.appendChild(go);
           card.appendChild(el("div", ""));
+        }
+        // Let go for doing nothing: the seat is theirs again for a press.
+        if (status === "away") {
+          const back = el("button", BUTTON + "background:#4be1ec;color:#0a0818;", "Play");
+          back.onclick = comeBack;
+          card.appendChild(back);
         }
         if (status === "sign-in" || status === "guest" || status === "ended") {
           // Signing in comes back here: the games page is told where from.
