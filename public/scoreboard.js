@@ -7,6 +7,7 @@
 // reads a cookie, so nothing over there moderates.
 
 import { h } from './dom.js';
+import { toPerson } from './person.js';
 import {
   S, send, api, say, render, problem,
 } from './main.js';
@@ -60,7 +61,8 @@ export const scoresOn = () => S.project.scores_on !== false && S.project.scores_
 export function renderScoreList() {
   const rows = (S.scores ?? []).map((s, i) => h('div', { class: 'score-row' },
     h('span', { class: 'rank', text: `#${i + 1}` }),
-    h('span', { class: 'sname', text: S.realNames && s.real ? s.real : s.name }),
+    // Whose it is, as the way to their page — when it is somebody's still here.
+    h('span', { class: 'sname' }, toPerson(s.by, h('span', { text: S.realNames && s.real ? s.real : s.name }))),
     h('span', { class: 'sval mono', text: s.score.toLocaleString() }),
     h('span', { class: 'swhen', text: agoText(s.created_at) })));
   return rows.length ? h('div', { class: 'score-list' }, ...rows) : h('div', {

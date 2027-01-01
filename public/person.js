@@ -39,6 +39,10 @@ export const toPerson = (id, ...kids) => (id ? h('a', {
   onclick: (e) => {
     e.preventDefault();
     e.stopPropagation();
+    // Out of a dialog it was pressed in — a piece of gear's, say — and out
+    // of a menu: the page is what is being looked at now.
+    S.dialog = null;
+    S.menu = null;
     return id === S.me?.id ? openWardrobe() : openPerson(id);
   },
 }, ...kids) : kids);
@@ -78,7 +82,8 @@ h('span', { text: p.name }))));
 export const gearGrid = (gear) => h('div', { class: 'gear-grid' }, ...gear.map((g) => h('div', { class: 'gear-piece' },
   h('img', { class: `gear ${g.slot}`, src: gearSrc(g.id, g.shows), alt: '' }),
   h('span', { class: 'gear-name', text: g.name }),
-  h('span', { class: 'hint muted', text: `by ${g.maker}` }))));
+  // Whoever made it, as the way to their page.
+  h('span', { class: 'hint muted' }, 'by ', toPerson(g.made_by, h('span', { text: g.maker }))))));
 
 // The centre pane's own shell, as the studio with no game open has it: the
 // way to the rest of the studio on a phone, what the page is, and the search

@@ -21,7 +21,7 @@ import { needsDressing, questDot } from './quests.js';
 import { lastSaid } from './sidebar.js';
 import { agoWhen } from './places.js';
 import { worn } from './dressing.js';
-import { menuButton } from './person.js';
+import { menuButton, toPerson } from './person.js';
 import { searchButton, litTab } from './search.js';
 
 /* Render: chat ------------------------------------------------------------ */
@@ -621,7 +621,9 @@ function renderMessage(msg) {
     // pink words, as it always was.
     isAgent
       ? h('div', { class: 'from' }, h('span', { text: who }), saidWhen(msg))
-      : h('div', { class: 'from' }, avatarHead(avatarOf(S, msg.user_id)), h('span', { text: who }), saidWhen(msg)),
+      // …and both are the way to their page (person.js).
+      : h('div', { class: 'from' },
+        toPerson(msg.user_id, avatarHead(avatarOf(S, msg.user_id)), h('span', { text: who })), saidWhen(msg)),
     thinking,
     workingPanel(msg),
     msg.body && h('div', {

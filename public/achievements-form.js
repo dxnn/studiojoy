@@ -33,6 +33,7 @@ import { chooseFile } from './files.js';
 import { holdFile, grownLine } from './editor-file.js';
 import { askForAchievements } from './chats.js';
 import { loadQuests, trophyWords } from './quests.js';
+import { toPerson } from './person.js';
 import {
   MAX_TAG, MAX_TAGS, tagOf, isTag,
 } from './tags.js';
@@ -158,7 +159,7 @@ function paintGives(node, n = 0) {
 // switch (scoreboard.js), further down the same page.
 function paintHolders(node, list) {
   node.replaceChildren(...(list?.length
-    ? list.map((p) => h('li', { text: S.realNames && p.real ? p.real : p.name }))
+    ? list.map((p) => h('li', {}, toPerson(p.id, h('span', { text: S.realNames && p.real ? p.real : p.name }))))
     : [h('li', { class: 'muted', text: list ? 'nobody yet' : '' })]));
 }
 

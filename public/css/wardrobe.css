@@ -20,6 +20,7 @@
 .crew-under { margin-top: -4px; font-size: 12px; color: var(--muted); }
 .avatar-figure.crew { width: 96px; }
 .msg .from { display: flex; align-items: center; gap: 7px; }
+.msg .from a.person-link { gap: 7px; }
 .msg .from .avatar-head { width: 33px; height: 33px; }
 
 /* The wardrobe fills the centre pane while it is open. */

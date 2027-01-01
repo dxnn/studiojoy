@@ -27,6 +27,7 @@ import {
 } from './drawing.js';
 import { loadPeople } from './people.js';
 import { signOut } from './places.js';
+import { toPerson } from './person.js';
 import {
   loadQuests, loadTrophies, questSection, trophyCase,
 } from './quests.js';
@@ -532,7 +533,9 @@ export function gearDialog(d, wrap, close) {
   return wrap(shown.name,
     h('div', { class: 'gear-dialog' },
       picture,
-      h('p', { class: 'hint muted', text: `${SLOT_WORDS[g.slot]} by ${who} · ${versionWord(at)}` }),
+      // Whoever made it is the way to their page, when it is not you.
+      h('p', { class: 'hint muted' }, `${SLOT_WORDS[g.slot]} by `,
+        g.mine ? who : toPerson(g.made_by, h('span', { text: who })), ` · ${versionWord(at)}`),
       versions,
       // Its level is its owner's own (server/gear.js): a number, so gold.
       g.owned ? h('p', { class: 'hint' },
