@@ -67,6 +67,18 @@ const compressor = startCompressing({
   db, mediaDir, broker, tools: ffmpegTools, after: cleaning,
 });
 
+// Where a multiplayer game's players meet: WebSockets, on the games origin
+// alone (server/rooms.js). ⚠️ A proxy in front has to pass the upgrade on.
+// The studio is told when somebody comes or goes, and asks who is playing.
+const rooms = createRooms({
+  db,
+  gamesDir,
+  gamesUrl,
+  trustProxy: process.env.TRUST_PROXY === '1',
+  voice: voiceConfig(),
+  onChange: () => broker.broadcast('playing.changed', {}),
+});
+
 // Two listeners, one process, deliberately separate origins (spec.md §7):
 // game code written by an LLM must not be able to reach the studio's cookie.
 const studio = http.createServer(createApp({
@@ -78,6 +90,7 @@ const studio = http.createServer(createApp({
   mediaDir,
   llm,
   orchestrator,
+  rooms,
   gamesUrl,
   gamesPort,
   secureCookies: process.env.NODE_ENV === 'production',
@@ -88,11 +101,6 @@ const studio = http.createServer(createApp({
   push: pushConfig(),
   compressor,
 }));
-// Where a multiplayer game's players meet: WebSockets, on the games origin
-// alone (server/rooms.js). ⚠️ A proxy in front has to pass the upgrade on.
-const rooms = createRooms({
-  db, gamesDir, gamesUrl, trustProxy: process.env.TRUST_PROXY === '1', voice: voiceConfig(),
-});
 const waitingBell = createWaitingBell({ db, broker, push: pushConfig() });
 const games = http.createServer(createGamesApp({
   db,

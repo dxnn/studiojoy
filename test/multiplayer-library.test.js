@@ -18,7 +18,11 @@ const settle = async () => { for (let i = 0; i < 6; i += 1) await new Promise((r
 // into every page it serves, which is how the library tells.
 // `session`: Safari's one audio session a page, as the sound library leaves
 // it — and, as WebKit does, no microphone under a kind that only plays.
-function page({ pathname = '/tag/', search = '', studio = false, session = null } = {}) {
+// `store`: what this tab keeps between loads (sessionStorage), as an object
+// two pages can share; left out, a browser that keeps nothing.
+function page({
+  pathname = '/tag/', search = '', studio = false, session = null, store = null,
+} = {}) {
   const sockets = [];
   const intervals = [];
   const timeouts = [];
@@ -94,6 +98,10 @@ function page({ pathname = '/tag/', search = '', studio = false, session = null 
     setInterval: (fn, ms) => { intervals.push({ fn, ms }); return intervals.length; },
     setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; },
     URLSearchParams,
+    encodeURIComponent,
+    ...(store ? {
+      sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
+    } : {}),
     WebSocket: FakeSocket,
     RTCPeerConnection: FakePeer,
     document: {
@@ -605,6 +613,108 @@ test('the lobby: who is here, Start for the host, and the drawn controls hidden 
   within(twice.body.children.at(-1)).find((el) => el.textContent === 'Start').onclick();
   assert.deepEqual(ran, ['second']);
   assert.ok(twice.body.classList.contains('screens-open'), 'taken off before the game is told, not after');
+});
+
+// A guest (server/rooms.js, the first door): somebody with no account, let
+// into a room by its link. The library's half is asking for the name once,
+// and coming back as the same guest.
+test('⚠️ a guest: the room\'s link, a name asked for once, and a ticket that brings them back', () => {
+  const store = {};
+  const search = '?room=open-1&invite=KEYkey_12-3';
+  const door = 'ws://games.test/_rooms/tag?max=4&room=open-1&invite=KEYkey_12-3';
+  const p = page({ search, studio: true, store });
+  p.M.join({ max: 4 });
+  assert.equal(p.sockets[0].url, door, 'the key goes with every ask, and no name until one is given');
+  p.M.lobby();
+  const refused = [];
+  p.M.on('refused', (why) => refused.push(why));
+  p.sockets[0].open();
+  p.sockets[0].say({ t: 'no', why: 'guest' });
+  const veil = p.body.children.at(-1);
+  const words = () => within(veil).map((el) => el.textContent).filter(Boolean);
+  assert.deepEqual(words(), ['Tag', 'Play as a guest, or sign in.', 'Play', 'Sign in']);
+  assert.deepEqual([p.M.status, refused], ['guest', ['guest']]);
+  // Signing in comes back to this room.
+  assert.equal(within(veil).find((el) => el.textContent === 'Sign in').href, `/?next=${encodeURIComponent(`/tag/${search}`)}`);
+
+  // Nothing typed is nothing asked, and a door that said no is not knocked on again.
+  const field = within(veil).find((el) => el.tag === 'input');
+  within(veil).find((el) => el.textContent === 'Play').onclick();
+  p.sockets[0].drop();
+  assert.equal(p.sockets.length, 1);
+  field.value = '  Sam  ';
+  field.onkeydown({ key: 'Enter' });
+  assert.equal(p.sockets[1].url, `${door}&guest=Sam`);
+  assert.equal(words()[1], 'Finding the others…');
+  p.sockets[1].open();
+  p.sockets[1].say(welcome({
+    you: -1,
+    ticket: 'TICKET',
+    players: [{ id: 1, name: 'Ace', state: {} }, {
+      id: -1, name: 'Sam', guest: true, avatar: { colour: '#f2a65a' }, state: {},
+    }],
+  }));
+  assert.equal(p.M.status, 'in');
+  assert.deepEqual(plain(p.M.players.map((x) => [x.id, x.guest, x.me])), [[1, false, false], [-1, true, true]]);
+  // ⚠️ Said of a guest, whose name is whatever they typed — and no link to
+  // copy: a guest was not told the room's key.
+  assert.deepEqual(words(), ['Tag', '★ Ace', 'Sam', 'guest', 'Waiting for ★ to start…']);
+  assert.equal(p.M.invite(), 'http://games.test/tag/?room=open-1');
+
+  // A blink, and a reload in the same tab: the same guest, not asked again.
+  p.sockets[1].drop();
+  p.timeouts.at(-1).fn();
+  assert.equal(p.sockets[2].url, `${door}&guest=Sam&ticket=TICKET`);
+  const again = page({ search, studio: true, store });
+  again.M.join({ max: 4 });
+  assert.equal(again.sockets[0].url, `${door}&guest=Sam&ticket=TICKET`);
+
+  // Another room's link: the name is offered, and the choice is asked again.
+  const next = page({ search: '?room=open-2&invite=OTHER', studio: true, store });
+  next.M.join({ max: 4 });
+  next.M.lobby();
+  assert.equal(next.sockets[0].url, 'ws://games.test/_rooms/tag?max=4&room=open-2&invite=OTHER');
+  next.sockets[0].open();
+  next.sockets[0].say({ t: 'no', why: 'guest' });
+  assert.equal(within(next.body.children.at(-1)).find((el) => el.tag === 'input').value, 'Sam');
+
+  // The link has ended: said, with the way to sign in, and never asked again
+  // as the guest it had.
+  const over = page({ search, studio: true, store });
+  over.M.join({ max: 4 });
+  over.M.lobby();
+  over.sockets[0].open();
+  over.sockets[0].say({ t: 'no', why: 'ended' });
+  over.sockets[0].drop();
+  assert.deepEqual(within(over.body.children.at(-1)).map((el) => el.textContent).filter(Boolean),
+    ['Tag', 'That game is over. Ask for a new link.', 'Sign in']);
+  assert.equal(over.sockets.length, 1);
+  const after = page({ search, studio: true, store });
+  after.M.join({ max: 4 });
+  assert.equal(after.sockets[0].url, door);
+
+  // A key something mangled is no key, and a browser that keeps nothing asks.
+  const bare = page({ search: '?room=open-1&invite=a%20b' });
+  bare.M.join({ max: 4 });
+  assert.equal(bare.sockets[0].url, 'ws://games.test/_rooms/tag?max=4&room=open-1');
+});
+
+test('an account hands on the room\'s key, and a guest is drawn in their one colour', () => {
+  const p = joined({ max: 4 }, { invite: 'KEYkey_12-3' });
+  assert.equal(p.M.invite(), 'http://games.test/tag/?room=open-1&invite=KEYkey_12-3');
+  // A room from before keys, or a key that is not one: the link it always was.
+  assert.equal(joined({ max: 4 }).M.invite(), 'http://games.test/tag/?room=open-1');
+  assert.equal(joined({ max: 4 }, { invite: 'a b&c' }).M.invite(), 'http://games.test/tag/?room=open-1');
+
+  const fills = [];
+  const ctx = {
+    imageSmoothingEnabled: true, beginPath() {}, arc() {}, fill() {}, fillRect() {}, drawImage() {},
+    set fillStyle(v) { fills.push(v); },
+  };
+  p.M.drawAvatar(ctx, { avatar: { colour: '#f2a65a' } }, 0, 0, 92);
+  p.M.drawAvatar(ctx, { avatar: {} }, 0, 0, 92);
+  p.M.drawAvatar(ctx, { avatar: { colour: 7 } }, 0, 0, 92);
+  assert.deepEqual(fills, [...Array(3).fill('#f2a65a'), ...Array(6).fill('#5b5486')]);
 });
 
 // Which map, which rules: a game's own choices belong beside Start, and the

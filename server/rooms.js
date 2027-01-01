@@ -10,8 +10,15 @@
 // happened in; the rules stay in the page, which an LLM wrote.
 //
 // ⚠️ Three doors, each load-bearing:
-// - **Signed in or nothing.** `send` is words between players, so a room is
-//   only ever accounts an admin let in — never a stranger, never a guest.
+// - **Signed in, or holding the room's own link.** `send` is words between
+//   players, so a room is accounts an admin let in — and, since 2026-12-31, a
+//   **guest**: somebody with no account who was handed the room's **invite**,
+//   a key made with the room and told only to an account in it or in the
+//   studio. Never a stranger: nobody finds one, and it ends with the room.
+//   ⚠️ What a guest is not: they never make a room, are never told the
+//   invite, never talk or are rung (voice shows two browsers each other's
+//   addresses), reach no row anywhere, and are put out of a room nobody from
+//   the studio has had a seat in for a minute.
 // - **The page's own origin.** The player cookie rides the upgrade, and a
 //   WebSocket is not held to the same-origin rule, so any site could open one
 //   as whoever is signed in. `Origin` has to be this listener.
@@ -19,6 +26,7 @@
 //   and an extra is a person's to add, so a game has rooms only once a person
 //   said it is one to play together.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { accept, refuse, textFrame } from './ws.js';
@@ -27,6 +35,8 @@ import { PLAYER_COOKIE, playerForToken } from './players.js';
 import { checkSlug } from './files/paths.js';
 import { hasTree } from './routes/helpers.js';
 import { avatarOf, gearLevels, playedTogether } from './gear.js';
+import { MAX_ALIAS_CHARS } from './alias.js';
+import { forbiddenCharKind } from './util/text.js';
 
 export const MAX_PLAYERS = 16;
 // What a room shares, and what one player says about themselves, as JSON.
@@ -57,10 +67,25 @@ const MINUTE_MS = 60 * 1000;
 export const LIBRARY_FILE = 'studio/multiplayer.js';
 const ROOM_NAME = /^[a-z0-9][a-z0-9-]{0,23}$/;
 
+// A guest is their name and one colour, the figure nobody dressed: as many
+// colours as make a full room's guests mostly unalike.
+export const GUEST_COLOURS = [
+  '#f2a65a', '#6fcf97', '#56ccf2', '#bb6bd9', '#f2c94c', '#eb8fb0', '#7fd1c1', '#a3b1ff',
+];
+// Everybody who has ever come into one room as a guest, kept so a blink
+// brings each back as who they were: four rooms' worth, then no more.
+const GUESTS_A_ROOM = 4 * MAX_PLAYERS;
+// What voice goes by (public/studio-lib/multiplayer): who is talking, in a
+// player's own state, and the two browsers' introductions, as a `say`.
+const VOICE_KEY = '_voice';
+const VOICE_EVENT = '~voice';
+
 // Why a socket was closed, for the library to read: none of these is tried
-// again without the player doing something.
+// again without the player doing something. `guest` is an open door — the
+// link is good, and a name is all that is wanted; `ended` is a link to a room
+// that is no longer there.
 export const WHY = {
-  'sign-in': 4401, full: 4409, elsewhere: 4410, busy: 4429,
+  'sign-in': 4401, guest: 4403, ended: 4404, full: 4409, elsewhere: 4410, busy: 4429,
 };
 
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -113,18 +138,43 @@ export function voiceConfig(env = process.env) {
   return null;
 }
 
+// Two keys, compared without saying by the clock how much of one was right.
+function sameKey(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
 export function createRooms({
   db, gamesDir, gamesUrl = null, trustProxy = false, voice = null, now = () => Date.now(),
+  // Told when who is in which room has changed — somebody came or went — so
+  // the studio can say who is playing now (server/index.js).
+  onChange = null,
 }) {
   const root = path.resolve(gamesDir);
-  // `<project id>/<room>` → { key, game, name, max, seats, state, emptySince, born }
+  // `<project id>/<room>` → { key, game, name, max, seats, state, emptySince,
+  // born, invite, guests, unwatched }
   const rooms = new Map();
   let sockets = 0;
   // When this process began keeping rooms, and how many it has made: together
   // a room's `born`, which no other room of any process shares.
   const started = Date.now();
   let made = 0;
+  // Guests are numbered down from −1: never an account's id, which counts up
+  // from 1, nor the 0 a room of one is (the library's preview).
+  let guests = 0;
   const stillIn = db.prepare('SELECT 1 FROM users WHERE id = ? AND deleted = 0');
+  const aliasTaken = db.prepare('SELECT 1 FROM users WHERE alias = ? COLLATE NOCASE AND deleted = 0');
+
+  // ⚠️ From a socket's close as often as from the door: nothing thrown by
+  // whoever is listening gets out of here.
+  function changed() {
+    try {
+      onChange?.();
+    } catch (err) {
+      console.error(`telling who is playing: ${err.message}`);
+    }
+  }
 
   // ⚠️ The second door. Behind a proxy the name the browser used is the
   // forwarded one, and a studio told its games address is held to that too.
@@ -175,14 +225,50 @@ export function createRooms({
       // with nothing in it, and whoever finds their way back by the name has
       // to be told it is not the one they left (the library's "ready").
       born: `${started}-${made += 1}`,
+      // ⚠️ The key in this room's link, which is what lets a guest in: made
+      // with the room, gone with it, and never one anybody could guess.
+      invite: crypto.randomBytes(16).toString('base64url'),
+      // Ticket → { id, name, colour, ticket }: every guest this room has had.
+      guests: new Map(),
+      // Since when nobody from the studio has had a seat here; null while
+      // somebody has. A room is only ever made for an account.
+      unwatched: null,
     };
     rooms.set(room.key, room);
     return room;
   }
 
+  // A guest by the name they typed, or null for one that cannot be a name:
+  // an alias's rules, since it is said wherever an alias is. ⚠️ Never a name
+  // somebody already goes by — in the room, or as an account's alias — so
+  // nobody comes in as somebody else: that one has a number after it.
+  function newGuest(room, typed) {
+    const name = String(typed ?? '').trim().replace(/\s+/g, ' ');
+    if (!name || name.length > MAX_ALIAS_CHARS || forbiddenCharKind(name)) return null;
+    const here = new Set([...room.seats.values(), ...room.guests.values()].map((s) => s.name.toLowerCase()));
+    let called = name;
+    for (let n = 2; here.has(called.toLowerCase()) || aliasTaken.get(called); n += 1) called = `${name} ${n}`;
+    guests += 1;
+    const guest = {
+      id: -guests,
+      name: called,
+      colour: GUEST_COLOURS[(guests - 1) % GUEST_COLOURS.length],
+      // What brings this guest back as themselves after a blink: theirs alone.
+      ticket: crypto.randomBytes(16).toString('base64url'),
+    };
+    room.guests.set(guest.ticket, guest);
+    return guest;
+  }
+
   const hostOf = (room) => room.seats.keys().next().value ?? null;
+  const watched = (room) => [...room.seats.values()].some((s) => !s.guest);
   const told = (seat) => ({
-    id: seat.id, name: seat.name, avatar: seat.avatar, level: seat.level, state: seat.own.data,
+    id: seat.id,
+    name: seat.name,
+    avatar: seat.avatar,
+    level: seat.level,
+    state: seat.own.data,
+    ...(seat.guest ? { guest: true } : {}),
   });
   function tell(room, message, except = null) {
     const bytes = textFrame(JSON.stringify(message));
@@ -194,6 +280,8 @@ export function createRooms({
     room.seats.delete(seat.id);
     if (room.seats.size === 0) room.emptySince = now();
     else tell(room, { t: 'leave', id: seat.id, host: hostOf(room) });
+    if (room.unwatched === null && !watched(room)) room.unwatched = now();
+    changed();
   }
 
   function heard(room, seat, text) {
@@ -225,6 +313,9 @@ export function createRooms({
     if (!plain(m)) return;
     seat.active = true;
     if (m.t === 'me' && plain(m.s)) {
+      // ⚠️ A guest is never somebody talking: said, it would have every
+      // microphone in the room ring them.
+      if (seat.guest) delete m.s[VOICE_KEY];
       if (!patch(seat.own, m.s, MAX_OWN_BYTES)) {
         return oops('a player\'s own state is at most 4 KB, each name in it at most 40 letters');
       }
@@ -238,12 +329,19 @@ export function createRooms({
       tell(room, { t: 'set', s: m.s, by: seat.id });
     } else if (m.t === 'say' && typeof m.e === 'string' && m.e.length <= EVENT_CHARS) {
       const message = { t: 'say', e: m.e, d: m.d ?? null, from: seat.id };
+      const to = m.to === undefined || m.to === null ? null : room.seats.get(m.to);
+      // ⚠️ Two browsers are introduced only when both are accounts: what is
+      // passed on is each one's address. The library says it to one player
+      // and never to the room, so said to the room it goes nowhere.
+      if (m.e === VOICE_EVENT && (seat.guest || !to || to.guest)) return;
       if (m.to === undefined || m.to === null) tell(room, message, seat);
-      else room.seats.get(m.to)?.ws.send(JSON.stringify(message));
+      else to?.ws.send(JSON.stringify(message));
     }
   }
 
-  // The games listener's `upgrade`: /_rooms/<slug>?room=<name>&max=<seats>.
+  // The games listener's `upgrade`: /_rooms/<slug>?room=<name>&max=<seats>,
+  // and for a guest &invite=<the room's key>&guest=<a name>, or &ticket=<theirs>
+  // to come back.
   // ⚠️ Nothing thrown in here may get out: this is an event handler, and an
   // error nobody catches in one takes the whole studio down with it.
   function upgrade(req, socket, head) {
@@ -272,9 +370,26 @@ export function createRooms({
       ws.close(WHY[why]);
     };
 
-    // ⚠️ The first door.
+    // ⚠️ The first door: an account, or a guest — nobody signed in, who names
+    // a room that is there and holds its key. Anything less is told what it
+    // would be told were there no such thing as a guest, or that the link has
+    // ended; a good link with no name on it yet is told a name is wanted.
     const player = playerForToken(db, parseCookies(req.headers.cookie)[PLAYER_COOKIE]);
-    if (!player) return no('sign-in');
+    const asked = name === null ? null : rooms.get(`${game.id}/${name}`);
+    let guest = null;
+    if (!player) {
+      const key = url.searchParams.get('invite');
+      if (!key) return no('sign-in');
+      if (!asked || !sameKey(asked.invite, key)) return no('ended');
+      // Nobody from the studio here for a minute: over, though the room is
+      // kept a little longer for whoever of them comes back.
+      if (asked.unwatched !== null && now() - asked.unwatched >= EMPTY_MS) return no('ended');
+      guest = asked.guests.get(url.searchParams.get('ticket') ?? '') ?? null;
+      if (!guest && asked.guests.size >= GUESTS_A_ROOM) return no('full');
+      guest ??= newGuest(asked, url.searchParams.get('guest'));
+      if (!guest) return no('guest');
+    }
+    const id = player ? player.id : guest.id;
     if (sockets >= MAX_SOCKETS) return no('busy');
     const seats = Number(url.searchParams.get('max'));
     const max = Number.isInteger(seats) && seats >= 1 && seats <= MAX_PLAYERS ? seats : MAX_PLAYERS;
@@ -283,24 +398,29 @@ export function createRooms({
     // and whoever comes back after a blink finds theirs. ⚠️ A game and not a
     // room, or one account could sit alone in every room a game may have.
     // A full room is said first: nobody loses the seat they have for one
-    // they were never going to get.
-    const asked = name === null ? null : rooms.get(`${game.id}/${name}`);
-    if (asked && asked.seats.size >= asked.max && !asked.seats.has(player.id)) return no('full');
-    for (const other of rooms.values()) {
-      const twin = other.game === game.id ? other.seats.get(player.id) : null;
+    // they were never going to get. A guest's seat is in the one room they
+    // were let into.
+    if (asked && asked.seats.size >= asked.max && !asked.seats.has(id)) return no('full');
+    for (const other of guest ? [asked] : rooms.values()) {
+      const twin = other.game === game.id ? other.seats.get(id) : null;
       if (!twin) continue;
       leave(other, twin);
       twin.ws.send(JSON.stringify({ t: 'no', why: 'elsewhere' }));
       twin.ws.close(WHY.elsewhere);
     }
-    const room = roomFor(game, name, max);
+    // ⚠️ A guest comes into the room that is there, and never makes one.
+    const room = guest ? asked : roomFor(game, name, max);
     if (!room) return no('busy');
 
-    const levels = gearLevels(db, player.id);
+    const levels = guest ? {} : gearLevels(db, id);
     const seat = {
-      id: player.id,
-      name: player.alias,
-      avatar: { ...avatarOf(db, player.id), levels },
+      id,
+      name: guest ? guest.name : player.alias,
+      guest: Boolean(guest),
+      // A guest wears nothing: the bare figure, in their one colour.
+      avatar: guest
+        ? { head: null, body: null, legs: null, hair: null, versions: {}, levels, colour: guest.colour }
+        : { ...avatarOf(db, id), levels },
       level: Object.values(levels).reduce((n, l) => n + l, 0),
       own: holding(),
       ws,
@@ -314,6 +434,7 @@ export function createRooms({
     sockets += 1;
     room.seats.set(seat.id, seat);
     room.emptySince = null;
+    if (!seat.guest) room.unwatched = null;
     // ⚠️ The same care as the door: a message that breaks something ends its
     // own socket and nothing else.
     ws.onmessage = (text) => {
@@ -338,9 +459,12 @@ export function createRooms({
       host: hostOf(room),
       players: [...room.seats.values()].map(told),
       state: room.state.data,
-      voice,
+      // ⚠️ The room's key to an account, who may hand it on; to a guest only
+      // their own ticket, and no voice (the first door, above).
+      ...(seat.guest ? { voice: null, ticket: guest.ticket } : { voice, invite: room.invite }),
     }));
     tell(room, { t: 'join', p: told(seat) }, seat);
+    changed();
     return undefined;
   }
 
@@ -371,11 +495,21 @@ export function createRooms({
         // Somebody taken out of the studio (`npm run deluser`, another
         // process) is out of the room within the minute.
         for (const seat of [...room.seats.values()]) {
-          if (!stillIn.get(seat.id)) seat.ws.close(WHY['sign-in']);
+          if (!seat.guest && !stillIn.get(seat.id)) seat.ws.close(WHY['sign-in']);
         }
+        // A guest counts as somebody played with, and has no gear to level.
         const playing = [...room.seats.values()].filter((s) => s.active);
-        if (room.seats.size > 1) for (const seat of playing) played.add(seat.id);
+        if (room.seats.size > 1) for (const seat of playing) if (!seat.guest) played.add(seat.id);
         for (const seat of playing) seat.active = false;
+      }
+      // ⚠️ Guests are in a room with somebody from the studio, give or take
+      // the minute a blink is allowed: left to themselves longer, the link
+      // has ended for them as it would have had they come then.
+      if (room.unwatched !== null && now() - room.unwatched >= EMPTY_MS) {
+        for (const seat of [...room.seats.values()]) {
+          seat.ws.send(JSON.stringify({ t: 'no', why: 'ended' }));
+          seat.ws.close(WHY.ended);
+        }
       }
       if (room.seats.size === 0 && now() - room.emptySince >= EMPTY_MS) rooms.delete(room.key);
     }
@@ -401,8 +535,10 @@ export function createRooms({
       return n;
     },
     // Every room somebody is in, and who, host first — a seat's name is its
-    // alias — for the catalog's *Playing now* list, and whether the player
-    // asking has a seat in it.
+    // alias, or what a guest typed — for the catalog's *Playing now* list and
+    // the studio's, and whether the player asking has a seat in it. ⚠️
+    // `invite` is the room's key: the studio's alone to pass on (GET
+    // /api/playing), and the catalog's list leaves it out.
     list(me) {
       return [...rooms.values()].filter((r) => r.seats.size > 0).map((r) => ({
         game: r.game,
@@ -410,6 +546,7 @@ export function createRooms({
         players: [...r.seats.values()].map((s) => s.name),
         max: r.max,
         mine: r.seats.has(me),
+        invite: r.invite,
       }));
     },
     close() {

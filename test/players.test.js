@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { setup, signIn, playerSignIn, startGames } from './helpers.js';
 import { createLockout } from '../server/auth.js';
 import { PLAYER_SESSION_DAYS, createPlayerSession } from '../server/players.js';
@@ -405,6 +406,74 @@ test('the catalog signs its player in and out, and defends its form', async (t) 
   assert.doesNotMatch(html, /Dann/, 'and the name is not');
   assert.match(html, /Sign out/);
   assert.doesNotMatch(html, /Ask to join/);
+});
+
+// A game's waiting room sends somebody here to sign in, with where they came
+// from (`?next=`, the multiplayer library's lobby). The page's own script,
+// run against a page that is a stand-in: what it opens and where it goes.
+function catalogScript(html, search) {
+  const [, script] = /<script>([\s\S]*?)<\/script>/.exec(html);
+  const did = [];
+  const heard = {};
+  const ids = new Set([...html.matchAll(/ id="([\w-]+)"/g)].map((m) => m[1]));
+  const el = (id) => ({
+    value: 'x',
+    textContent: '',
+    addEventListener: (type, fn) => { heard[`${id} ${type}`] = fn; },
+    querySelector: (what) => el(`${id} ${what}`),
+    showModal: () => did.push(`open ${id}`),
+    close() {},
+  });
+  vm.runInNewContext(script, {
+    URLSearchParams,
+    navigator: {},
+    setInterval() {},
+    document: {
+      hidden: false,
+      getElementById: (id) => (ids.has(id) ? el(id) : null),
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {},
+    },
+    location: { search, reload: () => did.push('reload'), replace: (to) => did.push(`to ${to}`) },
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+  });
+  return { did, signIn: () => heard['signin form submit']?.({ preventDefault() {} }) };
+}
+
+test('⚠️ signing in from a game\'s waiting room goes back to that room, and to nowhere else', async (t) => {
+  const { app, games } = await origins(t);
+  const anon = await (await games.client.get('/')).text();
+  const room = '/tag/?room=open-1&invite=aB3-_xyz';
+  const from = (next) => `?next=${encodeURIComponent(next)}`;
+
+  // The form is up at once, and signing in goes back.
+  const sent = catalogScript(anon, from(room));
+  assert.deepEqual(sent.did, ['open signin']);
+  await sent.signIn();
+  assert.deepEqual(sent.did, ['open signin', `to ${room}`]);
+
+  // With nowhere to go back to, the page is as it ever was.
+  const plain = catalogScript(anon, '');
+  await plain.signIn();
+  assert.deepEqual(plain.did, ['reload']);
+
+  // ⚠️ One game's own page and its query, or nothing: never an address
+  // somebody else wrote into a link.
+  for (const bad of [
+    '//evil.example/?x', 'https://evil.example/tag/?x', '/\\evil.example/?x', 'javascript:alert(1)',
+    '/tag/', '/tag/index.html?x', '/tag/../_logout/?x', '/_players/?x', '/Tag/?x', '/tag/?x#y', `/tag/?x=<script>`,
+  ]) {
+    const page = catalogScript(anon, from(bad));
+    await page.signIn();
+    assert.deepEqual(page.did, ['reload'], bad);
+  }
+
+  // Signed in already: straight back, with nothing to fill in.
+  await playerSignIn(app, games);
+  const home = await (await games.client.get('/')).text();
+  assert.deepEqual(catalogScript(home, from(room)).did, [`to ${room}`]);
+  assert.deepEqual(catalogScript(home, from('//evil.example/?x')).did, []);
 });
 
 test('a game the board knows shows its top score on the card, in order', async (t) => {

@@ -1,5 +1,5 @@
 // Playing together over the network: up to 16 players in a room the studio
-// keeps. Everybody in one is signed in on the games site: no strangers.
+// keeps. Each is signed in on the games site, or a guest by the room's link.
 //
 //   Multiplayer.join({ max: 4 });      // once, at boot. max: seats in a room.
 //                                      // voice: true adds a 🎤 where the studio has voice
@@ -11,7 +11,7 @@
 //   Multiplayer.set({ playing: false });  // the round is over: the lobby comes back
 //
 //   Multiplayer.players                // everybody here, you included, in the order they
-//                                      // came: { id, name, me, host, level, state, smooth }
+//                                      // came: { id, name, me, host, guest, level, state, smooth }
 //   Multiplayer.me                     // your own, or null until you are in
 //   Multiplayer.update({ x, y, hp });  // your own state, for everybody. Every frame is
 //                                      // fine: only what changed goes, 20 times a second
@@ -39,7 +39,7 @@
 //   Multiplayer.drawAvatar(ctx, p, x, y, 64);  // a player's avatar, 64 tall, standing on x, y
 //   Multiplayer.avatar(p, 64)          // the same as a node, for a game that is a page
 //   Multiplayer.invite()               // the link that brings somebody to this room
-//   Multiplayer.status   // "joining", "in", "alone" — or why not: "sign-in", "full", "busy", "elsewhere"
+//   Multiplayer.status   // "joining", "in", "alone" — or why not: "sign-in", "guest", "ended", "full", "busy", "elsewhere"
 //
 // Plain data only — numbers, words, true and false, lists and groups of
 // those: a player's own under 4 KB, the room's under 64 KB, any one value or
@@ -49,9 +49,9 @@
 // just happened (a shot, a hit), 20 a second at most — somebody who joins
 // late gets the state and never the sends. A key starting with _ is the
 // library's own.
-// p.level is how much that player has played together in the gear they wear.
+// p.level: how much that player has played together in their gear.
 // The studio's preview is a room of one that works the same: open the game
-// in its own tab, signed in, to play with somebody.
+// in its own tab to play with somebody.
 
 const Multiplayer = (function () {
   "use strict";
@@ -97,6 +97,36 @@ const Multiplayer = (function () {
   // ⚠️ The studio's preview owns the game's clock and has no player in it:
   // there, and on a page some other server is showing, the room is this page.
   const preview = /\/_studio\.html$/.test(location.pathname);
+
+  // A room's link carries the room's key (`invite`): with it, somebody who is
+  // not signed in is let in as a guest — a name and one colour. `linked` is
+  // the key this page was opened with; `key` the one the room told an
+  // account, to hand on; `guest` who this page is playing as, when a guest.
+  const LINK_KEY = /^[\w-]{1,64}$/;
+  const linked = (() => {
+    const said = new URLSearchParams(location.search).get("invite") || "";
+    return LINK_KEY.test(said) ? said : null;
+  })();
+  let key = null;
+  // Kept for this tab, so a reload is the same guest and is not asked again.
+  // ⚠️ The tab's own store and never the game's save, which is the player's.
+  const KEPT = "studio-guest:" + slug;
+  const guest = (() => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(KEPT)) || {};
+      // A ticket is for one room: under another link only the name is kept,
+      // to be offered, and whether to play as a guest is asked again.
+      const ticket = kept.key === linked ? String(kept.ticket || "") : "";
+      return { name: String(kept.name || ""), ticket, playing: Boolean(ticket) };
+    } catch (err) {
+      return { name: "", ticket: "", playing: false };
+    }
+  })();
+  function keepGuest() {
+    try {
+      sessionStorage.setItem(KEPT, JSON.stringify({ key: linked, name: guest.name, ticket: guest.ticket }));
+    } catch (err) { /* a browser that keeps nothing asks for the name again */ }
+  }
 
   let status = "idle";
   let socket = null;
@@ -255,6 +285,8 @@ const Multiplayer = (function () {
     const p = {
       id: told.id,
       name: told.name,
+      // Somebody with no account, let in by the room's link.
+      guest: Boolean(told.guest),
       avatar: told.avatar || {},
       level: told.level || 0,
       state: told.state || {},
@@ -364,6 +396,13 @@ const Multiplayer = (function () {
       hostId = m.host;
       room = m.room;
       seats = m.max;
+      // The room's key, for an account to hand on; a guest's own ticket,
+      // which is who they are if the room has to be found again.
+      key = typeof m.invite === "string" && LINK_KEY.test(m.invite) ? m.invite : null;
+      if (m.ticket) {
+        guest.ticket = String(m.ticket);
+        keepGuest();
+      }
       let changed = refill(state, m.state);
       owed.clear();
       // What I set while I was out is still to be said, and still true here
@@ -377,6 +416,7 @@ const Multiplayer = (function () {
         const p = before.find((x) => x.id === told.id);
         if (!p) return player(told);
         p.name = told.name;
+        p.guest = Boolean(told.guest);
         p.avatar = told.avatar || {};
         p.level = told.level || 0;
         p.state = told.state || {};
@@ -461,6 +501,13 @@ const Multiplayer = (function () {
       else if (!OWN.includes(m.e) && String(m.e)[0] !== "~") emit(m.e, m.d, find(m.from));
     } else if (m.t === "no") {
       status = m.why;
+      // A link that has ended took its guests with it: whoever comes by the
+      // next one is asked again.
+      if (m.why === "ended") {
+        guest.ticket = "";
+        guest.playing = false;
+        keepGuest();
+      }
       emit("refused", m.why);
     } else if (m.t === "oops") {
       // Something of mine was not taken, so nothing is coming back for it.
@@ -482,11 +529,20 @@ const Multiplayer = (function () {
       asked = "";
     }
     let opened = false;
-    socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host
-      + "/_rooms/" + slug + "?max=" + seats + (asked ? "&room=" + encodeURIComponent(asked) : ""));
+    // The link's key goes with every ask: it is nothing to an account, and
+    // the whole way in for a guest — with a name, or the ticket a guest was
+    // given, once somebody has said they are playing as one.
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host
+      + "/_rooms/" + slug + "?max=" + seats + (asked ? "&room=" + encodeURIComponent(asked) : "")
+      + (linked ? "&invite=" + linked : "")
+      + (linked && guest.playing ? "&guest=" + encodeURIComponent(guest.name)
+        + (guest.ticket ? "&ticket=" + encodeURIComponent(guest.ticket) : "") : ""));
+    socket = ws;
     socket.onopen = () => { opened = true; };
     socket.onmessage = (e) => heard(JSON.parse(e.data));
     socket.onclose = () => {
+      // One that was refused and asked again since: the new one is the room's.
+      if (socket !== ws) return;
       socket = null;
       // Out of the room is out of the talk: the microphone goes off with it.
       if (mic) talk(false);
@@ -522,6 +578,19 @@ const Multiplayer = (function () {
 
   // About that long: not everybody a restart dropped comes back at once.
   const soon = (ms) => ms * (0.75 + Math.random() / 2);
+
+  // Somebody said to let them in as a guest, and by what name: asked of the
+  // room that said a name was all it wanted.
+  function asGuest(name) {
+    const said = String(name || "").trim().slice(0, 24);
+    if (!said || status !== "guest") return;
+    guest.name = said;
+    guest.playing = true;
+    keepGuest();
+    connect();
+    // The press is answered at once: the lobby says it is looking.
+    if (repaint) repaint();
+  }
 
   function join(options) {
     if (status !== "idle") return;
@@ -607,13 +676,15 @@ const Multiplayer = (function () {
     const top = y - tall;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
+    // A guest wears nothing, and is the bare figure in their own colour.
+    const colour = p && p.avatar && p.avatar.colour;
     for (const slot of Object.keys(PLACE)) {
       const at = PLACE[slot];
       const img = pictureOf(p && p.avatar, slot);
       if (img && img.complete && img.naturalWidth) {
         ctx.drawImage(img, left + at[0] * k, top + at[1] * k, at[2] * k, at[3] * k);
       } else if (slot !== "hair") {
-        ctx.fillStyle = BARE;
+        ctx.fillStyle = typeof colour === "string" ? colour : BARE;
         if (slot === "head") {
           ctx.beginPath();
           ctx.arc(left + (at[0] + 16) * k, top + (at[1] + 16) * k, 16 * k, 0, Math.PI * 2);
@@ -648,7 +719,11 @@ const Multiplayer = (function () {
     return canvas;
   }
 
-  const invite = () => (room ? location.origin + location.pathname + "?room=" + room : location.href);
+  // The room's link: its name and — told to an account — its key, which is
+  // what lets in somebody who has no account, as a guest.
+  const invite = () => (room
+    ? location.origin + location.pathname + "?room=" + room + (key ? "&invite=" + key : "")
+    : location.href);
 
   // ---- voice ----
 
@@ -844,6 +919,8 @@ const Multiplayer = (function () {
   const WORDS = {
     joining: "Finding the others…",
     "sign-in": "Sign in on the games page to play together.",
+    guest: "Play as a guest, or sign in.",
+    ended: "That game is over. Ask for a new link.",
     full: "This room is full.",
     busy: "Too many are playing just now — try again in a bit.",
     elsewhere: "You are playing this in another tab.",
@@ -857,8 +934,9 @@ const Multiplayer = (function () {
   }
   const BUTTON = "font:inherit;font-weight:700;padding:.7em 1.4em;border-radius:.6em;border:0;cursor:pointer;";
 
-  // The one lobby, and what it was last told.
+  // The one lobby, what it was last told, and how to have it drawn again.
   let lobbyOf = null;
+  let repaint = null;
   function lobby(options) {
     // ⚠️ Called again — each round, an easy thing to write — it is the same
     // lobby with new answers, never a second screen over the first.
@@ -907,9 +985,27 @@ const Multiplayer = (function () {
       card.appendChild(el("h1", "margin:0 0 .6em;font-size:1.6em;", document.title));
       if (waiting) {
         card.appendChild(el("p", "margin:0 0 1em;", WORDS[status] || WORDS.joining));
-        if (status === "sign-in") {
-          const link = el("a", BUTTON + "display:inline-block;background:#4be1ec;color:#0a0818;text-decoration:none;", "Sign in");
-          link.href = "/";
+        // The room's link is good and a name is all it wants: typed, or Enter.
+        if (status === "guest") {
+          const name = el("input", "font:inherit;font-size:16px;padding:.6em .8em;border-radius:.6em;border:1px solid #4be1ec;"
+            + "background:#0a0818;color:#fff;width:12em;max-width:100%;margin:0 .5em .8em 0;");
+          name.maxLength = 24;
+          name.placeholder = "Your name";
+          name.setAttribute("aria-label", "Your name");
+          name.value = guest.name;
+          const go = el("button", BUTTON + "background:#4be1ec;color:#0a0818;margin:0 0 .8em;", "Play");
+          go.onclick = () => asGuest(name.value);
+          name.onkeydown = (e) => { if (e.key === "Enter") asGuest(name.value); };
+          card.appendChild(name);
+          card.appendChild(go);
+          card.appendChild(el("div", ""));
+        }
+        if (status === "sign-in" || status === "guest" || status === "ended") {
+          // Signing in comes back here: the games page is told where from.
+          const link = el("a", BUTTON + "display:inline-block;text-decoration:none;" + (status === "guest"
+            ? "background:none;color:#4be1ec;font-weight:400;text-decoration:underline;padding:.3em;"
+            : "background:#4be1ec;color:#0a0818;"), "Sign in");
+          link.href = "/?next=" + encodeURIComponent(location.pathname + location.search);
           link.target = "_top";
           card.appendChild(link);
         }
@@ -919,6 +1015,8 @@ const Multiplayer = (function () {
           const who = el("div", "width:72px;font-size:.8em;overflow-wrap:anywhere;");
           who.appendChild(avatar(p, 64));
           who.appendChild(el("div", p.me ? "font-weight:700;" : "", (p.host ? "★ " : "") + (p.talking ? "🎤 " : "") + p.name));
+          // Said of a guest, whose name is whatever they typed.
+          if (p.guest) who.appendChild(el("div", "opacity:.6;", "guest"));
           row.appendChild(who);
         }
         card.appendChild(row);
@@ -936,7 +1034,9 @@ const Multiplayer = (function () {
         } else {
           card.appendChild(el("p", "margin:0 0 1em;opacity:.8;", "Waiting for ★ to start…"));
         }
-        if (status === "in") {
+        // An account's to hand on: a guest was not told the room's key, and
+        // a link without it brings nobody they could send it to.
+        if (status === "in" && !(me() && me().guest)) {
           const link = el("button", BUTTON + "display:block;margin:1em auto 0;background:none;color:#4be1ec;"
             + "font-weight:400;text-decoration:underline;", "Copy the link to this room");
           link.onclick = () => {
@@ -951,6 +1051,7 @@ const Multiplayer = (function () {
     for (const name of OWN) on(name, show);
     // A room that is lost, and looked for again, says nothing of its own.
     setInterval(show, 1000);
+    repaint = show;
     show();
   }
 

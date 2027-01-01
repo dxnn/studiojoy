@@ -25,6 +25,29 @@ export function playtimeRoutes(r) {
     json(ctx.res, 200, comingPlaytimes(ctx.db));
   });
 
+  // Who is playing together now: every room somebody is in, whichever game's
+  // — an archived one is put away, and not listed — with who is in it, by
+  // alias, and the room's link. ⚠️ The link carries the room's **invite**
+  // (server/rooms.js): followed by somebody with no account it lets them in
+  // as a guest, so it is told here, to the studio, and never by the games
+  // origin's own list. `playing.changed` on the stream says to ask again.
+  r.get('/api/playing', (ctx) => {
+    const user = requireAuth(ctx);
+    const game = ctx.db.prepare("SELECT slug, name FROM projects WHERE id = ? AND kind = 'game' AND archived = 0");
+    json(ctx.res, 200, (ctx.rooms?.list(user.id) ?? []).flatMap((r) => {
+      const g = game.get(r.game);
+      return g && ctx.gamesUrl ? [{
+        slug: g.slug,
+        name: g.name,
+        room: r.room,
+        players: r.players,
+        full: r.players.length >= r.max,
+        mine: r.mine,
+        url: `${ctx.gamesUrl}/${g.slug}/?room=${r.room}&invite=${r.invite}`,
+      }] : [];
+    }));
+  });
+
   // Anybody in the studio names a time: it asks people to a game and changes
   // nothing of it. Only for a game that can be played together.
   r.post('/api/projects/:slug/playtimes', async (ctx) => {

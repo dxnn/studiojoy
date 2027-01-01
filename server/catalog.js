@@ -408,6 +408,14 @@ export function catalogPage({ games, player = null, playing = [] }) {
       b.addEventListener('click', () => b.closest('dialog').close());
     }
     const open = (id) => { const d = $(id); d.returnValue = ''; d.showModal(); };
+    // Sent here from a game's waiting room to sign in (its lobby's Sign in,
+    // ?next=): the form is up at once, and signing in goes back to that room.
+    // ⚠️ Only ever to one game's own page on this site and its query — never
+    // an address, which is what a link somebody else wrote would put here.
+    const next = new URLSearchParams(location.search).get('next') || '';
+    const back = /^\\/[a-z0-9][a-z0-9-]*\\/\\?[\\w=&%-]*$/.test(next) ? next : null;
+    if (back && !$('signin')) location.replace(back);
+    else if (back) open('signin');
     $('signin-go')?.addEventListener('click', () => open('signin'));
     $('join-go')?.addEventListener('click', () => open('signup'));
     $('signout')?.addEventListener('click', async () => {
@@ -419,7 +427,7 @@ export function catalogPage({ games, player = null, playing = [] }) {
       const { ok, error } = await post('/_login', {
         email: $('si-email').value, password: $('si-pass').value,
       });
-      if (ok) return location.reload();
+      if (ok) return back ? location.replace(back) : location.reload();
       $('si-err').textContent = error || 'That did not work — try again.';
     });
     $('signup')?.querySelector('form').addEventListener('submit', async (e) => {

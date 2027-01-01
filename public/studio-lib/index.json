@@ -152,9 +152,9 @@
       "module": true
     },
     "multiplayer": {
-      "version": 3,
+      "version": 4,
       "core": false,
-      "what": "Playing together over the network — up to 16 signed-in players in a room the studio keeps: who is here, what each says about themselves, the state they share. With a waiting screen, everybody's avatar, and a way to tell the others what just happened.",
+      "what": "Playing together over the network — up to 16 players, signed in or let in as guests by the room's link, in a room the studio keeps: who is here, what each says about themselves, the state they share. With a waiting screen, everybody's avatar, and a way to tell the others what just happened.",
       "shape": [
         "- A game played together is Multiplayer: join once at boot, and Multiplayer.lobby is its title",
         "  screen, its waiting room and its play-again, in place of Screens.title — never a WebSocket, a",

@@ -174,8 +174,13 @@ export async function setup({
   const compressor = ffmpegTools ? startCompressing({
     db, mediaDir, broker, tools: ffmpegTools,
   }) : null;
+  // Who the studio is told is playing: nobody, until a games listener is
+  // started over this fixture (startGames), whose rooms then answer — the
+  // studio is made first here, and server/index.js makes the rooms first.
+  const playing = { list: () => [] };
   const handler = createApp({
     db, broker, mutex, pending, gamesDir, mediaDir, llm, orchestrator, gamesUrl, publicDir, push, compressor,
+    rooms: playing,
   });
   const server = http.createServer(handler);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -186,6 +191,7 @@ export async function setup({
     gamesDir,
     mediaDir,
     broker,
+    playing,
     mutex,
     pending,
     orchestrator,
@@ -210,7 +216,13 @@ export async function startGames(fixture, opts = {}) {
   // them; `opts.rooms` is theirs alone.
   const { createRooms } = await import('../server/rooms.js');
   const { rooms: roomOpts, ...gamesOpts } = opts;
-  const rooms = createRooms({ db: fixture.db, gamesDir: fixture.gamesDir, ...roomOpts });
+  const rooms = createRooms({
+    db: fixture.db,
+    gamesDir: fixture.gamesDir,
+    onChange: () => fixture.broker?.broadcast('playing.changed', {}),
+    ...roomOpts,
+  });
+  if (fixture.playing) fixture.playing.list = (me) => rooms.list(me);
   const handler = createGamesApp({
     db: fixture.db, gamesDir: fixture.gamesDir, mediaDir: fixture.mediaDir, pending: fixture.pending, rooms, ...gamesOpts,
   });
